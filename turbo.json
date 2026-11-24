@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": { "dependsOn": ["^build"], "inputs": ["src/**", "test/**", "package.json", "bunfig.toml"] },
+    "db:generate": { "cache": false },
+    "install-bin": { "dependsOn": ["build"], "cache": false }
+  }
+}

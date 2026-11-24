@@ -1,0 +1,26 @@
+#!/usr/bin/env bun
+import { useBunSqlite } from "@track/db/bun";
+import { defineCommand, runMain } from "citty";
+import pkg from "../package.json";
+
+useBunSqlite();
+
+const main = defineCommand({
+  meta: { name: "track", version: pkg.version, description: "Track your time per project" },
+  subCommands: {
+    start: () => import("./commands/start").then((m) => m.default),
+    stop: () => import("./commands/stop").then((m) => m.default),
+    status: () => import("./commands/status").then((m) => m.default),
+    edit: () => import("./commands/edit").then((m) => m.default),
+    project: () => import("./commands/project").then((m) => m.default),
+    client: () => import("./commands/client").then((m) => m.default),
+    log: () => import("./commands/log").then((m) => m.default),
+  },
+  // `track` alone shows the status
+  async run({ rawArgs }) {
+    if (rawArgs.length === 0)
+      await (await import("./commands/status")).default.run?.({ args: { _: [] }, rawArgs: [], cmd: main } as never);
+  },
+});
+
+runMain(main);

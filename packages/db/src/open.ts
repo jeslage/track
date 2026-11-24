@@ -1,0 +1,58 @@
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
+import { migrations } from "./migrations.generated";
+import { dbPath } from "./paths";
+import type * as schema from "./schema";
+
+/** A synchronous drizzle database; bun:sqlite and better-sqlite3 both fit. */
+// biome-ignore lint/suspicious/noExplicitAny: the run-result type differs per driver
+export type Db = BaseSQLiteDatabase<"sync", any, typeof schema>;
+
+/** What the migration runner needs from the underlying SQLite connection. */
+export type RawSqlite = {
+  run(sql: string): void;
+  userVersion(): number;
+  transaction(fn: () => void): void;
+};
+
+export type Opener = (path: string) => { db: Db; raw: RawSqlite };
+
+let opener: Opener | undefined;
+
+/** Registers the SQLite driver. Call once at startup, e.g. `useBunSqlite()` from `@track/db/bun`. */
+export function useDatabase(open: Opener) {
+  opener = open;
+  cached = undefined;
+}
+
+/** Applies pending migrations in order (tracked in PRAGMA user_version), with a backup copy first. */
+function migrate(raw: RawSqlite, path: string) {
+  const current = raw.userVersion();
+  const pending = migrations.slice(current);
+  if (!pending.length) return;
+  if (current > 0) {
+    raw.run("PRAGMA wal_checkpoint(TRUNCATE)");
+    copyFileSync(path, `${path}.bak-v${current}`);
+  }
+  pending.forEach((m, i) => {
+    raw.transaction(() => {
+      for (const statement of m.statements) raw.run(statement);
+      raw.run(`PRAGMA user_version = ${current + i + 1}`);
+    });
+  });
+}
+
+let cached: { path: string; db: Db } | undefined;
+
+/** The local database (created and migrated on first use). */
+export function getDb(): Db {
+  if (!opener) throw new Error("No SQLite driver registered. Call useBunSqlite() (or useDatabase) at startup.");
+  const path = dbPath();
+  if (cached?.path === path) return cached.db;
+  if (!existsSync(dirname(path))) mkdirSync(dirname(path), { recursive: true });
+  const { db, raw } = opener(path);
+  migrate(raw, path);
+  cached = { path, db };
+  return db;
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@track/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . --noUnusedLocals",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@track/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
+  }
+}

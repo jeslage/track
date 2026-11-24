@@ -1,0 +1,46 @@
+import { clock, durationMs, entriesBetween, formatDuration, runningEntry, startOfDay } from "@track/core";
+import { defineCommand } from "citty";
+import pc from "picocolors";
+
+export default defineCommand({
+  meta: { name: "status", description: "What is being tracked right now, plus today's total" },
+  args: {
+    short: { type: "boolean", description: "One line for a shell prompt (empty when idle)" },
+    json: { type: "boolean", description: "Machine-readable output" },
+  },
+  run({ args }) {
+    const now = new Date();
+    const running = runningEntry();
+    const today = startOfDay(now);
+    const total = entriesBetween(today, new Date(today.getTime() + 36e5 * 25)).reduce(
+      (sum, e) => sum + durationMs(e, now),
+      0,
+    );
+
+    if (args.json) {
+      console.log(
+        JSON.stringify({
+          running: running && {
+            project: running.project.name,
+            description: running.description,
+            startedAt: running.startedAt,
+            elapsedMs: durationMs(running, now),
+          },
+          todayMs: total,
+        }),
+      );
+    } else if (args.short) {
+      if (running) console.log(`${running.project.name} ${formatDuration(durationMs(running, now))}`);
+    } else if (running) {
+      const client = running.project.client ? pc.dim(` · ${running.project.client.name}`) : "";
+      console.log(
+        `${pc.green("●")} ${pc.bold(running.project.name)}${client}${running.description ? ` – ${running.description}` : ""}`,
+      );
+      console.log(
+        `  since ${clock(running.startedAt)} · ${formatDuration(durationMs(running, now))} · today ${formatDuration(total)}`,
+      );
+    } else {
+      console.log(`${pc.dim("○")} Not tracking · today ${formatDuration(total)}`);
+    }
+  },
+});
