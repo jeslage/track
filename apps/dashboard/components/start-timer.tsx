@@ -12,7 +12,7 @@ export function StartTimer() {
       projects={getTrackableProjects()}
       trigger={
         <Button className="w-full">
-          <Play data-icon="inline-start" weight="fill" /> Start timer
+          <Play data-icon="inline-start" /> Start timer
         </Button>
       }
     />

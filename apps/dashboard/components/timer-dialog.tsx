@@ -31,16 +31,18 @@ const localNow = () => {
 /**
  * Dialog to start a timer (`mode="start"`, nothing is running) or to replace the running one (`mode="switch"`).
  * With `forgotten`, a switch also asks when work on the running timer actually ended.
- * `trigger` is the button that opens it.
+ * `fixed` pins the project (no picker), e.g. from a row in the projects table. `trigger` opens the dialog.
  */
 export function TimerDialog({
   mode,
-  projects,
+  projects = [],
+  fixed,
   trigger,
   forgotten,
 }: {
   mode: "start" | "switch";
-  projects: TrackableProject[];
+  projects?: TrackableProject[];
+  fixed?: { key: string; label: string };
   trigger: ReactElement;
   forgotten?: { label: string };
 }) {
@@ -48,7 +50,7 @@ export function TimerDialog({
   const [pending, startTransition] = useTransition();
   const form = useForm<SwitchTimerInput>({
     resolver: zodResolver(switchTimerInput),
-    defaultValues: { project: "", description: "", at: "" },
+    defaultValues: { project: fixed?.key ?? "", description: "", at: "" },
   });
 
   const items = projects.map((p) => ({ value: p.key, label: `${p.key} ${p.name}${p.client ? ` · ${p.client}` : ""}` }));
@@ -77,32 +79,38 @@ export function TimerDialog({
         <DialogHeader>
           <DialogTitle>{mode === "start" ? "Start timer" : "Switch timer"}</DialogTitle>
           <DialogDescription>
-            {mode === "start" ? "Track time on a project." : "Stop the running timer and start another."}
+            {fixed
+              ? `${mode === "start" ? "Track time on" : "Stop the running timer and start"} ${fixed.label}.`
+              : mode === "start"
+                ? "Track time on a project."
+                : "Stop the running timer and start another."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <Controller
-            control={form.control}
-            name="project"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="timer-project">Project</FieldLabel>
-                <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
-                  <SelectTrigger id="timer-project" className="w-full" aria-invalid={fieldState.invalid}>
-                    <SelectValue placeholder="Choose a project" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {items.map((i) => (
-                      <SelectItem key={i.value} value={i.value}>
-                        {i.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
+          {!fixed && (
+            <Controller
+              control={form.control}
+              name="project"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="timer-project">Project</FieldLabel>
+                  <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                    <SelectTrigger id="timer-project" className="w-full" aria-invalid={fieldState.invalid}>
+                      <SelectValue placeholder="Choose a project" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {items.map((i) => (
+                        <SelectItem key={i.value} value={i.value}>
+                          {i.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+          )}
           <Controller
             control={form.control}
             name="description"

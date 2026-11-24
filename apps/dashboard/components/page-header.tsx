@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { PingDot } from "@/components/ping-dot";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -30,10 +31,12 @@ export function PageHeader({
       <Breadcrumb>
         <BreadcrumbList>
           {parents.map((c) => (
-            <BreadcrumbItem key={c.href}>
-              <BreadcrumbLink render={<Link href={c.href} />}>{c.label}</BreadcrumbLink>
+            <Fragment key={c.href}>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link href={c.href} />}>{c.label}</BreadcrumbLink>
+              </BreadcrumbItem>
               <BreadcrumbSeparator />
-            </BreadcrumbItem>
+            </Fragment>
           ))}
           <BreadcrumbItem>
             <BreadcrumbPage className="flex items-center gap-2 font-semibold">

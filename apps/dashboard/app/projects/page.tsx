@@ -2,15 +2,17 @@ import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
+import { ProjectPlayButton } from "@/components/project-play-button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getProjects } from "@/lib/data";
+import { getProjects, getRunningTimers } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default function Page() {
   const projects = getProjects();
+  const [running] = getRunningTimers();
   return (
     <>
       <PageHeader title="Projects" />
@@ -26,6 +28,7 @@ export default function Page() {
                 <TableHead>Client</TableHead>
                 <TableHead>Tags</TableHead>
                 <TableHead className="text-right">Entries</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -59,6 +62,17 @@ export default function Page() {
                     ))}
                   </TableCell>
                   <TableCell className="text-right">{p.entries}</TableCell>
+                  <TableCell className="text-right">
+                    {!p.archived && !p.running && (
+                      <ProjectPlayButton
+                        projectKey={p.key}
+                        label={`${p.key} ${p.name}`}
+                        running={
+                          running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null
+                        }
+                      />
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

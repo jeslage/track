@@ -7,10 +7,11 @@ import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
+import { ProjectPlayButton } from "@/components/project-play-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
-import { getProjectDetail } from "@/lib/data";
+import { getProjectDetail, getRunningTimers } from "@/lib/data";
 import { parsePeriodPage } from "@/lib/view-params";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function Page({
   if (!detail) notFound();
   const { project: p, entries, days, totalMs } = detail;
   const path = `/projects/${p.key}`;
+  const [running] = getRunningTimers();
 
   const stats = [
     { label: "Total tracked", value: formatDuration(p.totalMs) },
@@ -51,22 +53,32 @@ export default async function Page({
             {p.running && <PingDot className="size-4" />}
             {p.name}
           </h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <ProjectKey value={p.key} color={p.color} />
-            {p.client ? (
-              <ClientBadge name={p.client} color={p.color} href={p.clientSlug && `/clients/${p.clientSlug}`} />
-            ) : (
-              <span className="text-muted-foreground">No client</span>
-            )}
-            {p.archived && <Badge variant="secondary">archived</Badge>}
-            {p.tags.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {p.tags.map((tag) => (
-                  <Badge key={tag} variant="outline">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <ProjectKey value={p.key} color={p.color} />
+              {p.client ? (
+                <ClientBadge name={p.client} color={p.color} href={p.clientSlug && `/clients/${p.clientSlug}`} />
+              ) : (
+                <span className="text-muted-foreground">No client</span>
+              )}
+              {p.archived && <Badge variant="secondary">archived</Badge>}
+              {p.tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {p.tags.map((tag) => (
+                    <Badge key={tag} variant="outline">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+            {!p.archived && !p.running && (
+              <ProjectPlayButton
+                large
+                projectKey={p.key}
+                label={`${p.key} ${p.name}`}
+                running={running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null}
+              />
             )}
           </div>
         </div>
