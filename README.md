@@ -12,6 +12,8 @@ track project list | add | edit | link | merge | remove
 track client list | add | edit | remove
 ```
 
+Every project has a key like `MA-1` (client code + number per client), usable anywhere a project name is: `track start -p MA-1`.
+
 Data lives in `~/.local/share/track/track.db` (SQLite; override with `TRACK_DB`).
 
 ## Repo layout
