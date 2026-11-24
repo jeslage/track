@@ -2,8 +2,10 @@
 
 import {
   createProject,
+  DELETE_PROJECT_PHRASE,
   entryCount,
   getProject,
+  isDeleteProjectPhrase,
   mergeProjects,
   normalizeTags,
   projectKey,
@@ -18,8 +20,6 @@ import {
   archiveProjectInput,
   type DeleteProjectInput,
   deleteProjectInput,
-  type MergeProjectInput,
-  mergeProjectInput,
   type ProjectForm,
   projectForm,
   type UpdateProjectInput,
@@ -57,26 +57,27 @@ export async function archiveProjectAction(input: ArchiveProjectInput): Promise<
   });
 }
 
-/** Moves the entries and directory links of `from` into `into`, then removes `from`. */
-export async function mergeProjectAction(input: MergeProjectInput): Promise<ActionResult<Saved>> {
-  return runAction(mergeProjectInput, input, (v) => {
-    const from = getProject(v.from);
-    const key = keyOf(v.into);
-    mergeProjects(v.from, v.into);
-    return { message: `Merged ${from?.name ?? "project"} into ${key}`, key };
-  });
-}
+type Deleted = { message: string /** Key of the project the entries moved to, if they did. */; mergedInto?: string };
 
 /**
- * A project without entries, or with `withEntries` (and the typed phrase, which the schema checks) the project
- * and its entries.
+ * Deletes a project. With `mergeInto` its entries and directory links move to that project first (nothing is lost).
+ * Without it a project that has entries is deleted together with them, which needs the typed phrase. The phrase is
+ * checked here, against the real entry count, not trusted from the form.
  */
-export async function deleteProjectAction(input: DeleteProjectInput): Promise<ActionResult<{ message: string }>> {
+export async function deleteProjectAction(input: DeleteProjectInput): Promise<ActionResult<Deleted>> {
   return runAction(deleteProjectInput, input, (v) => {
     const project = getProject(v.id);
+    if (!project) throw new TrackError("That project doesn't exist.");
     const n = entryCount(v.id);
-    removeProject(v.id, { withEntries: v.withEntries });
-    const name = project?.name ?? "project";
-    return { message: n ? `Deleted ${name} and its ${n} ${n === 1 ? "entry" : "entries"}` : `Removed ${name}` };
+    const entries = `${n} ${n === 1 ? "entry" : "entries"}`;
+
+    if (v.mergeInto) {
+      const key = keyOf(v.mergeInto);
+      mergeProjects(v.id, v.mergeInto); // moves entries and links, then removes the old project
+      return { message: `Moved ${entries} to ${key} and deleted ${project.name}`, mergedInto: key };
+    }
+    if (n > 0 && !isDeleteProjectPhrase(v.confirm)) throw new TrackError(`Type "${DELETE_PROJECT_PHRASE}" to confirm.`);
+    removeProject(v.id, { withEntries: n > 0 });
+    return { message: n ? `Deleted ${project.name} and its ${entries}` : `Removed ${project.name}` };
   });
 }

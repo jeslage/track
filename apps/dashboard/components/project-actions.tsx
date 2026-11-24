@@ -33,16 +33,19 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { archiveProjectAction, deleteProjectAction, mergeProjectAction } from "@/lib/actions/projects";
+import { archiveProjectAction, deleteProjectAction } from "@/lib/actions/projects";
 import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@/lib/schemas";
 
 /** `tracked` is the formatted total time (e.g. "12h 30m"), shown when deleting a project with entries. */
+/** `Select` can't hold an empty value, so "move nowhere" travels as this and becomes "" in state. */
+const KEEP_NONE = "__none__";
+
 export type ManagedProject = EditableProject & { archived: boolean; entries: number; tracked?: string };
 
 /**
- * Menu of a project: edit, archive or restore, delete. A project with entries is deleted from a dialog that
- * offers merging it into another project (keeps the time) or deleting it with its entries (typed confirmation).
+ * Menu of a project: edit, archive or restore, delete. Deleting a project with entries first asks where its
+ * entries should go: into another project (nothing is lost) or nowhere, which deletes them too and needs the typed
+ * phrase.
  * On the project's own page, pass `redirectAfter` (e.g. "/projects") for where to go once it's gone.
  */
 export function ProjectActions({ project, redirectAfter }: { project: ManagedProject; redirectAfter?: string }) {
@@ -52,13 +55,16 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [typed, setTyped] = useState("");
   const [deleteError, setDeleteError] = useState<string>();
+  /** Project id the entries move to; empty deletes them with the project. */
   const [into, setInto] = useState("");
-  const [mergeError, setMergeError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const targets = editor.targets
     .filter((t) => t.id !== project.id)
     .map((t) => ({ value: t.id, label: `${t.key} ${t.name}` }));
   const hasEntries = project.entries > 0;
+  const items = [{ value: KEEP_NONE, label: "Nowhere: delete the entries too" }, ...targets];
+  const target = targets.find((t) => t.value === into);
+  const entriesLabel = `${project.entries} ${project.entries === 1 ? "entry" : "entries"}`;
   const onOwnPage = pathname.toLowerCase() === `/projects/${project.key}`.toLowerCase();
 
   function archive() {
@@ -71,21 +77,13 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
 
   function remove() {
     startTransition(async () => {
-      const result = await deleteProjectAction({ id: project.id, withEntries: hasEntries, confirm: typed });
-      if (!result.ok) return void setDeleteError(result.fieldErrors?.confirm ?? result.error);
+      const result = await deleteProjectAction({ id: project.id, mergeInto: into, confirm: typed });
+      if (!result.ok) return void setDeleteError(result.error);
       toast.success(result.data.message);
       setConfirmingDelete(false);
-      if (redirectAfter && onOwnPage) router.push(redirectAfter);
-    });
-  }
-
-  function merge() {
-    startTransition(async () => {
-      const result = await mergeProjectAction({ from: project.id, into });
-      if (!result.ok) return void setMergeError(result.fieldErrors?.into ?? result.error);
-      toast.success(result.data.message);
-      setConfirmingDelete(false);
-      if (onOwnPage) router.replace(`/projects/${result.data.key}`);
+      if (!onOwnPage) return;
+      if (result.data.mergedInto) router.replace(`/projects/${result.data.mergedInto}`);
+      else if (redirectAfter) router.push(redirectAfter);
     });
   }
 
@@ -110,7 +108,6 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
               setTyped("");
               setDeleteError(undefined);
               setInto("");
-              setMergeError(undefined);
               setConfirmingDelete(true);
             }}
           >
@@ -127,73 +124,76 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
                 Delete {project.key} {project.name}?
               </DialogTitle>
               <DialogDescription>
-                It has {project.entries} {project.entries === 1 ? "entry" : "entries"}
-                {project.tracked ? ` (${project.tracked} tracked)` : ""}. Keep the time by merging the project into
-                another one, or delete it together with its entries.
+                It has {entriesLabel}
+                {project.tracked ? ` (${project.tracked} tracked)` : ""}. Choose where they should go.
               </DialogDescription>
             </DialogHeader>
-
-            <div className="space-y-2">
-              <Field data-invalid={!!mergeError}>
-                <FieldLabel htmlFor="merge-into">Merge into another project</FieldLabel>
-                <div className="flex gap-2">
-                  <Select
-                    items={targets}
-                    value={into}
-                    onValueChange={(v) => {
-                      setInto(v ?? "");
-                      setMergeError(undefined);
-                    }}
-                  >
-                    <SelectTrigger id="merge-into" className="w-full" aria-invalid={!!mergeError}>
-                      <SelectValue placeholder="Choose a project" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {targets.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>
-                          {t.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button variant="secondary" disabled={pending || !into} onClick={merge}>
-                    <ArrowsMerge data-icon="inline-start" /> Merge
-                  </Button>
-                </div>
-                <FieldDescription>Moves the entries and directory links, then removes {project.name}.</FieldDescription>
-                {mergeError && <FieldError errors={[{ message: mergeError }]} />}
-              </Field>
-            </div>
-
-            <Separator />
-
             <form
-              className="space-y-3"
+              className="space-y-4"
               noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                if (isDeleteProjectPhrase(typed)) remove();
+                if (into || isDeleteProjectPhrase(typed)) remove();
               }}
             >
-              <Field data-invalid={!!deleteError}>
-                <FieldLabel htmlFor="delete-confirm">
-                  Or delete everything: type <span className="font-mono">{DELETE_PROJECT_PHRASE}</span>
-                </FieldLabel>
-                <Input
-                  id="delete-confirm"
-                  autoComplete="off"
-                  value={typed}
-                  aria-invalid={!!deleteError}
-                  onChange={(e) => {
-                    setTyped(e.target.value);
+              <Field>
+                <FieldLabel htmlFor="move-entries-to">Move the entries to</FieldLabel>
+                <Select
+                  items={items}
+                  value={into || KEEP_NONE}
+                  onValueChange={(v) => {
+                    setInto(!v || v === KEEP_NONE ? "" : v);
                     setDeleteError(undefined);
                   }}
-                />
-                {deleteError && <FieldError errors={[{ message: deleteError }]} />}
+                >
+                  <SelectTrigger id="move-entries-to" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {items.map((i) => (
+                      <SelectItem key={i.value} value={i.value}>
+                        {i.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  {target
+                    ? `The ${entriesLabel} and the directory links move to ${target.label}, then ${project.name} is deleted.`
+                    : `The ${entriesLabel} ${project.entries === 1 ? "is" : "are"} deleted together with ${project.name}.`}
+                </FieldDescription>
               </Field>
+              {!into && (
+                <Field data-invalid={!!deleteError}>
+                  <FieldLabel htmlFor="delete-confirm">
+                    Type <span className="font-mono">{DELETE_PROJECT_PHRASE}</span> to confirm
+                  </FieldLabel>
+                  <Input
+                    id="delete-confirm"
+                    autoComplete="off"
+                    value={typed}
+                    aria-invalid={!!deleteError}
+                    onChange={(e) => {
+                      setTyped(e.target.value);
+                      setDeleteError(undefined);
+                    }}
+                  />
+                </Field>
+              )}
+              {deleteError && <FieldError errors={[{ message: deleteError }]} />}
               <DialogFooter>
-                <Button type="submit" variant="destructive" disabled={pending || !isDeleteProjectPhrase(typed)}>
-                  Delete project and {project.entries} {project.entries === 1 ? "entry" : "entries"}
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={pending || (into ? false : !isDeleteProjectPhrase(typed))}
+                >
+                  {target ? (
+                    <>
+                      <ArrowsMerge data-icon="inline-start" /> Move to {target.label.split(" ")[0]} and delete
+                    </>
+                  ) : (
+                    `Delete project and ${entriesLabel}`
+                  )}
                 </Button>
               </DialogFooter>
             </form>

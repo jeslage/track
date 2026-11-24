@@ -150,16 +150,9 @@ export type ArchiveProjectInput = z.infer<typeof archiveProjectInput>;
 export const DELETE_PROJECT_PHRASE = "delete project";
 export const isDeleteProjectPhrase = (typed: string) => typed.trim().toLowerCase() === DELETE_PROJECT_PHRASE;
 
-/** Delete a project. With `withEntries` its entries go too, which needs the typed phrase (checked on the server). */
-export const deleteProjectInput = z
-  .object({ id: z.string().min(1), withEntries: z.boolean(), confirm: z.string() })
-  .refine((v) => !v.withEntries || isDeleteProjectPhrase(v.confirm), {
-    message: `Type "${DELETE_PROJECT_PHRASE}" to confirm`,
-    path: ["confirm"],
-  });
+/**
+ * Delete a project. `mergeInto` (a project id, or empty) moves its entries there first; without it the entries are
+ * deleted too, which needs the typed phrase (the server checks it against the real entry count).
+ */
+export const deleteProjectInput = z.object({ id: z.string().min(1), mergeInto: z.string(), confirm: z.string() });
 export type DeleteProjectInput = z.infer<typeof deleteProjectInput>;
-
-export const mergeProjectInput = z
-  .object({ from: z.string().min(1), into: z.string().min(1, "Choose a project") })
-  .refine((v) => v.from !== v.into, { message: "Pick two different projects", path: ["into"] });
-export type MergeProjectInput = z.infer<typeof mergeProjectInput>;

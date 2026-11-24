@@ -6,14 +6,15 @@ test("the client-side phrase equals core's", () => {
   expect(DELETE_PROJECT_PHRASE).toBe(corePhrase);
 });
 
-test("deleting a project with its entries needs the typed phrase", () => {
-  const base = { id: "p1", withEntries: true };
-  expect(deleteProjectInput.safeParse({ ...base, confirm: "" }).success).toBe(false);
-  expect(deleteProjectInput.safeParse({ ...base, confirm: "delete" }).success).toBe(false);
-  expect(deleteProjectInput.safeParse({ ...base, confirm: " Delete Project " }).success).toBe(true);
-  // without entries nothing needs typing
-  expect(deleteProjectInput.safeParse({ id: "p1", withEntries: false, confirm: "" }).success).toBe(true);
-  const bad = deleteProjectInput.safeParse({ ...base, confirm: "no" });
-  expect(!bad.success && bad.error.issues[0]?.path).toEqual(["confirm"]);
-  expect(isDeleteProjectPhrase("DELETE PROJECT")).toBe(true);
+test("the phrase ignores case and surrounding spaces", () => {
+  expect(isDeleteProjectPhrase(" Delete Project ")).toBe(true);
+  expect(isDeleteProjectPhrase("delete")).toBe(false);
+  expect(isDeleteProjectPhrase("")).toBe(false);
+});
+
+// Whether the phrase is needed depends on the entry count, so the action decides, not the schema.
+test("deleting takes an id, an optional merge target and the typed text", () => {
+  expect(deleteProjectInput.safeParse({ id: "p1", mergeInto: "", confirm: "" }).success).toBe(true);
+  expect(deleteProjectInput.safeParse({ id: "p1", mergeInto: "p2", confirm: "" }).success).toBe(true);
+  expect(deleteProjectInput.safeParse({ id: "", mergeInto: "", confirm: "" }).success).toBe(false);
 });
