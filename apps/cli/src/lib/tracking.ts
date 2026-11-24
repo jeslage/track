@@ -4,13 +4,13 @@ import {
   detect,
   durationMs,
   type EntryWithProject,
+  finishEntry,
   formatDuration,
   isForgotten,
   parseAt,
   projectLabel,
   runningEntry,
   startEntry,
-  stopEntry,
 } from "@track/core";
 import pc from "picocolors";
 import { resolveProject } from "./resolve";
@@ -87,8 +87,13 @@ export async function startTracking(args: StartArgs, switching: boolean): Promis
     const message = `Already tracking ${projectLabel(running.project)} (${elapsed}). Stop it and start a new one?`;
     if (!switching && !args.yes && !guard(await confirm({ message }))) fail("Cancelled.");
     const endedAt = await chooseStopTime(running, startedAt, args.yes);
-    const stopped = stopEntry(running.id, endedAt);
-    log.info(`Stopped ${projectLabel(running.project)} after ${formatDuration(durationMs(stopped))}.`);
+    const { entry, discarded } = finishEntry(running.id, endedAt);
+    const length = formatDuration(durationMs(entry));
+    log.info(
+      discarded
+        ? `Discarded ${projectLabel(running.project)}: only ${length}, too short to keep.`
+        : `Stopped ${projectLabel(running.project)} after ${length}.`,
+    );
   }
 
   startEntry({

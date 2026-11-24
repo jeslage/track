@@ -66,6 +66,13 @@ export function forgottenAfterMs(): number {
 export const isForgotten = (e: Pick<Entry, "startedAt" | "endedAt">, now = new Date()) =>
   !e.endedAt && durationMs(e, now) > forgottenAfterMs();
 
+/** Entries shorter than this are discarded when stopped: $TRACK_MIN_SECONDS, default 60 (0 keeps everything). */
+export function minEntryMs(): number {
+  const raw = process.env.TRACK_MIN_SECONDS;
+  const seconds = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
+  return (seconds >= 0 ? seconds : 60) * 1000;
+}
+
 /** An entry by full id or unique id prefix. */
 export function getEntry(idOrPrefix: string): EntryWithProject | undefined {
   const matches = getDb()
@@ -90,6 +97,14 @@ export function deleteEntry(id: string) {
 
 export function stopEntry(id: string, endedAt: Date): Entry {
   return getDb().update(entries).set({ endedAt: endedAt.toISOString() }).where(eq(entries.id, id)).returning().get();
+}
+
+/** Stops an entry; one shorter than `minEntryMs()` is deleted instead (an accidental start). */
+export function finishEntry(id: string, endedAt: Date): { entry: Entry; discarded: boolean } {
+  const entry = stopEntry(id, endedAt);
+  const discarded = durationMs(entry) < minEntryMs();
+  if (discarded) deleteEntry(id);
+  return { entry, discarded };
 }
 
 /** Entries that started in [from, to), newest first (a running entry is included). */

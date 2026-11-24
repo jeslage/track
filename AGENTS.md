@@ -50,6 +50,7 @@ Edit `packages/db/src/schema.ts`, run `bun run db:generate` (drizzle-kit + embed
 
 - Prompts wrapped in `guard()`, user errors via `fail()`; anything a prompt asks is also a flag; `-y` accepts defaults.
 - A timer running longer than `$TRACK_FORGOTTEN_HOURS` (default 10) counts as forgotten: `status` warns, `stop`/`start`/`switch` ask when work actually ended (`chooseStopTime` in `apps/cli/src/lib/tracking.ts`).
+- Stopping a timer shorter than `$TRACK_MIN_SECONDS` (default 60, `0` keeps everything) discards it (soft delete) instead of keeping a stub: `finishEntry`/`minEntryMs` in core, used by `stop` and by `start`/`switch` when they replace a running timer.
 - Projects have Jira-style keys `<client code>-<number>` (e.g. `MA-1`; `INT-n` without a client, prefix via `$TRACK_INTERNAL_PREFIX`). The number counts per client, is stored on the project and never reused; the key is derived (`projectKey`/`projectLabel` in core), so renaming a client code changes keys. `-p MA-1` works everywhere a project name does.
 - Drizzle relational queries need `.sync()`.
 - Times are stored as UTC ISO strings; durations are derived. Sync-ready rows: uuid ids, `updated_at`, soft delete via `deleted_at`.
