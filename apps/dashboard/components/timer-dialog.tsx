@@ -19,14 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { startTimer, switchTimer } from "@/lib/actions/timer";
 import type { TrackableProject } from "@/lib/data";
+import { localNow } from "@/lib/local-time";
 import { type SwitchTimerInput, switchTimerInput } from "@/lib/schemas";
-
-/** `YYYY-MM-DDTHH:mm` in local time, for a `datetime-local` input's `max`. */
-const localNow = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
-};
 
 /**
  * Dialog to start a timer (`mode="start"`, nothing is running) or to replace the running one (`mode="switch"`).

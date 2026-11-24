@@ -2,6 +2,7 @@ import { formatDuration } from "@track/core";
 import { notFound } from "next/navigation";
 import { ClientBadge } from "@/components/client-badge";
 import { EntriesTable } from "@/components/entries-table";
+import { AddEntryButton } from "@/components/entry-actions";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -105,8 +106,11 @@ export default async function Page({
         </Card>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Timers</h2>
-          <EntriesTable entries={entries.rows} empty={`No timers in ${period.label}.`} />
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-semibold">Timers</h2>
+            {!p.archived && <AddEntryButton project={p.key} />}
+          </div>
+          <EntriesTable entries={entries.rows} editable empty={`No timers in ${period.label}.`} />
           <Pagination path={path} params={keep} {...entries} />
         </section>
       </div>

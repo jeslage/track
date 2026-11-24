@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Elapsed } from "@/components/elapsed";
 import { EntriesTable } from "@/components/entries-table";
+import { AddEntryButton } from "@/components/entry-actions";
 import { FilterForm } from "@/components/filter-form";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
@@ -24,8 +25,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
   const { page: _page, ...filters } = query;
   const history = getHistory(query);
+
   // Keep only what's set, so pagination links stay short.
   const activeParams = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+
   return (
     <>
       <PageHeader title="Timers" />
@@ -67,13 +70,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         )}
 
         <section className="space-y-4">
-          <h2 className="text-lg font-semibold">History</h2>
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-semibold">History</h2>
+            <AddEntryButton />
+          </div>
           <FilterForm path="/timers" defaults={filters} options={getFilterOptions()} />
           {formError && <p className="text-destructive text-sm">{formError}</p>}
+
           {history.unknown.length > 0 && (
             <p className="text-destructive text-sm">Ignored unknown {history.unknown.join(" and ")}.</p>
           )}
-          <EntriesTable entries={history.rows} showProject empty="No timers match." />
+
+          <EntriesTable entries={history.rows} showProject editable empty="No timers match." />
+
           <Pagination path="/timers" params={activeParams} {...history} />
         </section>
       </div>

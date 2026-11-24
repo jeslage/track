@@ -130,3 +130,28 @@ test("switching stops the running timer and starts the next, all or nothing", as
   stopEntry(next.started.id, new Date());
   expect(() => stopEntry(next.started.id, new Date())).toThrow("already stopped");
 });
+
+test("a deleted entry can be restored, a running one only while nothing else runs", async () => {
+  const { addEntry, deleteEntry, getEntry, restoreEntry } = await import("../src/entries");
+  const leftover = runningEntry();
+  if (leftover) stopEntry(leftover.id, new Date());
+  const p = createProject({ name: "Restore" });
+  const hour = 3_600_000;
+
+  const done = addEntry({
+    projectId: p.id,
+    startedAt: new Date(Date.now() - 3 * hour),
+    endedAt: new Date(Date.now() - 2 * hour),
+  });
+  deleteEntry(done.id);
+  expect(getEntry(done.id)).toBeUndefined();
+  expect(restoreEntry(done.id).deletedAt).toBeNull();
+  expect(getEntry(done.id)).toBeDefined();
+  expect(restoreEntry(done.id).id).toBe(done.id); // already there: no-op
+
+  const first = startEntry({ projectId: p.id, startedAt: new Date(Date.now() - hour) });
+  deleteEntry(first.id);
+  startEntry({ projectId: p.id, startedAt: new Date() });
+  expect(() => restoreEntry(first.id)).toThrow("Can't restore");
+  expect(() => restoreEntry("nope")).toThrow("doesn't exist");
+});

@@ -1,0 +1,92 @@
+"use server";
+
+import {
+  addEntry,
+  deleteEntry,
+  durationMs,
+  findProjectByName,
+  formatDuration,
+  getEntry,
+  normalizeTags,
+  projectLabel,
+  restoreEntry,
+  TrackError,
+  updateEntry,
+} from "@track/core";
+import type { ActionResult } from "@/lib/action-result";
+import { runAction } from "@/lib/actions/run";
+import { toLocalInput } from "@/lib/local-time";
+import {
+  type AddEntryInput,
+  addEntryInput,
+  type EditEntryInput,
+  type EntryIdInput,
+  editEntryInput,
+  entryIdInput,
+} from "@/lib/schemas";
+
+type Done = { message: string };
+
+function projectOf(ref: string) {
+  const project = findProjectByName(ref);
+  if (!project) throw new TrackError(`No project '${ref}'.`);
+  return project;
+}
+
+export async function addEntryAction(input: AddEntryInput): Promise<ActionResult<Done>> {
+  return runAction(addEntryInput, input, (v) => {
+    const project = projectOf(v.project);
+    const entry = addEntry({
+      projectId: project.id,
+      description: v.description,
+      startedAt: new Date(v.start),
+      endedAt: new Date(v.end),
+      tags: normalizeTags(v.tags),
+    });
+    return { message: `Added ${formatDuration(durationMs(entry))} to ${projectLabel(project)}` };
+  });
+}
+
+/**
+ * Saves only what changed. The form works in whole minutes, so a time that still shows the same minute keeps
+ * its seconds (opening and saving an entry must not move it).
+ */
+export async function editEntryAction(input: EditEntryInput): Promise<ActionResult<Done>> {
+  return runAction(editEntryInput, input, (v) => {
+    const entry = getEntry(v.id);
+    if (!entry) throw new TrackError("That entry doesn't exist.");
+    const set: Parameters<typeof updateEntry>[1] = {};
+
+    const project = projectOf(v.project);
+    if (project.id !== entry.projectId) set.projectId = project.id;
+    if (v.description !== (entry.description ?? "")) set.description = v.description || null;
+    const tags = normalizeTags(v.tags);
+    if (tags.join(",") !== entry.tags.join(",")) set.tags = tags;
+    if (v.start !== toLocalInput(entry.startedAt)) set.startedAt = new Date(v.start).toISOString();
+    if (entry.endedAt) {
+      if (!v.end) throw new TrackError("Enter an end time.");
+      if (v.end !== toLocalInput(entry.endedAt)) set.endedAt = new Date(v.end).toISOString();
+    }
+
+    if (Object.keys(set).length === 0) return { message: "Nothing changed" };
+    updateEntry(entry.id, set);
+    return { message: `Updated ${projectLabel(entry.project)}` };
+  });
+}
+
+export async function deleteEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
+  return runAction(entryIdInput, input, (v) => {
+    const entry = getEntry(v.id);
+    if (!entry) throw new TrackError("That entry doesn't exist.");
+    deleteEntry(entry.id);
+    return { message: `Deleted ${projectLabel(entry.project)} (${formatDuration(durationMs(entry))})` };
+  });
+}
+
+/** Undo for `deleteEntryAction`. */
+export async function restoreEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
+  return runAction(entryIdInput, input, (v) => {
+    const entry = restoreEntry(v.id);
+    return { message: `Restored ${formatDuration(durationMs(entry))}` };
+  });
+}

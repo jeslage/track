@@ -17,12 +17,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { stopTimer } from "@/lib/actions/timer";
-
-const localNow = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 16);
-};
+import { localNow } from "@/lib/local-time";
 
 /**
  * Stops the running timer. A forgotten one first asks when work actually ended.

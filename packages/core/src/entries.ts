@@ -130,6 +130,17 @@ export function deleteEntry(id: string) {
   getDb().update(entries).set({ deletedAt: new Date().toISOString() }).where(eq(entries.id, id)).run();
 }
 
+/** Undoes `deleteEntry`. A deleted running timer can't come back while another one runs. */
+export function restoreEntry(id: string): Entry {
+  const db = getDb();
+  const current = db.select().from(entries).where(eq(entries.id, id)).get();
+  if (!current) throw new TrackError("That entry doesn't exist.");
+  if (!current.deletedAt) return current;
+  const running = current.endedAt ? undefined : runningEntry();
+  if (running) throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`);
+  return db.update(entries).set({ deletedAt: null }).where(eq(entries.id, id)).returning().get();
+}
+
 export function stopEntry(id: string, endedAt: Date): Entry {
   const current = getDb()
     .select()

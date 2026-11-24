@@ -78,3 +78,35 @@ export type StopTimerInput = z.infer<typeof stopTimerInput>;
 /** Stop the running timer (at `at`, default now) and start another. */
 export const switchTimerInput = startTimerInput.extend({ at: optionalDateTime });
 export type SwitchTimerInput = z.infer<typeof switchTimerInput>;
+
+const requiredDateTime = (message: string) => z.string().min(1, message).pipe(localDateTime);
+const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || new Date(v.end) >= new Date(v.start);
+const endIssue = { message: "Must not be before the start", path: ["end"] };
+
+const entryBase = z.object({
+  /** A project key (MA-1) or name. */
+  project: z.string().trim().min(1, "Choose a project"),
+  description: z.string().trim().max(500, "Keep it under 500 characters"),
+  /** Comma separated. */
+  tags: z.string().trim().max(200, "Keep it under 200 characters"),
+  start: requiredDateTime("Enter a start time"),
+  /** Empty for a running timer. */
+  end: optionalDateTime,
+});
+
+/** The entry form when editing (a running entry has no end). */
+export const entryForm = entryBase.refine(endNotBeforeStart, endIssue);
+export type EntryForm = z.infer<typeof entryForm>;
+
+/** A finished entry added by hand. */
+export const addEntryInput = entryBase
+  .extend({ end: requiredDateTime("Enter an end time") })
+  .refine(endNotBeforeStart, endIssue);
+export type AddEntryInput = z.infer<typeof addEntryInput>;
+
+export const editEntryInput = entryBase.extend({ id: z.string().min(1) }).refine(endNotBeforeStart, endIssue);
+export type EditEntryInput = z.infer<typeof editEntryInput>;
+
+/** Delete and restore (undo) take just the id. */
+export const entryIdInput = z.object({ id: z.string().min(1) });
+export type EntryIdInput = z.infer<typeof entryIdInput>;

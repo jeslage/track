@@ -3,12 +3,14 @@ import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { EntryEditorProvider } from "@/components/entry-editor";
 import { StartTimer } from "@/components/start-timer";
 import { StatusBar } from "@/components/status-bar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getTrackableProjects } from "@/lib/data";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -26,16 +28,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar>
-                <StartTimer />
-              </AppSidebar>
-              <SidebarInset>
-                <div className="flex-1">{children}</div>
-                <AutoRefresh />
-                <StatusBar />
-              </SidebarInset>
-            </SidebarProvider>
+            <EntryEditorProvider projects={getTrackableProjects()}>
+              <SidebarProvider>
+                <AppSidebar>
+                  <StartTimer />
+                </AppSidebar>
+                <SidebarInset>
+                  <div className="flex-1">{children}</div>
+                  <AutoRefresh />
+                  <StatusBar />
+                </SidebarInset>
+              </SidebarProvider>
+            </EntryEditorProvider>
             <Toaster />
           </TooltipProvider>
         </ThemeProvider>

@@ -1,22 +1,33 @@
 import { clock, formatDuration } from "@track/core";
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
+import { EntryActions } from "@/components/entry-actions";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { TimerEntry } from "@/lib/data";
 
-const DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "short", year: "numeric" };
+const DATE: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+};
 
-/** Timers as a table. `showProject` adds a project column linking to the project page. */
+/**
+ * Timers as a table. `showProject` adds a project column linking to the project page;
+ * `editable` adds a row menu (edit, delete) that needs the layout's `EntryEditorProvider`.
+ */
 export function EntriesTable({
   entries,
   showProject = false,
+  editable = false,
   empty = "No timers yet.",
 }: {
   entries: TimerEntry[];
   showProject?: boolean;
+  editable?: boolean;
   empty?: string;
 }) {
   if (entries.length === 0) return <p className="text-muted-foreground text-sm">{empty}</p>;
@@ -24,13 +35,14 @@ export function EntriesTable({
     <Table>
       <TableHeader>
         <TableRow>
+          {showProject && <TableHead>Project</TableHead>}
           <TableHead>Date</TableHead>
           <TableHead>Time</TableHead>
-          {showProject && <TableHead>Project</TableHead>}
           {showProject && <TableHead>Client</TableHead>}
           <TableHead>Description</TableHead>
           <TableHead>Tags</TableHead>
           <TableHead className="text-right">Duration</TableHead>
+          {editable && <TableHead className="w-10" />}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -73,6 +85,11 @@ export function EntriesTable({
               {e.running && <PingDot className="mr-2 inline-flex" />}
               {formatDuration(e.durationMs)}
             </TableCell>
+            {editable && (
+              <TableCell className="text-right">
+                <EntryActions entry={e} />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

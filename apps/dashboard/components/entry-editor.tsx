@@ -1,0 +1,223 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState, useTransition } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
+import type { TimerEntry, TrackableProject } from "@/lib/data";
+import { localNow, toLocalInput } from "@/lib/local-time";
+import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
+
+type Target = { mode: "add"; project?: string } | { mode: "edit"; entry: TimerEntry };
+
+type Editor = {
+  /** Open the "add entry" dialog, optionally with a project preselected (key). */
+  add: (project?: string) => void;
+  edit: (entry: TimerEntry) => void;
+};
+
+const EditorContext = createContext<Editor | null>(null);
+
+export function useEntryEditor(): Editor {
+  const editor = useContext(EditorContext);
+  if (!editor) throw new Error("useEntryEditor needs <EntryEditorProvider>");
+  return editor;
+}
+
+/** One add/edit dialog for the whole app (in the layout); rows and buttons open it through `useEntryEditor()`. */
+export function EntryEditorProvider({ projects, children }: { projects: TrackableProject[]; children: ReactNode }) {
+  const [target, setTarget] = useState<(Target & { n: number }) | null>(null);
+  const open = useCallback((t: Target) => setTarget((prev) => ({ ...t, n: (prev?.n ?? 0) + 1 })), []);
+  const editor = useMemo<Editor>(
+    () => ({ add: (project) => open({ mode: "add", project }), edit: (entry) => open({ mode: "edit", entry }) }),
+    [open],
+  );
+  return (
+    <EditorContext.Provider value={editor}>
+      {children}
+      {target && <EntryDialog key={target.n} target={target} projects={projects} onClose={() => setTarget(null)} />}
+    </EditorContext.Provider>
+  );
+}
+
+function defaults(target: Target): EntryForm {
+  if (target.mode === "edit") {
+    const e = target.entry;
+    return {
+      project: e.key,
+      description: e.description ?? "",
+      tags: e.tags.join(", "),
+      start: toLocalInput(e.startedAt),
+      end: e.endedAt ? toLocalInput(e.endedAt) : "",
+    };
+  }
+  const now = new Date();
+  return {
+    project: target.project ?? "",
+    description: "",
+    tags: "",
+    start: toLocalInput(new Date(now.getTime() - 3_600_000)),
+    end: toLocalInput(now),
+  };
+}
+
+function EntryDialog({
+  target,
+  projects,
+  onClose,
+}: {
+  target: Target;
+  projects: TrackableProject[];
+  onClose: () => void;
+}) {
+  const edit = target.mode === "edit";
+  const running = edit && target.entry.running;
+  const [pending, startTransition] = useTransition();
+  const form = useForm<EntryForm>({
+    // Adding needs an end; editing a running entry has none.
+    resolver: zodResolver(edit ? entryForm : addEntryInput),
+    defaultValues: defaults(target),
+  });
+
+  // The entry's own project may be archived (not in the list), keep it selectable.
+  const items = useMemo(() => {
+    const list = projects.map((p) => ({
+      value: p.key,
+      label: `${p.key} ${p.name}${p.client ? ` · ${p.client}` : ""}`,
+    }));
+    if (edit && !list.some((i) => i.value === target.entry.key))
+      list.push({ value: target.entry.key, label: `${target.entry.key} ${target.entry.project}` });
+    return list;
+  }, [projects, edit, target]);
+
+  function onSubmit(values: EntryForm) {
+    startTransition(async () => {
+      const result = await (edit ? editEntryAction({ ...values, id: target.entry.id }) : addEntryAction(values));
+      if (result.ok) {
+        toast.success(result.data.message);
+        onClose();
+        return;
+      }
+      for (const [name, message] of Object.entries(result.fieldErrors ?? {}))
+        if (name !== "id") form.setError(name as keyof EntryForm, { message });
+      if (!result.fieldErrors) form.setError("root", { message: result.error });
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{edit ? "Edit entry" : "Add entry"}</DialogTitle>
+          <DialogDescription>
+            {edit ? "Fix the project, times, description or tags." : "Add finished time you didn't track."}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <Controller
+            control={form.control}
+            name="project"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="entry-project">Project</FieldLabel>
+                <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                  <SelectTrigger id="entry-project" className="w-full" aria-invalid={fieldState.invalid}>
+                    <SelectValue placeholder="Choose a project" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {items.map((i) => (
+                      <SelectItem key={i.value} value={i.value}>
+                        {i.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="description"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="entry-description">Description</FieldLabel>
+                <Input id="entry-description" placeholder="Optional" aria-invalid={fieldState.invalid} {...field} />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Controller
+              control={form.control}
+              name="start"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="entry-start">Start</FieldLabel>
+                  <Input
+                    id="entry-start"
+                    type="datetime-local"
+                    max={localNow()}
+                    aria-invalid={fieldState.invalid}
+                    {...field}
+                  />
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+            {!running && (
+              <Controller
+                control={form.control}
+                name="end"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="entry-end">End</FieldLabel>
+                    <Input
+                      id="entry-end"
+                      type="datetime-local"
+                      max={localNow()}
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            )}
+          </div>
+          <Controller
+            control={form.control}
+            name="tags"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="entry-tags">Tags</FieldLabel>
+                <Input id="entry-tags" placeholder="design, review" aria-invalid={fieldState.invalid} {...field} />
+                <FieldDescription>Comma separated.</FieldDescription>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {edit ? "Save" : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

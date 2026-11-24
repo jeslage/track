@@ -103,7 +103,7 @@ export default async function Page({
 
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Timers</h2>
-          <EntriesTable entries={entries.rows} showProject empty={`No timers in ${period.label}.`} />
+          <EntriesTable entries={entries.rows} showProject editable empty={`No timers in ${period.label}.`} />
           <Pagination path={path} params={keep} {...entries} />
         </section>
       </div>
