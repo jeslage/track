@@ -36,11 +36,11 @@ export function EntriesTable({
       <TableHeader>
         <TableRow>
           {showProject && <TableHead>Project</TableHead>}
+          <TableHead>Description</TableHead>
+          {showProject && <TableHead>Client</TableHead>}
+          <TableHead>Tags</TableHead>
           <TableHead>Date</TableHead>
           <TableHead>Time</TableHead>
-          {showProject && <TableHead>Client</TableHead>}
-          <TableHead>Description</TableHead>
-          <TableHead>Tags</TableHead>
           <TableHead className="text-right">Duration</TableHead>
           {editable && <TableHead className="w-10" />}
         </TableRow>
@@ -48,10 +48,6 @@ export function EntriesTable({
       <TableBody>
         {entries.map((e) => (
           <TableRow key={e.id}>
-            <TableCell>{new Date(e.startedAt).toLocaleDateString("en-GB", DATE)}</TableCell>
-            <TableCell className="tabular-nums">
-              {clock(e.startedAt)} – {e.endedAt ? clock(e.endedAt) : "now"}
-            </TableCell>
             {showProject && (
               <TableCell>
                 <Link href={`/projects/${e.key}`} className="group inline-flex items-center gap-2">
@@ -60,6 +56,9 @@ export function EntriesTable({
                 </Link>
               </TableCell>
             )}
+
+            <TableCell className="max-w-xs truncate">{e.description ?? "–"}</TableCell>
+
             {showProject && (
               <TableCell>
                 {e.client ? (
@@ -73,7 +72,6 @@ export function EntriesTable({
                 )}
               </TableCell>
             )}
-            <TableCell className="max-w-xs truncate">{e.description ?? "–"}</TableCell>
             <TableCell className="space-x-1">
               {e.tags.map((tag) => (
                 <Badge key={tag} variant="outline">
@@ -81,6 +79,12 @@ export function EntriesTable({
                 </Badge>
               ))}
             </TableCell>
+            <TableCell>{new Date(e.startedAt).toLocaleDateString("en-GB", DATE)}</TableCell>
+
+            <TableCell className="tabular-nums">
+              {clock(e.startedAt)} – {e.endedAt ? clock(e.endedAt) : "now"}
+            </TableCell>
+
             <TableCell className="text-right tabular-nums">
               {e.running && <PingDot className="mr-2 inline-flex" />}
               {formatDuration(e.durationMs)}
