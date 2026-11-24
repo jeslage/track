@@ -1,13 +1,13 @@
-import { Dot } from "@/components/dot";
+import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getClients } from "@/lib/data";
+import { clientSlug, getClientTree } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default function Page() {
-  const clients = getClients();
+  const clients = getClientTree();
   return (
     <>
       <PageHeader title="Clients" />
@@ -25,13 +25,12 @@ export default function Page() {
             </TableHeader>
             <TableBody>
               {clients.map((c) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id ?? "none"}>
                   <TableCell>
-                    <Dot color={c.color} />
-                    {c.name}
+                    <ClientBadge name={c.name} color={c.color} href={c.id ? `/clients/${clientSlug(c)}` : null} />
                   </TableCell>
                   <TableCell>{c.code ?? "–"}</TableCell>
-                  <TableCell className="text-right">{c.projects}</TableCell>
+                  <TableCell className="text-right">{c.projects.length}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
