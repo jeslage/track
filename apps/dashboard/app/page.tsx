@@ -1,28 +1,39 @@
 import { formatDuration } from "@track/core";
 import { PageHeader } from "@/components/page-header";
+import { PeriodNav } from "@/components/period-nav";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DayChart, ProjectChart } from "@/components/week-charts";
-import { getWeekStats } from "@/lib/data";
+import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
+import { parseDate } from "@/lib/buckets";
+import { getPeriodStats } from "@/lib/data";
+import { resolvePeriod } from "@/lib/period";
+import { firstValues, periodParams } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export default function Page() {
-  const week = getWeekStats();
-  const daysWorked = week.days.filter((d) => d.ms > 0).length;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  // Bad params fall back to the current week instead of failing.
+  const parsed = periodParams.safeParse(firstValues(await searchParams));
+  const { range, date } = parsed.success ? parsed.data : { range: "week" as const, date: undefined };
+  const period = resolvePeriod(range, date ? parseDate(date) : undefined);
+  const stats = getPeriodStats(period);
 
-  const stats = [
-    { label: "Today", value: formatDuration(week.todayMs) },
-    { label: "This week", value: formatDuration(week.weekMs) },
-    { label: "Avg per tracked day", value: daysWorked ? formatDuration(week.weekMs / daysWorked) : "–" },
+  const daysTracked = stats.days.filter((d) => d.ms > 0).length;
+  const scope = period.includesToday ? `This ${range}` : range === "week" ? "Week" : "Month";
+  const cards = [
+    ...(period.includesToday ? [{ label: "Today", value: formatDuration(stats.todayMs) }] : []),
+    { label: scope, value: formatDuration(stats.totalMs) },
+    { label: "Avg per tracked day", value: daysTracked ? formatDuration(stats.totalMs / daysTracked) : "–" },
   ];
 
   return (
     <>
       <PageHeader title="Dashboard" />
       <div className="space-y-6 p-6">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {stats.map((s) => (
+        <PeriodNav period={period} />
+
+        <div className={`grid gap-4 ${cards.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {cards.map((s) => (
             <Card key={s.label}>
               <CardHeader>
                 <CardDescription>{s.label}</CardDescription>
@@ -36,22 +47,35 @@ export default function Page() {
           <Card>
             <CardHeader>
               <CardTitle>Tracked per day</CardTitle>
-              <CardDescription>Current week, today highlighted</CardDescription>
+              <CardDescription>{period.label}</CardDescription>
             </CardHeader>
             <CardContent>
-              <DayChart days={week.days} />
+              <DayChart days={stats.days} clients={stats.clients} />
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>By project</CardTitle>
-              <CardDescription>Current week</CardDescription>
+              <CardTitle>By client</CardTitle>
+              <CardDescription>{period.label}</CardDescription>
             </CardHeader>
             <CardContent>
-              {week.projects.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Nothing tracked this week.</p>
+              {stats.clients.length === 0 ? (
+                <p className="text-muted-foreground text-sm">Nothing tracked in this {range}.</p>
               ) : (
-                <ProjectChart projects={week.projects} />
+                <ClientChart clients={stats.clients} />
+              )}
+            </CardContent>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>By project</CardTitle>
+              <CardDescription>{period.label}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {stats.projects.length === 0 ? (
+                <p className="text-muted-foreground text-sm">Nothing tracked in this {range}.</p>
+              ) : (
+                <ProjectChart projects={stats.projects} />
               )}
             </CardContent>
           </Card>

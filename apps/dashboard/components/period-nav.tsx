@@ -1,0 +1,54 @@
+import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import { RangeToggle } from "@/components/range-toggle";
+import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/buckets";
+import { linkButton } from "@/lib/link-button";
+import type { Period } from "@/lib/period";
+
+/** Week/Month toggle with prev, next and "today" links. The state lives in the URL (`?range=&date=`). */
+export function PeriodNav({ period, path = "/" }: { period: Period; path?: string }) {
+  const href = (range: string, date?: string) => {
+    const qs = new URLSearchParams({ range });
+    if (date) qs.set("date", date);
+    return `${path}?${qs}`;
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <RangeToggle
+        value={period.range}
+        hrefs={{ week: href("week", formatDate(period.from)), month: href("month", formatDate(period.from)) }}
+      />
+
+      <Link
+        href={href(period.range, period.prev)}
+        aria-label={`Previous ${period.range}`}
+        className={linkButton({ variant: "outline", size: "icon-sm" })}
+      >
+        <CaretLeft />
+      </Link>
+
+      <span className="min-w-44 text-center text-sm font-medium">{period.label}</span>
+
+      {period.next ? (
+        <Link
+          href={href(period.range, period.next)}
+          aria-label={`Next ${period.range}`}
+          className={linkButton({ variant: "outline", size: "icon-sm" })}
+        >
+          <CaretRight />
+        </Link>
+      ) : (
+        <Button variant="outline" size="icon-sm" disabled aria-label={`Next ${period.range}`}>
+          <CaretRight />
+        </Button>
+      )}
+
+      {!period.includesToday && (
+        <Link href={href(period.range)} className={linkButton({ variant: "outline", size: "sm" })}>
+          Today
+        </Link>
+      )}
+    </div>
+  );
+}

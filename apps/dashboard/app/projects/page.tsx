@@ -1,5 +1,7 @@
-import { Dot } from "@/components/dot";
+import Link from "next/link";
+import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
+import { ProjectKey } from "@/components/project-key";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getProjects } from "@/lib/data";
@@ -29,9 +31,12 @@ export default function Page() {
             <TableBody>
               {projects.map((p) => (
                 <TableRow key={p.id} className={p.archived ? "opacity-60" : undefined}>
-                  <TableCell className="font-mono">{p.key}</TableCell>
+                  <TableCell className="font-mono">
+                    <Link href={`/projects/${p.key}`} className="hover:opacity-80">
+                      <ProjectKey value={p.key} color={p.color} />
+                    </Link>
+                  </TableCell>
                   <TableCell>
-                    <Dot color={p.color} />
                     {p.name}
                     {p.archived && (
                       <Badge variant="secondary" className="ml-2">
@@ -39,7 +44,13 @@ export default function Page() {
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell>{p.client ?? "–"}</TableCell>
+                  <TableCell>
+                    {p.client ? (
+                      <ClientBadge name={p.client} color={p.color} href={p.clientSlug && `/clients/${p.clientSlug}`} />
+                    ) : (
+                      "–"
+                    )}
+                  </TableCell>
                   <TableCell className="space-x-1">
                     {p.tags.map((tag) => (
                       <Badge key={tag} variant="outline">

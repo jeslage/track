@@ -1,6 +1,8 @@
 import { AutoRefresh } from "@/components/auto-refresh";
+import { ClientBadge } from "@/components/client-badge";
 import { Elapsed } from "@/components/elapsed";
 import { PingDot } from "@/components/ping-dot";
+import { ProjectKey } from "@/components/project-key";
 import { Badge } from "@/components/ui/badge";
 import { getRunningTimers } from "@/lib/data";
 
@@ -13,8 +15,17 @@ export function StatusBar() {
       {timer ? (
         <>
           <PingDot />
-          <span className="font-mono">{timer.key}</span>
+          <ProjectKey value={timer.key} color={timer.clientColor} />
           <span className="truncate font-medium">{timer.project}</span>
+          {timer.client && (
+            <span className="hidden text-xs sm:inline">
+              <ClientBadge
+                name={timer.client}
+                color={timer.clientColor}
+                href={timer.clientSlug && `/clients/${timer.clientSlug}`}
+              />
+            </span>
+          )}
           {timer.description && (
             <span className="text-muted-foreground hidden truncate sm:inline">{timer.description}</span>
           )}

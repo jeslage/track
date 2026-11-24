@@ -1,0 +1,28 @@
+import { entriesCsv } from "@/lib/csv";
+import { getReport } from "@/lib/data";
+import { reportParams } from "@/lib/schemas";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const text = (body: string, status: number) =>
+  new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
+
+/** `GET /reports/export?client=<code|all>&month=YYYY-MM` → a CSV download of that report's entries. */
+export function GET(request: Request) {
+  const query = Object.fromEntries(new URL(request.url).searchParams);
+  const parsed = reportParams.safeParse(query);
+  if (!parsed.success) return text(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"), 400);
+
+  const report = getReport(parsed.data);
+  if (!report) return text(`Unknown client "${parsed.data.client}"`, 404);
+
+  const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");
+  return new Response(entriesCsv(report.entries), {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="track-${who}-${report.month}.csv"`,
+      "cache-control": "no-store",
+    },
+  });
+}

@@ -4,7 +4,7 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "dev": { "cache": false, "persistent": true },
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": { "dependsOn": ["^build"], "inputs": ["src/**", "test/**", "package.json", "bunfig.toml"] },
+    "test": { "dependsOn": ["^build"], "inputs": ["src/**", "lib/**", "test/**", "package.json", "bunfig.toml"] },
     "db:generate": { "cache": false },
     "install-bin": { "dependsOn": ["build"], "cache": false }
   }

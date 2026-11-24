@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, FolderKanban, LayoutDashboard, Timer } from "lucide-react";
+import { Buildings, FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,11 +14,19 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
+// The preset's sidebar-accent barely differs from the sidebar background, so hover uses the text colour at 10%,
+// and the active item uses the theme's blue (sidebar-primary). Kept here, not in ui/sidebar.tsx, so `shadcn apply` can't undo it.
+const ITEM =
+  "hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground active:bg-sidebar-foreground/15 " +
+  "data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground " +
+  "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground data-active:active:bg-sidebar-primary";
+
 const items = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Dashboard", icon: SquaresFour },
   { href: "/timers", label: "Timers", icon: Timer },
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/clients", label: "Clients", icon: Building2 },
+  { href: "/projects", label: "Projects", icon: FolderSimple },
+  { href: "/clients", label: "Clients", icon: Buildings },
+  { href: "/reports", label: "Reports", icon: FileText },
 ];
 
 export function AppSidebar() {
@@ -33,13 +41,12 @@ export function AppSidebar() {
               {items.map(({ href, label, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
-                    asChild
+                    render={<Link href={href} />}
                     isActive={href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)}
+                    className={ITEM}
                   >
-                    <Link href={href}>
-                      <Icon />
-                      <span>{label}</span>
-                    </Link>
+                    <Icon />
+                    <span>{label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { StatusBar } from "@/components/status-bar";
+import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
+import { cn } from "@/lib/utils";
+
+// Self-hosted by Next at build time; the preset's `--font-sans` in globals.css reads this variable.
+const instrumentSans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = { title: "track" };
 
@@ -13,17 +19,19 @@ export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={cn("font-sans", instrumentSans.variable)} suppressHydrationWarning>
       <body>
-        <TooltipProvider>
-          <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset>
-              <div className="flex-1">{children}</div>
-              <StatusBar />
-            </SidebarInset>
-          </SidebarProvider>
-        </TooltipProvider>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <TooltipProvider>
+            <SidebarProvider>
+              <AppSidebar />
+              <SidebarInset>
+                <div className="flex-1">{children}</div>
+                <StatusBar />
+              </SidebarInset>
+            </SidebarProvider>
+          </TooltipProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

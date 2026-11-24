@@ -1,0 +1,67 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { FilterOptions } from "@/lib/data";
+import { type ReportParams, reportParams } from "@/lib/schemas";
+
+/** Client and month picker for /reports. Submitting navigates with `?client=&month=` in the URL. */
+export function ReportForm({ defaults, clients }: { defaults: ReportParams; clients: FilterOptions["clients"] }) {
+  const router = useRouter();
+  const form = useForm<ReportParams>({ resolver: zodResolver(reportParams), defaultValues: defaults });
+
+  useEffect(() => form.reset(defaults), [defaults, form]);
+
+  const items = [{ value: "all", label: "All clients" }, ...clients.map((c) => ({ value: c.slug, label: c.name }))];
+
+  function onSubmit(values: ReportParams) {
+    router.push(`/reports?${new URLSearchParams(values)}`);
+  }
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-wrap items-start gap-4" noValidate>
+      <Controller
+        control={form.control}
+        name="client"
+        render={({ field, fieldState }) => (
+          <Field className="w-56" data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor="client">Client</FieldLabel>
+            <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+              <SelectTrigger id="client" className="w-full" aria-invalid={fieldState.invalid}>
+                <SelectValue placeholder="Choose a client" />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((i) => (
+                  <SelectItem key={i.value} value={i.value}>
+                    {i.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+          </Field>
+        )}
+      />
+      <Controller
+        control={form.control}
+        name="month"
+        render={({ field, fieldState }) => (
+          <Field className="w-auto" data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor="month">Month</FieldLabel>
+            <Input id="month" type="month" aria-invalid={fieldState.invalid} {...field} />
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+          </Field>
+        )}
+      />
+      <div className="pt-[22px]">
+        <Button type="submit">Show report</Button>
+      </div>
+    </form>
+  );
+}

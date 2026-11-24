@@ -1,0 +1,116 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { DateRangePicker } from "@/components/date-range-picker";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { FilterOptions } from "@/lib/data";
+import { type HistoryFilters, type HistoryFiltersInput, historyFilters } from "@/lib/schemas";
+
+const ALL = "all"; // a select item needs a non-empty value; "" in the form means "no filter"
+
+/** Filters for the timer history. Submitting navigates to the same page with the filters in the URL. */
+export function FilterForm({
+  path,
+  defaults,
+  options,
+}: {
+  path: string;
+  defaults: HistoryFilters;
+  options: FilterOptions;
+}) {
+  const router = useRouter();
+  const form = useForm<HistoryFiltersInput, unknown, HistoryFilters>({
+    resolver: zodResolver(historyFilters),
+    defaultValues: defaults,
+  });
+
+  // Keep the form in step with the URL (back/forward, reset links).
+  useEffect(() => form.reset(defaults), [defaults, form]);
+
+  const rangeError = form.formState.errors.from?.message ?? form.formState.errors.to?.message;
+  const client = form.watch("client");
+  const projects = options.projects.filter((p) => !client || p.clientSlug === client);
+
+  function onSubmit(values: HistoryFilters) {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(values)) if (v) qs.set(k, v);
+    const s = qs.toString();
+    router.push(s ? `${path}?${s}` : path);
+  }
+
+  const select = (name: "client" | "project", label: string, choices: { value: string; label: string }[]) => {
+    const items = [{ value: ALL, label: "All" }, ...choices];
+    return (
+      <Controller
+        control={form.control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <Field className="w-56" data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor={name}>{label}</FieldLabel>
+            <Select
+              items={items}
+              value={field.value || ALL}
+              onValueChange={(v) => {
+                field.onChange(!v || v === ALL ? "" : v);
+                if (name === "client") form.setValue("project", "");
+              }}
+            >
+              <SelectTrigger id={name} className="w-full" aria-invalid={fieldState.invalid}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((i) => (
+                  <SelectItem key={i.value} value={i.value}>
+                    {i.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+          </Field>
+        )}
+      />
+    );
+  };
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-wrap items-start gap-4" noValidate>
+      <Field className="w-auto" data-invalid={Boolean(rangeError)}>
+        <FieldLabel htmlFor="date-range">Date range</FieldLabel>
+        <DateRangePicker
+          id="date-range"
+          from={form.watch("from") ?? ""}
+          to={form.watch("to") ?? ""}
+          invalid={Boolean(rangeError)}
+          onChange={(from, to) => {
+            const opts = { shouldDirty: true, shouldValidate: true };
+            form.setValue("from", from, opts);
+            form.setValue("to", to, opts);
+          }}
+        />
+        {rangeError && <FieldError>{rangeError}</FieldError>}
+      </Field>
+      {select(
+        "client",
+        "Client",
+        options.clients.map((c) => ({ value: c.slug, label: c.name })),
+      )}
+      {select(
+        "project",
+        "Project",
+        projects.map((p) => ({ value: p.key, label: `${p.key} ${p.name}` })),
+      )}
+      <div className="flex gap-2 pt-[22px]">
+        <Button type="submit">Apply</Button>
+        <Button type="button" variant="ghost" onClick={() => router.push(path)}>
+          Reset
+        </Button>
+      </div>
+    </form>
+  );
+}

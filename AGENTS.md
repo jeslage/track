@@ -31,6 +31,15 @@ packages/db/     @track/db     drizzle schema, migrations, drizzle-kit config, S
 - Internal packages export TypeScript source (no build step); Bun runs and bundles it directly.
 - The driver is pluggable: `packages/db/src/open.ts` (`useDatabase`, `getDb`), `@track/db/bun` provides `useBunSqlite()`, which an app calls at startup (see `apps/cli/src/index.ts`). Only `packages/db/src/bun.ts` may import `bun:sqlite`. A Node app would add a better-sqlite3 opener there.
 - The dashboard runs under Bun (`bun --bun next ...`) so it can use `useBunSqlite()`. Server-only: `apps/dashboard/lib/db.ts` registers the driver, `lib/data.ts` wraps core. Pages that read the db must stay dynamic (`force-dynamic`) so builds never open the db. shadcn components live in `components/ui`.
+- Dashboard conventions:
+  - State lives in the URL: `?range=week|month&date=YYYY-MM-DD` (dashboard), `?from=&to=&client=&project=&page=` (`/timers`), `?client=<code|all>&month=YYYY-MM` (`/reports`, `/reports/export` → CSV). Server pages parse them with the zod schemas in `lib/schemas.ts` (`safeParse`; bad input falls back to defaults and shows why), never by hand.
+  - Forms use react-hook-form + zod (`zodResolver`, `Controller` + `Field`). Filter/report forms only navigate (`router.push` with the params); future create/edit forms should submit to a server action that re-parses the same schema.
+  - Pure logic (no db, no `server-only`) is in `lib/buckets.ts`, `lib/period.ts`, `lib/paginate.ts`, `lib/csv.ts`, `lib/schemas.ts` and has tests in `apps/dashboard/test` (`bun run test` runs them with `TZ=Europe/Berlin`, which the DST cases rely on). Time is local calendar time; chart totals clip entries at midnight/period edges, reports attribute an entry to the month it *started* in.
+  - Don't run `next build` while a dev server runs in `apps/dashboard` (both write `.next`).
+  - UI: shadcn preset `b2pjG2TX1` (luma look, Instrument Sans, Phosphor icons) on **Base UI** primitives (`@base-ui/react`): `components.json` has `style: base-luma`; the `radix-*` styles are the Radix variants. Icons come from `@phosphor-icons/react` (server components import from `@phosphor-icons/react/dist/ssr`). Class merging is shadcn's own `cn` package (`lib/utils.ts` re-exports it), not clsx + tailwind-merge.
+  - Base UI has no `asChild`; use the `render` prop (`<Badge render={<Link href=… />}>`). For navigation links prefer `<Link className={buttonVariants({…})}>` over `<Button render={<Link/>}>`, which puts `role="button"` on the anchor. A select needs the `items` prop so the trigger shows labels instead of raw values.
+  - Forms use react-hook-form `Controller` + the `Field`, `FieldLabel`, `FieldError` components (there is no `Form` wrapper in the Base UI registry).
+  - Add components with `bunx shadcn@latest add <name>` from `apps/dashboard` (it asks before overwriting; `-o` overwrites). Generated files in `components/ui` are excluded from Biome. Re-apply the preset with `bunx shadcn@latest apply --preset b2pjG2TX1`, then check `style` in `components.json` is still `base-luma`: `apply` picked `radix-luma` once.
 - The database file is outside the repo: `$TRACK_DB`, else `~/.local/share/track/track.db` (`dbPath()`).
 
 ## Database changes
@@ -44,6 +53,7 @@ Edit `packages/db/src/schema.ts`, run `bun run db:generate` (drizzle-kit + embed
 - Projects have Jira-style keys `<client code>-<number>` (e.g. `MA-1`; `INT-n` without a client, prefix via `$TRACK_INTERNAL_PREFIX`). The number counts per client, is stored on the project and never reused; the key is derived (`projectKey`/`projectLabel` in core), so renaming a client code changes keys. `-p MA-1` works everywhere a project name does.
 - Drizzle relational queries need `.sync()`.
 - Times are stored as UTC ISO strings; durations are derived. Sync-ready rows: uuid ids, `updated_at`, soft delete via `deleted_at`.
-- `track status --json` is the stable integration point for other tools (e.g. a menubar app): `{ running: {key, project, description, startedAt, elapsedMs, forgotten} | null, todayMs }`.
+- Clients have a color from a named palette in core (`CLIENT_COLORS` in `packages/core/src/colors.ts`); `clients.color` stores the name, `clientColorHex` resolves it. New clients get the next unused color (`suggestClientColor`), `client add/edit --color <name>` or a prompt sets it. The CLI paints with `paintClient`/`clientDot` (`apps/cli/src/lib/color.ts`, truecolor, off with `NO_COLOR`); the dashboard gets hex via `lib/data.ts` and shows it with `<Dot>` and in the project chart.
+- `track status --json` is the stable integration point for other tools (e.g. a menubar app): `{ running: {key, project, description, startedAt, elapsedMs, forgotten, client: {name, color: hex|null} | null} | null, todayMs }`.
 - Tests set `TRACK_DB` to a temp file and register the driver in `test/setup.ts` (bunfig preload); never touch the real database.
 - Conventional Commits; formatting is Biome.

@@ -1,21 +1,31 @@
-import { clock, formatDuration } from "@track/core";
+import Link from "next/link";
 import { Elapsed } from "@/components/elapsed";
+import { EntriesTable } from "@/components/entries-table";
+import { FilterForm } from "@/components/filter-form";
 import { PageHeader } from "@/components/page-header";
+import { Pagination } from "@/components/pagination";
 import { PingDot } from "@/components/ping-dot";
+import { ProjectKey } from "@/components/project-key";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getRunningTimers, getTimerHistory } from "@/lib/data";
+import { Card, CardContent } from "@/components/ui/card";
+import { getFilterOptions, getHistory, getRunningTimers } from "@/lib/data";
+import { firstValues, historyParams } from "@/lib/schemas";
 
 // Timers change at any time and the database must not be opened at build time.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "short", year: "numeric" };
-
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const timers = getRunningTimers();
-  const history = getTimerHistory();
+
+  // Invalid params fall back to "no filters, page 1" and the reason is shown above the table.
+  const parsed = historyParams.safeParse(firstValues(await searchParams));
+  const query = parsed.success ? parsed.data : historyParams.parse({});
+  const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
+  const { page: _page, ...filters } = query;
+  const history = getHistory(query);
+  // Keep only what's set, so pagination links stay short.
+  const activeParams = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
   return (
     <>
       <PageHeader title="Timers" />
@@ -23,75 +33,46 @@ export default function Page() {
         {timers.length === 0 ? (
           <p className="text-muted-foreground text-sm">No timer running.</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
             {timers.map((t) => (
               <Card key={t.id} className="border-red-500/40 bg-red-500/5 ring-1 ring-red-500/20">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <PingDot />
-                    {t.key} {t.project}
-                    {t.forgotten && <Badge variant="destructive">forgotten?</Badge>}
-                  </CardTitle>
-                  <CardDescription>
-                    {[t.client, t.description].filter(Boolean).join(" · ") || "No description"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex items-baseline justify-between">
-                  <span className="text-3xl font-semibold">
-                    <Elapsed startedAt={t.startedAt} />
-                  </span>
-                  <span className="text-muted-foreground text-sm">
-                    since {new Date(t.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
-                  </span>
+                <CardContent className="flex items-center justify-between gap-6">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PingDot />
+                      <Link href={`/projects/${t.key}`} className="group inline-flex items-center gap-2">
+                        <ProjectKey value={t.key} color={t.clientColor} />
+                        <span className="font-medium underline-offset-4 group-hover:underline">{t.project}</span>
+                      </Link>
+                      {t.forgotten && <Badge variant="destructive">forgotten?</Badge>}
+                    </div>
+                    <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+                      <span>{t.description ?? "No description"}</span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="text-3xl font-semibold tabular-nums">
+                      <Elapsed startedAt={t.startedAt} />
+                    </div>
+                    <div className="text-muted-foreground text-sm">
+                      since {new Date(t.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             ))}
           </div>
         )}
 
-        <section className="space-y-3">
+        <section className="space-y-4">
           <h2 className="text-lg font-semibold">History</h2>
-          {history.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No timers yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Project</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Tags</TableHead>
-                  <TableHead className="text-right">Duration</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell>{new Date(e.startedAt).toLocaleDateString("en-GB", DATE)}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {clock(e.startedAt)} – {e.endedAt ? clock(e.endedAt) : "now"}
-                    </TableCell>
-                    <TableCell>
-                      <span className="font-mono">{e.key}</span> {e.project}
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">{e.description ?? "–"}</TableCell>
-                    <TableCell className="space-x-1">
-                      {e.tags.map((tag) => (
-                        <Badge key={tag} variant="outline">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {e.running && <PingDot className="mr-2 inline-flex" />}
-                      {formatDuration(e.durationMs)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <FilterForm path="/timers" defaults={filters} options={getFilterOptions()} />
+          {formError && <p className="text-destructive text-sm">{formError}</p>}
+          {history.unknown.length > 0 && (
+            <p className="text-destructive text-sm">Ignored unknown {history.unknown.join(" and ")}.</p>
           )}
+          <EntriesTable entries={history.rows} showProject empty="No timers match." />
+          <Pagination path="/timers" params={activeParams} {...history} />
         </section>
       </div>
     </>
