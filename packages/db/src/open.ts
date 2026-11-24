@@ -13,6 +13,8 @@ export type Db = BaseSQLiteDatabase<"sync", any, typeof schema>;
 export type RawSqlite = {
   run(sql: string): void;
   userVersion(): number;
+  /** `PRAGMA data_version`: changes whenever another connection commits. */
+  dataVersion(): number;
   transaction(fn: () => void): void;
 };
 
@@ -43,7 +45,7 @@ function migrate(raw: RawSqlite, path: string) {
   });
 }
 
-let cached: { path: string; db: Db } | undefined;
+let cached: { path: string; db: Db; raw: RawSqlite } | undefined;
 
 /** The local database (created and migrated on first use). */
 export function getDb(): Db {
@@ -53,6 +55,16 @@ export function getDb(): Db {
   if (!existsSync(dirname(path))) mkdirSync(dirname(path), { recursive: true });
   const { db, raw } = opener(path);
   migrate(raw, path);
-  cached = { path, db };
+  cached = { path, db, raw };
   return db;
+}
+
+/**
+ * A number that changes whenever another connection (e.g. the CLI) commits to the database.
+ * Commits made through this connection do not change it. Poll it to detect external writes.
+ */
+export function getDataVersion(): number {
+  getDb();
+  if (!cached) throw new Error("database not open");
+  return cached.raw.dataVersion();
 }

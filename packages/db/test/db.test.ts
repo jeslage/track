@@ -55,3 +55,17 @@ test("migrating a v1 database numbers projects per client and gives clients code
       .map((p) => p.number),
   ).toEqual([1, 2, 1, 1]);
 });
+
+test("getDataVersion changes when another connection commits", async () => {
+  const { Database } = await import("bun:sqlite");
+  const path = join(mkdtempSync(join(tmpdir(), "track-")), "v.db");
+  process.env.TRACK_DB = path;
+  const { getDataVersion } = await import("../src/open");
+  getDb();
+  const before = getDataVersion();
+  expect(getDataVersion()).toBe(before);
+  const other = new Database(path);
+  other.run("INSERT INTO projects (id, name, created_at, updated_at) VALUES ('x', 'X', 't', 't')");
+  other.close();
+  expect(getDataVersion()).not.toBe(before);
+});

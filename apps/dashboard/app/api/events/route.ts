@@ -1,0 +1,51 @@
+import { onDbChange } from "@/lib/db-watch";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+/** Server-Sent Events: sends `change` whenever the database is modified by another process. */
+export function GET(request: Request) {
+  const encoder = new TextEncoder();
+  let cleanup = () => {};
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (chunk: string) => {
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          cleanup(); // stream already closed
+        }
+      };
+      const unsubscribe = onDbChange(() => send("event: change\ndata: {}\n\n"));
+      const heartbeat = setInterval(() => send(": ping\n\n"), 20_000);
+      cleanup = () => {
+        unsubscribe();
+        clearInterval(heartbeat);
+        cleanup = () => {};
+      };
+      request.signal.addEventListener(
+        "abort",
+        () => {
+          cleanup();
+          try {
+            controller.close();
+          } catch {}
+        },
+        { once: true },
+      );
+      send("retry: 2000\nevent: ready\ndata: {}\n\n");
+    },
+    cancel() {
+      cleanup();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}

@@ -14,6 +14,7 @@ export function useBunSqlite() {
       raw: {
         run: (sql) => sqlite.run(sql),
         userVersion: () => (sqlite.query("PRAGMA user_version").get() as { user_version: number }).user_version,
+        dataVersion: () => (sqlite.query("PRAGMA data_version").get() as { data_version: number }).data_version,
         transaction: (fn) => sqlite.transaction(fn)(),
       },
     };

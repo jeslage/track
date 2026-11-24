@@ -30,9 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Timers" />
       <div className="space-y-8 p-6">
-        {timers.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No timer running.</p>
-        ) : (
+        {timers.length === 0 ? null : (
           <div className="space-y-4">
             {timers.map((t) => (
               <Card key={t.id} className="border-red-500/40 bg-red-500/5 ring-1 ring-red-500/20">
@@ -55,7 +53,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                       <Elapsed startedAt={t.startedAt} />
                     </div>
                     <div className="text-muted-foreground text-sm">
-                      since {new Date(t.startedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                      since{" "}
+                      {new Date(t.startedAt).toLocaleTimeString("en-GB", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </div>
                   </div>
                 </CardContent>

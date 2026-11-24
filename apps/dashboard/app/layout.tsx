@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { StatusBar } from "@/components/status-bar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <AppSidebar />
               <SidebarInset>
                 <div className="flex-1">{children}</div>
+                <AutoRefresh />
                 <StatusBar />
               </SidebarInset>
             </SidebarProvider>
