@@ -143,6 +143,22 @@ export type UpdateProjectInput = z.infer<typeof updateProjectInput>;
 export const archiveProjectInput = z.object({ id: z.string().min(1), archived: z.boolean() });
 export type ArchiveProjectInput = z.infer<typeof archiveProjectInput>;
 
+/**
+ * What to type to delete a project together with its entries. Same as core's `DELETE_PROJECT_PHRASE` (a test keeps
+ * them equal); repeated here because this file is bundled into client forms and must not import core.
+ */
+export const DELETE_PROJECT_PHRASE = "delete project";
+export const isDeleteProjectPhrase = (typed: string) => typed.trim().toLowerCase() === DELETE_PROJECT_PHRASE;
+
+/** Delete a project. With `withEntries` its entries go too, which needs the typed phrase (checked on the server). */
+export const deleteProjectInput = z
+  .object({ id: z.string().min(1), withEntries: z.boolean(), confirm: z.string() })
+  .refine((v) => !v.withEntries || isDeleteProjectPhrase(v.confirm), {
+    message: `Type "${DELETE_PROJECT_PHRASE}" to confirm`,
+    path: ["confirm"],
+  });
+export type DeleteProjectInput = z.infer<typeof deleteProjectInput>;
+
 export const mergeProjectInput = z
   .object({ from: z.string().min(1), into: z.string().min(1, "Choose a project") })
   .refine((v) => v.from !== v.into, { message: "Pick two different projects", path: ["into"] });

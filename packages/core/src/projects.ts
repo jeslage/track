@@ -181,15 +181,33 @@ export const entryCount = (projectId: string): number =>
     .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
     .all().length;
 
-/** Removes a project that has no entries (otherwise archive or merge it). */
-export function removeProject(id: string) {
+/** What a user types to confirm deleting a project together with its entries (`removeProject` with `withEntries`). */
+export const DELETE_PROJECT_PHRASE = "delete project";
+
+/** Whether `typed` is the confirmation phrase (ignores case and surrounding spaces). */
+export const isDeleteProjectPhrase = (typed: string | undefined | null) =>
+  (typed ?? "").trim().toLowerCase() === DELETE_PROJECT_PHRASE;
+
+/**
+ * Removes a project. One with entries is refused (archive or merge it) unless `withEntries` is set, which deletes
+ * its entries along with it. All soft deletes; entries deleted earlier keep their original deletion time.
+ */
+export function removeProject(id: string, options: { withEntries?: boolean } = {}) {
   const project = activeProject(id);
   if (!project) throw new TrackError("That project doesn't exist.");
   const n = entryCount(id);
-  if (n) throw new TrackError(`${project.name} has ${n} entries. Archive it or merge it into another project.`);
-  const db = getDb();
-  db.delete(projectPaths).where(eq(projectPaths.projectId, id)).run();
-  db.update(projects).set({ deletedAt: new Date().toISOString() }).where(eq(projects.id, id)).run();
+  if (n && !options.withEntries)
+    throw new TrackError(`${project.name} has ${n} entries. Archive it or merge it into another project.`);
+  const now = new Date().toISOString();
+  getDb().transaction((tx) => {
+    if (n)
+      tx.update(entries)
+        .set({ deletedAt: now })
+        .where(and(eq(entries.projectId, id), isNull(entries.deletedAt)))
+        .run();
+    tx.delete(projectPaths).where(eq(projectPaths.projectId, id)).run();
+    tx.update(projects).set({ deletedAt: now }).where(eq(projects.id, id)).run();
+  });
 }
 
 /** Moves entries and directory links of `from` onto `into`, then removes `from`. */

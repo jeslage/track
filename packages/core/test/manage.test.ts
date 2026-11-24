@@ -5,9 +5,18 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { addClient, createClient, listClients, removeClient, updateClient } = await import("../src/clients");
-const { createProject, getProject, mergeProjects, projectKey, removeProject, updateProject } = await import(
-  "../src/projects"
-);
+const {
+  createProject,
+  DELETE_PROJECT_PHRASE,
+  getProject,
+  isDeleteProjectPhrase,
+  mergeProjects,
+  projectKey,
+  removeProject,
+  updateProject,
+} = await import("../src/projects");
+const { addEntry, deleteEntry, getEntry, runningEntry, startEntry, stopEntry } = await import("../src/entries");
+const { entryCount, linkPath, projectsForPath } = await import("../src/projects");
 const { TrackError } = await import("../src/errors");
 
 test("createClient checks name, code and color; addClient reuses an existing client", () => {
@@ -71,4 +80,51 @@ test("removing a client keeps its projects, now without a client", () => {
   expect(listClients().some((x) => x.id === c.id)).toBe(false);
   expect(getProject(p.id)?.clientId).toBeNull();
   expect(() => removeClient(c.id)).toThrow("doesn't exist");
+});
+
+test("a project with entries is removed only on request, together with its entries", () => {
+  const leftover = runningEntry();
+  if (leftover) stopEntry(leftover.id, new Date());
+  const p = createProject({ name: "Doomed" });
+  const other = createProject({ name: "Survivor" });
+  linkPath(p.id, "/doomed-repo");
+  const hour = 3_600_000;
+  const a = addEntry({
+    projectId: p.id,
+    startedAt: new Date(Date.now() - 4 * hour),
+    endedAt: new Date(Date.now() - 3 * hour),
+  });
+  const b = addEntry({
+    projectId: p.id,
+    startedAt: new Date(Date.now() - 3 * hour),
+    endedAt: new Date(Date.now() - 2 * hour),
+  });
+  const keep = addEntry({
+    projectId: other.id,
+    startedAt: new Date(Date.now() - 2 * hour),
+    endedAt: new Date(Date.now() - hour),
+  });
+  deleteEntry(a.id); // deleted earlier
+  const running = startEntry({ projectId: p.id, startedAt: new Date(Date.now() - 600_000) });
+
+  expect(() => removeProject(p.id)).toThrow("has 2 entries");
+  expect(getProject(p.id)?.deletedAt).toBeNull();
+
+  removeProject(p.id, { withEntries: true });
+  expect(getProject(p.id)?.deletedAt).toBeTruthy();
+  expect(entryCount(p.id)).toBe(0);
+  expect(getEntry(b.id)).toBeUndefined();
+  expect(getEntry(running.id)).toBeUndefined();
+  expect(runningEntry()).toBeUndefined(); // the deleted timer no longer runs
+  expect(projectsForPath("/doomed-repo")).toEqual([]);
+  expect(getEntry(keep.id)).toBeDefined(); // other projects are untouched
+
+  expect(() => removeProject(p.id, { withEntries: true })).toThrow("doesn't exist");
+});
+
+test("the confirmation phrase ignores case and spaces", () => {
+  expect(DELETE_PROJECT_PHRASE).toBe("delete project");
+  expect(isDeleteProjectPhrase("  Delete Project ")).toBe(true);
+  expect(isDeleteProjectPhrase("delete")).toBe(false);
+  expect(isDeleteProjectPhrase(undefined)).toBe(false);
 });

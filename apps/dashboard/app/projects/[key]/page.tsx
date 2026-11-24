@@ -80,7 +80,7 @@ export default async function Page({
               )}
             </div>
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
-            <ProjectActions project={p} redirectAfter="/projects" />
+            <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} redirectAfter="/projects" />
           </div>
         </div>
 

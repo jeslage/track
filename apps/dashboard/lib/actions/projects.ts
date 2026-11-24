@@ -2,6 +2,7 @@
 
 import {
   createProject,
+  entryCount,
   getProject,
   mergeProjects,
   normalizeTags,
@@ -15,8 +16,8 @@ import { runAction } from "@/lib/actions/run";
 import {
   type ArchiveProjectInput,
   archiveProjectInput,
-  type EntryIdInput,
-  idInput,
+  type DeleteProjectInput,
+  deleteProjectInput,
   type MergeProjectInput,
   mergeProjectInput,
   type ProjectForm,
@@ -66,11 +67,16 @@ export async function mergeProjectAction(input: MergeProjectInput): Promise<Acti
   });
 }
 
-/** Only for a project without entries (otherwise archive or merge it). */
-export async function deleteProjectAction(input: EntryIdInput): Promise<ActionResult<{ message: string }>> {
-  return runAction(idInput, input, (v) => {
+/**
+ * A project without entries, or with `withEntries` (and the typed phrase, which the schema checks) the project
+ * and its entries.
+ */
+export async function deleteProjectAction(input: DeleteProjectInput): Promise<ActionResult<{ message: string }>> {
+  return runAction(deleteProjectInput, input, (v) => {
     const project = getProject(v.id);
-    removeProject(v.id);
-    return { message: `Removed ${project?.name ?? "project"}` };
+    const n = entryCount(v.id);
+    removeProject(v.id, { withEntries: v.withEntries });
+    const name = project?.name ?? "project";
+    return { message: n ? `Deleted ${name} and its ${n} ${n === 1 ? "entry" : "entries"}` : `Removed ${name}` };
   });
 }

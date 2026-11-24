@@ -196,5 +196,15 @@ export function entriesBetween(from: Date, to: Date): EntryWithProject[] {
     .sync();
 }
 
+/** Total tracked time of a project (a running timer counts up to now). */
+export function projectTotalMs(projectId: string, now = new Date()): number {
+  return getDb()
+    .select({ startedAt: entries.startedAt, endedAt: entries.endedAt })
+    .from(entries)
+    .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
+    .all()
+    .reduce((sum, e) => sum + durationMs(e, now), 0);
+}
+
 export const durationMs = (e: Pick<Entry, "startedAt" | "endedAt">, now = new Date()) =>
   (e.endedAt ? new Date(e.endedAt) : now).getTime() - new Date(e.startedAt).getTime();

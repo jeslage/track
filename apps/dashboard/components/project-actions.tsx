@@ -30,14 +30,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { archiveProjectAction, deleteProjectAction, mergeProjectAction } from "@/lib/actions/projects";
+import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@/lib/schemas";
 
-export type ManagedProject = EditableProject & { archived: boolean; entries: number };
+/** `tracked` is the formatted total time (e.g. "12h 30m"), shown when deleting a project with entries. */
+export type ManagedProject = EditableProject & { archived: boolean; entries: number; tracked?: string };
 
 /**
- * Menu of a project: edit, archive or restore, merge into another project, delete (only without entries).
+ * Menu of a project: edit, archive or restore, delete. A project with entries is deleted from a dialog that
+ * offers merging it into another project (keeps the time) or deleting it with its entries (typed confirmation).
  * On the project's own page, pass `redirectAfter` (e.g. "/projects") for where to go once it's gone.
  */
 export function ProjectActions({ project, redirectAfter }: { project: ManagedProject; redirectAfter?: string }) {
@@ -45,13 +50,15 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
   const router = useRouter();
   const pathname = usePathname();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [merging, setMerging] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [deleteError, setDeleteError] = useState<string>();
   const [into, setInto] = useState("");
   const [mergeError, setMergeError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const targets = editor.targets
     .filter((t) => t.id !== project.id)
     .map((t) => ({ value: t.id, label: `${t.key} ${t.name}` }));
+  const hasEntries = project.entries > 0;
   const onOwnPage = pathname.toLowerCase() === `/projects/${project.key}`.toLowerCase();
 
   function archive() {
@@ -64,8 +71,8 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
 
   function remove() {
     startTransition(async () => {
-      const result = await deleteProjectAction({ id: project.id });
-      if (!result.ok) return void toast.error(result.error);
+      const result = await deleteProjectAction({ id: project.id, withEntries: hasEntries, confirm: typed });
+      if (!result.ok) return void setDeleteError(result.fieldErrors?.confirm ?? result.error);
       toast.success(result.data.message);
       setConfirmingDelete(false);
       if (redirectAfter && onOwnPage) router.push(redirectAfter);
@@ -77,7 +84,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
       const result = await mergeProjectAction({ from: project.id, into });
       if (!result.ok) return void setMergeError(result.fieldErrors?.into ?? result.error);
       toast.success(result.data.message);
-      setMerging(false);
+      setConfirmingDelete(false);
       if (onOwnPage) router.replace(`/projects/${result.data.key}`);
     });
   }
@@ -98,83 +105,118 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
             {project.archived ? <ArrowUUpLeft /> : <Archive />} {project.archived ? "Restore" : "Archive"}
           </DropdownMenuItem>
           <DropdownMenuItem
+            variant="destructive"
             onClick={() => {
+              setTyped("");
+              setDeleteError(undefined);
               setInto("");
               setMergeError(undefined);
-              setMerging(true);
+              setConfirmingDelete(true);
             }}
-          >
-            <ArrowsMerge /> Merge into…
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={project.entries > 0}
-            title={project.entries > 0 ? "Has entries: archive or merge it instead" : undefined}
-            onClick={() => setConfirmingDelete(true)}
           >
             <Trash /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete {project.key} {project.name}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>The project has no entries. This can't be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={pending} onClick={remove}>
-              Delete project
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {hasEntries ? (
+        <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                Delete {project.key} {project.name}?
+              </DialogTitle>
+              <DialogDescription>
+                It has {project.entries} {project.entries === 1 ? "entry" : "entries"}
+                {project.tracked ? ` (${project.tracked} tracked)` : ""}. Keep the time by merging the project into
+                another one, or delete it together with its entries.
+              </DialogDescription>
+            </DialogHeader>
 
-      <Dialog open={merging} onOpenChange={setMerging}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Merge {project.key} {project.name}
-            </DialogTitle>
-            <DialogDescription>
-              Moves its {project.entries} {project.entries === 1 ? "entry" : "entries"} and directory links into the
-              project you pick, then removes {project.name}. This can't be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <Field data-invalid={!!mergeError}>
-            <FieldLabel htmlFor="merge-into">Merge into</FieldLabel>
-            <Select
-              items={targets}
-              value={into}
-              onValueChange={(v) => {
-                setInto(v ?? "");
-                setMergeError(undefined);
+            <div className="space-y-2">
+              <Field data-invalid={!!mergeError}>
+                <FieldLabel htmlFor="merge-into">Merge into another project</FieldLabel>
+                <div className="flex gap-2">
+                  <Select
+                    items={targets}
+                    value={into}
+                    onValueChange={(v) => {
+                      setInto(v ?? "");
+                      setMergeError(undefined);
+                    }}
+                  >
+                    <SelectTrigger id="merge-into" className="w-full" aria-invalid={!!mergeError}>
+                      <SelectValue placeholder="Choose a project" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {targets.map((t) => (
+                        <SelectItem key={t.value} value={t.value}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="secondary" disabled={pending || !into} onClick={merge}>
+                    <ArrowsMerge data-icon="inline-start" /> Merge
+                  </Button>
+                </div>
+                <FieldDescription>Moves the entries and directory links, then removes {project.name}.</FieldDescription>
+                {mergeError && <FieldError errors={[{ message: mergeError }]} />}
+              </Field>
+            </div>
+
+            <Separator />
+
+            <form
+              className="space-y-3"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (isDeleteProjectPhrase(typed)) remove();
               }}
             >
-              <SelectTrigger id="merge-into" className="w-full" aria-invalid={!!mergeError}>
-                <SelectValue placeholder="Choose a project" />
-              </SelectTrigger>
-              <SelectContent>
-                {targets.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {mergeError && <FieldError errors={[{ message: mergeError }]} />}
-          </Field>
-          <DialogFooter>
-            <Button variant="destructive" disabled={pending || !into} onClick={merge}>
-              Merge
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <Field data-invalid={!!deleteError}>
+                <FieldLabel htmlFor="delete-confirm">
+                  Or delete everything: type <span className="font-mono">{DELETE_PROJECT_PHRASE}</span>
+                </FieldLabel>
+                <Input
+                  id="delete-confirm"
+                  autoComplete="off"
+                  value={typed}
+                  aria-invalid={!!deleteError}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    setDeleteError(undefined);
+                  }}
+                />
+                {deleteError && <FieldError errors={[{ message: deleteError }]} />}
+              </Field>
+              <DialogFooter>
+                <Button type="submit" variant="destructive" disabled={pending || !isDeleteProjectPhrase(typed)}>
+                  Delete project and {project.entries} {project.entries === 1 ? "entry" : "entries"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Delete {project.key} {project.name}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>The project has no entries. This can't be undone.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={pending} onClick={remove}>
+                Delete project
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

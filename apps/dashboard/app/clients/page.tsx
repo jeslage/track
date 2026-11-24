@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 
 export default function Page() {
   const clients = getClientTree();
+
   return (
     <>
       <PageHeader title="Clients" />

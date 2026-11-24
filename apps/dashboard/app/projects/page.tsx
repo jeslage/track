@@ -1,3 +1,4 @@
+import { formatDuration } from "@track/core";
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
@@ -70,8 +71,9 @@ export default function Page() {
                   <TableCell className="text-right">{p.entries}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} />
+
                       <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
-                      <ProjectActions project={p} />
                     </div>
                   </TableCell>
                 </TableRow>
