@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const id = () =>
   text("id")
@@ -36,6 +36,8 @@ export const projects = sqliteTable(
     id: id(),
     clientId: text("client_id").references(() => clients.id),
     name: text("name").notNull(),
+    /** Counts per client (client-less projects share one counter): key = <client code>-<number>, e.g. MA-1. Never reused. */
+    number: integer("number").notNull().default(0),
     /** Identity key: git origin slug (owner/repo) when known. */
     slug: text("slug"),
     color: text("color"),
@@ -43,7 +45,7 @@ export const projects = sqliteTable(
     archived: text("archived"),
     ...stamps,
   },
-  (t) => [index("projects_slug_idx").on(t.slug)],
+  (t) => [index("projects_slug_idx").on(t.slug), uniqueIndex("projects_client_number").on(t.clientId, t.number)],
 );
 
 /** A directory (usually a git root) can be linked to several projects. */

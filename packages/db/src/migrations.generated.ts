@@ -16,4 +16,15 @@ export const migrations: { name: string; statements: string[] }[] = [
       "CREATE INDEX `projects_slug_idx` ON `projects` (`slug`);",
     ],
   },
+  {
+    name: "0001_fantastic_zeigeist",
+    statements: [
+      "ALTER TABLE `projects` ADD `number` integer DEFAULT 0 NOT NULL;",
+      "-- Backfill (hand-written): clients without a code get their first two letters, numbered on clashes.\n-- A temp table snapshots who needs a code, because the UPDATE changes the very column it counts on.\nCREATE TEMP TABLE `_nocode` AS SELECT `id`, UPPER(SUBSTR(REPLACE(`name`, ' ', ''), 1, 2)) AS `prefix` FROM `clients` WHERE `code` IS NULL OR `code` = '';",
+      "UPDATE `clients` SET `code` = (\n  SELECT n.`prefix` || (\n    CASE WHEN (SELECT COUNT(*) FROM `_nocode` o WHERE o.`prefix` = n.`prefix` AND o.`id` < n.`id`) = 0 THEN ''\n    ELSE CAST((SELECT COUNT(*) FROM `_nocode` o WHERE o.`prefix` = n.`prefix` AND o.`id` < n.`id`) + 1 AS TEXT) END\n  ) FROM `_nocode` n WHERE n.`id` = `clients`.`id`\n) WHERE `id` IN (SELECT `id` FROM `_nocode`);",
+      "DROP TABLE `_nocode`;",
+      "-- Backfill (hand-written): number existing projects per client in creation order.\nUPDATE `projects` SET `number` = (\n  SELECT COUNT(*) FROM `projects` p2\n  WHERE p2.`client_id` IS `projects`.`client_id`\n    AND (p2.`created_at` < `projects`.`created_at` OR (p2.`created_at` = `projects`.`created_at` AND p2.`id` <= `projects`.`id`))\n);",
+      "CREATE UNIQUE INDEX `projects_client_number` ON `projects` (`client_id`,`number`);",
+    ],
+  },
 ];
