@@ -7,8 +7,7 @@ import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
-import { ProjectPlayButton } from "@/components/project-play-button";
-import { StopTimerButton } from "@/components/stop-timer-button";
+import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
@@ -18,7 +17,12 @@ import { parsePeriodPage } from "@/lib/view-params";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "short", year: "numeric" };
+const DATE: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+};
 
 export default async function Page({
   params,
@@ -73,25 +77,7 @@ export default async function Page({
                 </div>
               )}
             </div>
-            {p.running && running ? (
-              <StopTimerButton
-                look="large"
-                id={running.id}
-                forgotten={running.forgotten}
-                label={`${p.key} ${p.name}`}
-              />
-            ) : (
-              !p.archived && (
-                <ProjectPlayButton
-                  large
-                  projectKey={p.key}
-                  label={`${p.key} ${p.name}`}
-                  running={
-                    running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null
-                  }
-                />
-              )
-            )}
+            <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>
         </div>
 

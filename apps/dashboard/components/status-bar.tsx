@@ -14,38 +14,49 @@ export function StatusBar() {
   const [timer, ...others] = getRunningTimers();
   if (!timer) return null;
   return (
-    <footer className="bg-background/95 sticky bottom-0 z-10 flex h-10 items-center gap-3 border-t px-4 text-sm backdrop-blur">
-      <PingDot />
-      <ProjectKey value={timer.key} color={timer.clientColor} />
-      <span className="truncate font-medium">{timer.project}</span>
-      {timer.client && (
-        <span className="hidden text-xs sm:inline">
-          <ClientBadge
-            name={timer.client}
-            color={timer.clientColor}
-            href={timer.clientSlug && `/clients/${timer.clientSlug}`}
-          />
+    <footer className="bg-background/95 sticky bottom-0 z-10 flex w-full h-16 items-center gap-3 border-t px-4 text-sm backdrop-blur">
+      <div className="flex items-center gap-2 shrink-0">
+        <PingDot />
+
+        <span className="font-semibold text-xl">
+          <Elapsed startedAt={timer.startedAt} />
         </span>
-      )}
-      {timer.description && (
-        <span className="text-muted-foreground hidden truncate sm:inline">{timer.description}</span>
-      )}
-      {timer.forgotten && <Badge variant="destructive">forgotten?</Badge>}
-      {others.length > 0 && <Badge variant="secondary">+{others.length}</Badge>}
-      <span className="ml-auto font-semibold">
-        <Elapsed startedAt={timer.startedAt} />
-      </span>
-      <TimerDialog
-        mode="switch"
-        projects={getTrackableProjects()}
-        forgotten={timer.forgotten ? { label: `${timer.key} ${timer.project}` } : undefined}
-        trigger={
-          <Button variant="ghost" size="sm">
-            <ArrowsLeftRight data-icon="inline-start" /> Switch
-          </Button>
-        }
-      />
-      <StopTimerButton id={timer.id} forgotten={timer.forgotten} label={`${timer.key} ${timer.project}`} />
+      </div>
+
+      <div className="grow flex items-center gap-2">
+        <ProjectKey value={timer.key} color={timer.clientColor} />
+        <span className="truncate font-medium">{timer.project}</span>
+        {timer.client && (
+          <span className="hidden text-xs sm:inline">
+            <ClientBadge
+              name={timer.client}
+              color={timer.clientColor}
+              href={timer.clientSlug && `/clients/${timer.clientSlug}`}
+            />
+          </span>
+        )}
+        {timer.description && (
+          <span className="text-muted-foreground hidden truncate sm:inline">{timer.description}</span>
+        )}
+        {timer.forgotten && <Badge variant="destructive">forgotten?</Badge>}
+
+        {others.length > 0 && <Badge variant="secondary">+{others.length}</Badge>}
+      </div>
+
+      <div className="justify-self-end shrink-0 space-x-2">
+        <TimerDialog
+          mode="switch"
+          projects={getTrackableProjects()}
+          forgotten={timer.forgotten ? { label: `${timer.key} ${timer.project}` } : undefined}
+          trigger={
+            <Button variant="secondary" size="lg">
+              <ArrowsLeftRight data-icon="inline-start" /> Switch
+            </Button>
+          }
+        />
+
+        <StopTimerButton size="lg" id={timer.id} forgotten={timer.forgotten} label={`${timer.key} ${timer.project}`} />
+      </div>
     </footer>
   );
 }

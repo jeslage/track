@@ -3,6 +3,7 @@
 import { Stop } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { isIconSize, type TimerButtonStyle } from "@/components/timer-button-style";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,19 +26,20 @@ const localNow = () => {
 
 /**
  * Stops the running timer. A forgotten one first asks when work actually ended.
- * `look`: "bar" a small labelled button (status bar), "icon" just the icon (table row), "large" a big labelled one.
+ * `size` and `variant` are any `Button` ones (icon sizes show just the icon); default: icon size, red.
  */
 export function StopTimerButton({
   id,
   forgotten,
   label,
-  look = "bar",
-}: {
+  size = "icon-sm",
+  variant = "destructive",
+}: TimerButtonStyle & {
   id: string;
   forgotten: boolean;
   label: string;
-  look?: "bar" | "icon" | "large";
 }) {
+  const icon = isIconSize(size);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState("");
@@ -58,15 +60,15 @@ export function StopTimerButton({
 
   const button = (
     <Button
-      variant={look === "bar" ? "outline" : look === "large" ? "destructive" : "ghost"}
-      size={look === "bar" ? "sm" : look === "large" ? "lg" : "icon-sm"}
+      variant={variant}
+      size={size}
       aria-label={`Stop ${label}`}
       title={`Stop ${label}`}
       disabled={pending}
       onClick={forgotten ? undefined : () => stop("")}
     >
-      <Stop data-icon={look === "icon" ? undefined : "inline-start"} />
-      {look !== "icon" && "Stop"}
+      <Stop data-icon={icon ? undefined : "inline-start"} />
+      {!icon && "Stop"}
     </Button>
   );
   if (!forgotten) return button;
