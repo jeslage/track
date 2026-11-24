@@ -10,6 +10,7 @@ bun run test                     # turbo: tests in every package
 bun run typecheck                # turbo: tsc in every package; must be clean
 bun run lint                     # biome for the whole repo; `bun run format` fixes
 bun run dev <args>               # run the CLI from source, e.g. bun run dev start
+bun run dev:dashboard            # Next.js dashboard on :3000 (TRACK_DB=... to use a temp db)
 bun run build                    # compile apps/cli/dist/track
 bun run install-bin              # build and install to ~/.local/bin/track
 bun run db:generate              # after editing packages/db/src/schema.ts
@@ -19,6 +20,7 @@ bun run db:generate              # after editing packages/db/src/schema.ts
 
 ```
 apps/cli/        @track/cli    the `track` binary: commands + terminal/prompt code (citty, @clack/prompts)
+apps/dashboard/  @track/dashboard  Next.js (App Router) + Tailwind v4 + shadcn/ui; read-only, runs under Bun
 packages/core/   @track/core   logic on top of the db: clients, projects, entries, detect, time. No UI.
 packages/db/     @track/db     drizzle schema, migrations, drizzle-kit config, SQLite driver, db path
 ```
@@ -28,6 +30,7 @@ packages/db/     @track/db     drizzle schema, migrations, drizzle-kit config, S
 - A new app goes in `apps/<name>`. It must not carry its own schema or migrations.
 - Internal packages export TypeScript source (no build step); Bun runs and bundles it directly.
 - The driver is pluggable: `packages/db/src/open.ts` (`useDatabase`, `getDb`), `@track/db/bun` provides `useBunSqlite()`, which an app calls at startup (see `apps/cli/src/index.ts`). Only `packages/db/src/bun.ts` may import `bun:sqlite`. A Node app would add a better-sqlite3 opener there.
+- The dashboard runs under Bun (`bun --bun next ...`) so it can use `useBunSqlite()`. Server-only: `apps/dashboard/lib/db.ts` registers the driver, `lib/data.ts` wraps core. Pages that read the db must stay dynamic (`force-dynamic`) so builds never open the db. shadcn components live in `components/ui`.
 - The database file is outside the repo: `$TRACK_DB`, else `~/.local/share/track/track.db` (`dbPath()`).
 
 ## Database changes

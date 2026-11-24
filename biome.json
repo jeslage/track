@@ -6,13 +6,24 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["apps/**", "packages/**", "*.json", "!**/drizzle", "!**/dist", "!**/.turbo"]
+    "includes": [
+      "apps/**",
+      "packages/**",
+      "*.json",
+      "!**/drizzle",
+      "!**/dist",
+      "!**/.turbo",
+      "!**/.next",
+      "!**/next-env.d.ts",
+      "!apps/dashboard/components/ui"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 120
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "javascript": {
     "formatter": {
       "quoteStyle": "double",

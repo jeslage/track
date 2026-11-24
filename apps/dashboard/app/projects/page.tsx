@@ -1,0 +1,59 @@
+import { Dot } from "@/components/dot";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getProjects } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export default function Page() {
+  const projects = getProjects();
+  return (
+    <>
+      <PageHeader title="Projects" />
+      <div className="p-6">
+        {projects.length === 0 ? (
+          <p className="text-muted-foreground text-sm">No projects yet.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Key</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Client</TableHead>
+                <TableHead>Tags</TableHead>
+                <TableHead className="text-right">Entries</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projects.map((p) => (
+                <TableRow key={p.id} className={p.archived ? "opacity-60" : undefined}>
+                  <TableCell className="font-mono">{p.key}</TableCell>
+                  <TableCell>
+                    <Dot color={p.color} />
+                    {p.name}
+                    {p.archived && (
+                      <Badge variant="secondary" className="ml-2">
+                        archived
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>{p.client ?? "–"}</TableCell>
+                  <TableCell className="space-x-1">
+                    {p.tags.map((tag) => (
+                      <Badge key={tag} variant="outline">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </TableCell>
+                  <TableCell className="text-right">{p.entries}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    </>
+  );
+}
