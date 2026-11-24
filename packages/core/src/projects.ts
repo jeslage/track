@@ -124,8 +124,17 @@ export function updateProject(
   return db.update(projects).set(values).where(eq(projects.id, id)).returning().get();
 }
 
+/** Idempotent. Throws if the link isn't there afterwards (e.g. a stale unique index on `path` swallowed the insert). */
 export function linkPath(projectId: string, path: string) {
-  getDb().insert(projectPaths).values({ projectId, path }).onConflictDoNothing().run();
+  const db = getDb();
+  db.insert(projectPaths).values({ projectId, path }).onConflictDoNothing().run();
+  const linked = db
+    .select({ id: projectPaths.id })
+    .from(projectPaths)
+    .where(and(eq(projectPaths.projectId, projectId), eq(projectPaths.path, path)))
+    .get();
+  if (!linked)
+    throw new Error(`Could not link ${path} to the project. Check the project_paths indexes in the database.`);
 }
 
 export function unlinkPath(projectId: string, path: string) {
