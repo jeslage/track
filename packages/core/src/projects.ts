@@ -1,9 +1,29 @@
 import { type Client, entries, getDb, type Project, projectPaths, projects } from "@track/db";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
 
 export type ProjectWithClient = Project & { client: Client | null };
 
 const withClient = { client: true } as const;
+
+/** Prefix of projects without a client: $TRACK_INTERNAL_PREFIX, default INT. */
+export const internalPrefix = () => (process.env.TRACK_INTERNAL_PREFIX || "INT").toUpperCase();
+
+/** Jira-style key: <client code>-<number>, e.g. MA-1 (INT-1 without a client). */
+export const projectKey = (p: { number: number; client: { code: string | null } | null }) =>
+  `${p.client?.code ?? internalPrefix()}-${p.number}`;
+
+/** "MA-1 Site", for lists and messages. */
+export const projectLabel = (p: ProjectWithClient) => `${projectKey(p)} ${p.name}`;
+
+/** Next free number for a client (null = no client). Deleted projects keep theirs, so numbers are never reused. */
+export function nextProjectNumber(clientId: string | null): number {
+  const row = getDb()
+    .select({ n: max(projects.number) })
+    .from(projects)
+    .where(clientId ? eq(projects.clientId, clientId) : isNull(projects.clientId))
+    .get();
+  return (row?.n ?? 0) + 1;
+}
 
 export function getProject(id: string): ProjectWithClient | undefined {
   return getDb()
@@ -21,10 +41,12 @@ export function listProjects(includeArchived = false): ProjectWithClient[] {
     .sync();
 }
 
-/** By name or origin slug, case-insensitive. */
+/** By key (MA-1), name or origin slug, case-insensitive. */
 export function findProjectByName(name: string): ProjectWithClient | undefined {
   const lower = name.toLowerCase();
-  return listProjects(true).find((p) => p.name.toLowerCase() === lower || p.slug?.toLowerCase() === lower);
+  return listProjects(true).find(
+    (p) => projectKey(p).toLowerCase() === lower || p.name.toLowerCase() === lower || p.slug?.toLowerCase() === lower,
+  );
 }
 
 /** Last time something was tracked on each project (ISO), for ordering and preselecting pickers. */
@@ -78,7 +100,13 @@ export function pathsOf(projectId: string): string[] {
 export function createProject(input: { name: string; slug?: string; clientId?: string; tags?: string[] }): Project {
   return getDb()
     .insert(projects)
-    .values({ name: input.name, slug: input.slug ?? null, clientId: input.clientId ?? null, tags: input.tags ?? [] })
+    .values({
+      name: input.name,
+      number: nextProjectNumber(input.clientId ?? null),
+      slug: input.slug ?? null,
+      clientId: input.clientId ?? null,
+      tags: input.tags ?? [],
+    })
     .returning()
     .get();
 }
@@ -87,7 +115,13 @@ export function updateProject(
   id: string,
   set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived">>,
 ): Project {
-  return getDb().update(projects).set(set).where(eq(projects.id, id)).returning().get();
+  const db = getDb();
+  // Moving to another client gives the project the next number there (its key changes).
+  const moved =
+    set.clientId !== undefined &&
+    set.clientId !== db.select().from(projects).where(eq(projects.id, id)).get()?.clientId;
+  const values = moved ? { ...set, number: nextProjectNumber(set.clientId ?? null) } : set;
+  return db.update(projects).set(values).where(eq(projects.id, id)).returning().get();
 }
 
 export function linkPath(projectId: string, path: string) {

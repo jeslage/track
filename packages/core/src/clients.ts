@@ -1,5 +1,6 @@
 import { type Client, clients, getDb, projects } from "@track/db";
 import { and, eq, isNull } from "drizzle-orm";
+import { internalPrefix, nextProjectNumber } from "./projects";
 
 export const listClients = (): Client[] =>
   getDb().select().from(clients).where(isNull(clients.deletedAt)).orderBy(clients.name).all();
@@ -9,14 +10,35 @@ export const findClient = (name: string): Client | undefined =>
     (c) => c.name.toLowerCase() === name.toLowerCase() || c.code?.toLowerCase() === name.toLowerCase(),
   );
 
+const CODE_PATTERN = /^[A-Z][A-Z0-9]{1,7}$/;
+
+/** Normalizes a client code to upper case and checks it; returns an error message or undefined. */
+export function validateClientCode(code: string, exceptClientId?: string): string | undefined {
+  const upper = code.trim().toUpperCase();
+  if (!CODE_PATTERN.test(upper)) return "Use 2-8 letters or digits, starting with a letter (e.g. MA).";
+  if (upper === internalPrefix()) return `'${upper}' is reserved for projects without a client.`;
+  const clash = listClients().find((c) => c.code === upper && c.id !== exceptClientId);
+  if (clash) return `'${upper}' is already used by ${clash.name}.`;
+}
+
+/** A free code derived from the name: the first two letters (MA for "Mayer"), longer or numbered on clashes. */
+export function suggestClientCode(name: string): string {
+  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "") || "CL";
+  const taken = new Set([internalPrefix(), ...listClients().map((c) => c.code)]);
+  for (let len = 2; len <= Math.min(letters.length, 4); len++) {
+    const candidate = letters.slice(0, len);
+    if (CODE_PATTERN.test(candidate) && !taken.has(candidate)) return candidate;
+  }
+  const base = /^[A-Z]/.test(letters) ? letters.slice(0, 2).padEnd(2, "X") : "C";
+  for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
+}
+
+/** Adds a client; without a code one is suggested from the name. An existing client of that name is returned as is. */
 export function addClient(name: string, code?: string): Client {
   const existing = findClient(name);
   if (existing) return existing;
-  return getDb()
-    .insert(clients)
-    .values({ name, code: code || null })
-    .returning()
-    .get();
+  const finalCode = code?.trim() ? code.trim().toUpperCase() : suggestClientCode(name);
+  return getDb().insert(clients).values({ name, code: finalCode }).returning().get();
 }
 
 export function updateClient(id: string, set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>): Client {
@@ -30,9 +52,14 @@ export const clientProjectCount = (id: string): number =>
     .where(and(eq(projects.clientId, id), isNull(projects.deletedAt)))
     .all().length;
 
-/** Soft delete; projects of the client stay and become client-less. */
+/** Soft delete; projects of the client stay, become client-less and get new INT numbers. */
 export function removeClient(id: string) {
   const db = getDb();
-  db.update(projects).set({ clientId: null }).where(eq(projects.clientId, id)).run();
+  const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();
+  for (const p of moving)
+    db.update(projects)
+      .set({ clientId: null, number: nextProjectNumber(null) })
+      .where(eq(projects.id, p.id))
+      .run();
   db.update(clients).set({ deletedAt: new Date().toISOString() }).where(eq(clients.id, id)).run();
 }
