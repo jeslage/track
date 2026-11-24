@@ -107,6 +107,43 @@ export type AddEntryInput = z.infer<typeof addEntryInput>;
 export const editEntryInput = entryBase.extend({ id: z.string().min(1) }).refine(endNotBeforeStart, endIssue);
 export type EditEntryInput = z.infer<typeof editEntryInput>;
 
-/** Delete and restore (undo) take just the id. */
+/** Anything that takes just an id: delete, restore (undo), archive. */
 export const entryIdInput = z.object({ id: z.string().min(1) });
 export type EntryIdInput = z.infer<typeof entryIdInput>;
+
+export const idInput = entryIdInput;
+
+const clientCode = z
+  .string()
+  .trim()
+  .regex(/^$|^[A-Za-z][A-Za-z0-9]{1,7}$/, "Use 2-8 letters or digits, starting with a letter");
+
+/** Client form. An empty code (or color) is suggested when creating. */
+export const clientForm = z.object({
+  name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
+  code: clientCode,
+  /** A palette name, or empty. */
+  color: z.string().trim(),
+  notes: z.string().trim().max(1000, "Keep it under 1000 characters"),
+});
+export type ClientForm = z.infer<typeof clientForm>;
+export const updateClientInput = clientForm.extend({ id: z.string().min(1) });
+export type UpdateClientInput = z.infer<typeof updateClientInput>;
+
+/** Project form. `client` is a client id, or empty for none. */
+export const projectForm = z.object({
+  name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
+  client: z.string(),
+  tags: z.string().trim().max(200, "Keep it under 200 characters"),
+});
+export type ProjectForm = z.infer<typeof projectForm>;
+export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });
+export type UpdateProjectInput = z.infer<typeof updateProjectInput>;
+
+export const archiveProjectInput = z.object({ id: z.string().min(1), archived: z.boolean() });
+export type ArchiveProjectInput = z.infer<typeof archiveProjectInput>;
+
+export const mergeProjectInput = z
+  .object({ from: z.string().min(1), into: z.string().min(1, "Choose a project") })
+  .refine((v) => v.from !== v.into, { message: "Pick two different projects", path: ["into"] });
+export type MergeProjectInput = z.infer<typeof mergeProjectInput>;

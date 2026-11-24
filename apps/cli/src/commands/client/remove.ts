@@ -3,7 +3,7 @@ import { clientProjectCount, removeClient } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickClient } from "../../lib/pickers";
-import { fail, guard } from "../../lib/ui";
+import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
   meta: { name: "remove", description: "Remove a client (its projects stay, without a client)" },
@@ -17,7 +17,7 @@ export default defineCommand({
     const n = clientProjectCount(client.id);
     const message = `Remove ${client.name}?${n ? ` Its ${n} project(s) will have no client.` : ""}`;
     if (!args.yes && !guard(await confirm({ message }))) fail("Cancelled.");
-    removeClient(client.id);
+    orFail(() => removeClient(client.id));
     outro(`Removed ${client.name}`);
   },
 });

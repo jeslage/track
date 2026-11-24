@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
+import { AddProjectButton, ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,12 @@ export default function Page() {
   return (
     <>
       <PageHeader title="Projects" />
-      <div className="p-6">
+      <div className="space-y-4 p-6">
+        <div className="flex justify-between">
+          <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight">Projects</h1>
+          <AddProjectButton />
+        </div>
+
         {projects.length === 0 ? (
           <p className="text-muted-foreground text-sm">No projects yet.</p>
         ) : (
@@ -28,7 +34,7 @@ export default function Page() {
                 <TableHead>Client</TableHead>
                 <TableHead>Tags</TableHead>
                 <TableHead className="text-right">Entries</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -63,7 +69,10 @@ export default function Page() {
                   </TableCell>
                   <TableCell className="text-right">{p.entries}</TableCell>
                   <TableCell className="text-right">
-                    <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
+                    <div className="flex items-center justify-end gap-1">
+                      <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
+                      <ProjectActions project={p} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

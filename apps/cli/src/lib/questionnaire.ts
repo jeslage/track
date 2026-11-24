@@ -15,7 +15,7 @@ import {
   validateClientCode,
 } from "@track/core";
 import { clientDot, pickColor } from "./color";
-import { guard } from "./ui";
+import { guard, orFail } from "./ui";
 
 const CUSTOM = "__custom__";
 const NEW_CLIENT = "__new__";
@@ -56,7 +56,7 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
   // 2./3. client
   let clientId: string | undefined;
   const clients = listClients();
-  if (flags.client) clientId = addClient(flags.client).id;
+  if (flags.client) clientId = orFail(() => addClient(flags.client as string)).id;
   else if (interactive) {
     const picked = guard(
       await select({
@@ -79,7 +79,7 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
         }),
       );
       const color = await pickColor(suggestClientColor());
-      clientId = addClient(clientName, code, color).id;
+      clientId = orFail(() => addClient(clientName, code, color)).id;
     } else if (picked !== NO_CLIENT) clientId = picked;
   }
 
@@ -94,7 +94,7 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
   }
 
   // 5. create and link the directory
-  const project = createProject({ name, slug: found.slug, clientId, tags });
+  const project = orFail(() => createProject({ name, slug: found.slug, clientId, tags }));
   const created = getProject(project.id)!;
   if (!flags.noLink) {
     linkPath(project.id, found.root);

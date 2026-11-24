@@ -31,8 +31,10 @@ test("merge moves entries and links, remove hides the project", () => {
   expect(entryCount(b.id)).toBe(1);
   expect(projectsForPath("/old-repo")[0]!.id).toBe(b.id);
   expect(listProjects().some((p) => p.id === a.id)).toBe(false);
-  removeProject(b.id);
-  expect(listProjects().some((p) => p.id === b.id)).toBe(false);
+  expect(() => removeProject(b.id)).toThrow("has 1 entries"); // entries stay: archive or merge instead
+  const empty = createProject({ name: "Empty" });
+  removeProject(empty.id);
+  expect(listProjects().some((p) => p.id === empty.id)).toBe(false);
 });
 
 test("entries are found by id prefix and can be edited", () => {

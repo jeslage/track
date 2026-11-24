@@ -1,7 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState, useTransition } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -92,6 +101,11 @@ function EntryDialog({
     defaultValues: defaults(target),
   });
 
+  // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
+  useEffect(() => {
+    const sub = form.watch(() => form.clearErrors("root"));
+    return () => sub.unsubscribe();
+  }, [form]);
   // The entry's own project may be archived (not in the list), keep it selectable.
   const items = useMemo(() => {
     const list = projects.map((p) => ({

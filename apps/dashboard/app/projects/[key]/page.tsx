@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
+import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
@@ -79,6 +80,7 @@ export default async function Page({
               )}
             </div>
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
+            <ProjectActions project={p} redirectAfter="/projects" />
           </div>
         </div>
 

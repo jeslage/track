@@ -1,6 +1,7 @@
 import { type Client, clients, getDb, projects } from "@track/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
+import { TrackError } from "./errors";
 import { internalPrefix, nextProjectNumber } from "./projects";
 
 export const listClients = (): Client[] =>
@@ -47,17 +48,72 @@ export function suggestClientColor(): ClientColorName {
   return (free ?? CLIENT_COLORS[used.length % CLIENT_COLORS.length]).name;
 }
 
-/** Adds a client; without a code one is suggested from the name, without a color the next free palette color is used. An existing client of that name is returned as is. */
-export function addClient(name: string, code?: string, color?: string): Client {
-  const existing = findClient(name);
-  if (existing) return existing;
-  const finalCode = code?.trim() ? code.trim().toUpperCase() : suggestClientCode(name);
-  const finalColor = color?.trim() ? color.trim().toLowerCase() : suggestClientColor();
-  return getDb().insert(clients).values({ name, code: finalCode, color: finalColor }).returning().get();
+const activeClient = (id: string): Client | undefined =>
+  getDb()
+    .select()
+    .from(clients)
+    .where(and(eq(clients.id, id), isNull(clients.deletedAt)))
+    .get();
+
+/** A trimmed, non-empty client name no other client has. */
+function checkedClientName(name: string, exceptClientId?: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new TrackError("Enter a name.");
+  const clash = listClients().find((c) => c.id !== exceptClientId && c.name.toLowerCase() === trimmed.toLowerCase());
+  if (clash) throw new TrackError(`Client '${clash.name}' already exists.`);
+  return trimmed;
 }
 
+/**
+ * Adds a client, or throws if the name, code or color is taken or invalid. Without a code one is suggested from
+ * the name, without a color the next free palette color is used.
+ */
+export function createClient(input: { name: string; code?: string; color?: string; notes?: string }): Client {
+  const name = checkedClientName(input.name);
+  let code: string;
+  if (input.code?.trim()) {
+    code = input.code.trim().toUpperCase();
+    const error = validateClientCode(code);
+    if (error) throw new TrackError(error);
+  } else code = suggestClientCode(name);
+  let color: string;
+  if (input.color?.trim()) {
+    color = input.color.trim().toLowerCase();
+    const error = validateClientColor(color);
+    if (error) throw new TrackError(error);
+  } else color = suggestClientColor();
+  return getDb()
+    .insert(clients)
+    .values({ name, code, color, notes: input.notes?.trim() || null })
+    .returning()
+    .get();
+}
+
+/** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
+export function addClient(name: string, code?: string, color?: string): Client {
+  return findClient(name) ?? createClient({ name, code, color });
+}
+
+/** Changes a client; the name, code and color are checked like in `createClient`. Renaming the code changes project keys. */
 export function updateClient(id: string, set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>): Client {
-  return getDb().update(clients).set(set).where(eq(clients.id, id)).returning().get();
+  const current = activeClient(id);
+  if (!current) throw new TrackError("That client doesn't exist.");
+  const values: typeof set = { ...set };
+  if (set.name !== undefined) values.name = checkedClientName(set.name, id);
+  if (set.code !== undefined && set.code !== null) {
+    const code = set.code.trim().toUpperCase();
+    const error = code === current.code ? undefined : validateClientCode(code, id);
+    if (error) throw new TrackError(error);
+    values.code = code;
+  }
+  if (set.color) {
+    const color = set.color.trim().toLowerCase();
+    const error = validateClientColor(color);
+    if (error) throw new TrackError(error);
+    values.color = color;
+  }
+  if (typeof set.notes === "string") values.notes = set.notes.trim() || null;
+  return getDb().update(clients).set(values).where(eq(clients.id, id)).returning().get();
 }
 
 export const clientProjectCount = (id: string): number =>
@@ -69,6 +125,7 @@ export const clientProjectCount = (id: string): number =>
 
 /** Soft delete; projects of the client stay, become client-less and get new INT numbers. */
 export function removeClient(id: string) {
+  if (!activeClient(id)) throw new TrackError("That client doesn't exist.");
   const db = getDb();
   const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();
   for (const p of moving)

@@ -3,7 +3,7 @@ import { entryCount, mergeProjects } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
-import { fail, guard } from "../../lib/ui";
+import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
   meta: { name: "merge", description: "Move all entries and directories of one project into another, then remove it" },
@@ -25,7 +25,7 @@ export default defineCommand({
       )
     )
       fail("Cancelled.");
-    mergeProjects(from.id, into.id);
+    orFail(() => mergeProjects(from.id, into.id));
     outro(`Merged ${from.name} into ${into.name}`);
   },
 });

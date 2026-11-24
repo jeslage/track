@@ -1,5 +1,6 @@
 import "./db";
 import {
+  CLIENT_COLORS,
   clientColorHex,
   durationMs,
   entriesBetween,
@@ -8,6 +9,7 @@ import {
   listProjects,
   projectKey,
   runningEntry,
+  suggestClientColor,
 } from "@track/core";
 import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
 import { type Page, paginate } from "./paginate";
@@ -185,7 +187,11 @@ export type ClientNode = {
   id: string | null;
   name: string;
   code: string | null;
+  /** Hex of the color. */
   color: string | null;
+  /** Palette name of the color (what the edit form stores). */
+  colorName: string | null;
+  notes: string | null;
   projects: ProjectNode[];
 };
 
@@ -226,21 +232,37 @@ export function getClientTree(now = new Date()): ClientNode[] {
       name: c.name,
       code: c.code,
       color,
+      colorName: c.color,
+      notes: c.notes,
       projects: projects.filter((p) => p.clientId === c.id).map((p) => toNode(p, color)),
     };
   });
   const orphans = projects.filter((p) => !p.clientId).map((p) => toNode(p, null));
-  if (orphans.length > 0) tree.push({ id: null, name: "No client", code: null, color: null, projects: orphans });
+  if (orphans.length > 0)
+    tree.push({
+      id: null,
+      name: "No client",
+      code: null,
+      color: null,
+      colorName: null,
+      notes: null,
+      projects: orphans,
+    });
   return tree;
 }
 
-export type ProjectRow = ProjectNode & { client: string | null; clientSlug: string | null };
+export type ProjectRow = ProjectNode & { client: string | null; clientId: string | null; clientSlug: string | null };
 
 /** Flat list of all projects with their client name, ordered by name. */
 export function getProjects(now = new Date()): ProjectRow[] {
   return getClientTree(now)
     .flatMap((c) =>
-      c.projects.map((p) => ({ ...p, client: c.id ? c.name : null, clientSlug: c.id ? clientSlug(c) : null })),
+      c.projects.map((p) => ({
+        ...p,
+        client: c.id ? c.name : null,
+        clientId: c.id,
+        clientSlug: c.id ? clientSlug(c) : null,
+      })),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -446,3 +468,20 @@ export type TrackableProject = { key: string; name: string; client: string | nul
 export function getTrackableProjects(): TrackableProject[] {
   return listProjects().map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
 }
+
+export type ClientChoice = { id: string; name: string; code: string | null };
+
+/** Clients for the project form's select. */
+export const getClientChoices = (): ClientChoice[] =>
+  listClients().map((c) => ({ id: c.id, name: c.name, code: c.code }));
+
+/** Colors for the client form: the palette and the one a new client would get. */
+export function getClientPalette(): { colors: { name: string; hex: string }[]; suggested: string } {
+  return { colors: CLIENT_COLORS.map((c) => ({ name: c.name, hex: c.hex })), suggested: suggestClientColor() };
+}
+
+export type MergeTarget = { id: string; key: string; name: string };
+
+/** Every project (archived too) a project can be merged into. */
+export const getMergeTargets = (): MergeTarget[] =>
+  listProjects(true).map((p) => ({ id: p.id, key: projectKey(p), name: p.name }));

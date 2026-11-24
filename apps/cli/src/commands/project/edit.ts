@@ -3,7 +3,7 @@ import { addClient, findProjectByName, listClients, updateProject } from "@track
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
-import { fail, guard } from "../../lib/ui";
+import { fail, guard, orFail } from "../../lib/ui";
 
 const NONE = "__none__";
 const NEW = "__new__";
@@ -26,7 +26,8 @@ export default defineCommand({
 
     if (flagged) {
       if (args.rename) set.name = args.rename;
-      if (args.client !== undefined) set.clientId = args.client ? addClient(args.client).id : null;
+      if (args.client !== undefined)
+        set.clientId = args.client ? orFail(() => addClient(args.client as string)).id : null;
       if (args.tag !== undefined)
         set.tags = args.tag
           .split(",")
@@ -76,7 +77,7 @@ export default defineCommand({
       if (clash && clash.id !== project.id) fail(`Project '${set.name}' already exists.`);
     }
     if (!Object.keys(set).length) return outro("Nothing changed.");
-    updateProject(project.id, set);
+    orFail(() => updateProject(project.id, set));
     outro(`Updated ${set.name ?? project.name}`);
   },
 });

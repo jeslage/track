@@ -1,5 +1,6 @@
-import { type Client, entries, getDb, type Project, projectPaths, projects } from "@track/db";
+import { type Client, clients, entries, getDb, type Project, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { normalizeTags, TrackError } from "./errors";
 
 export type ProjectWithClient = Project & { client: Client | null };
 
@@ -97,15 +98,40 @@ export function pathsOf(projectId: string): string[] {
     .map((r) => r.path);
 }
 
+/** A trimmed, non-empty project name no other project has (also not as a key or slug). */
+function checkedProjectName(name: string, exceptProjectId?: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new TrackError("Enter a name.");
+  const clash = findProjectByName(trimmed);
+  if (clash && clash.id !== exceptProjectId) throw new TrackError(`Project '${clash.name}' already exists.`);
+  return trimmed;
+}
+
+function assertClientExists(clientId: string) {
+  const client = getDb()
+    .select({ id: clients.id })
+    .from(clients)
+    .where(and(eq(clients.id, clientId), isNull(clients.deletedAt)))
+    .get();
+  if (!client) throw new TrackError("That client doesn't exist.");
+}
+
+const activeProject = (id: string) => {
+  const project = getProject(id);
+  return project && !project.deletedAt ? project : undefined;
+};
+
 export function createProject(input: { name: string; slug?: string; clientId?: string; tags?: string[] }): Project {
+  const name = checkedProjectName(input.name);
+  if (input.clientId) assertClientExists(input.clientId);
   return getDb()
     .insert(projects)
     .values({
-      name: input.name,
+      name,
       number: nextProjectNumber(input.clientId ?? null),
       slug: input.slug ?? null,
       clientId: input.clientId ?? null,
-      tags: input.tags ?? [],
+      tags: normalizeTags(input.tags),
     })
     .returning()
     .get();
@@ -115,6 +141,10 @@ export function updateProject(
   id: string,
   set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived">>,
 ): Project {
+  if (!activeProject(id)) throw new TrackError("That project doesn't exist.");
+  if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, id) };
+  if (set.clientId) assertClientExists(set.clientId);
+  if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
   const db = getDb();
   // Moving to another client gives the project the next number there (its key changes).
   const moved =
@@ -151,7 +181,12 @@ export const entryCount = (projectId: string): number =>
     .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
     .all().length;
 
+/** Removes a project that has no entries (otherwise archive or merge it). */
 export function removeProject(id: string) {
+  const project = activeProject(id);
+  if (!project) throw new TrackError("That project doesn't exist.");
+  const n = entryCount(id);
+  if (n) throw new TrackError(`${project.name} has ${n} entries. Archive it or merge it into another project.`);
   const db = getDb();
   db.delete(projectPaths).where(eq(projectPaths.projectId, id)).run();
   db.update(projects).set({ deletedAt: new Date().toISOString() }).where(eq(projects.id, id)).run();
@@ -159,6 +194,8 @@ export function removeProject(id: string) {
 
 /** Moves entries and directory links of `from` onto `into`, then removes `from`. */
 export function mergeProjects(from: string, into: string) {
+  if (from === into) throw new TrackError("Pick two different projects.");
+  if (!activeProject(from) || !activeProject(into)) throw new TrackError("That project doesn't exist.");
   const db = getDb();
   db.transaction((tx) => {
     tx.update(entries).set({ projectId: into }).where(eq(entries.projectId, from)).run();

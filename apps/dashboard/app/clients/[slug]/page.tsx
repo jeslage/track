@@ -1,11 +1,13 @@
 import { formatDuration } from "@track/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ClientActions } from "@/components/client-actions";
 import { EntriesTable } from "@/components/entries-table";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
+import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart, ProjectChart } from "@/components/week-charts";
@@ -60,6 +62,12 @@ export default async function Page({
             >
               Report
             </Link>
+            {c.id && (
+              <>
+                <AddProjectButton clientId={c.id} />
+                <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" />
+              </>
+            )}
           </div>
         </div>
 

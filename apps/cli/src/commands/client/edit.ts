@@ -11,7 +11,7 @@ import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickColor } from "../../lib/color";
 import { pickClient } from "../../lib/pickers";
-import { fail, guard } from "../../lib/ui";
+import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
   meta: { name: "edit", description: "Rename a client or change its code, color and notes" },
@@ -41,7 +41,7 @@ export default defineCommand({
     if (clash && clash.id !== client.id) fail(`Client '${name}' already exists.`);
     const codeError = code === client.code ? undefined : validateClientCode(code, client.id);
     if (codeError) fail(codeError);
-    updateClient(client.id, { name, code, color: color?.toLowerCase() ?? null, notes: notes || null });
+    orFail(() => updateClient(client.id, { name, code, color: color?.toLowerCase() ?? null, notes: notes || null }));
     outro(`Updated ${name}${code !== client.code ? ` (project keys are now ${code}-…)` : ""}`);
   },
 });

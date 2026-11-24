@@ -1,3 +1,4 @@
+import { AddClientButton, ClientActions } from "@/components/client-actions";
 import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,7 +12,11 @@ export default function Page() {
   return (
     <>
       <PageHeader title="Clients" />
-      <div className="p-6">
+      <div className="space-y-4 p-6">
+        <div className="flex justify-between">
+          <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight">Clients</h1>
+          <AddClientButton />
+        </div>
         {clients.length === 0 ? (
           <p className="text-muted-foreground text-sm">No clients yet.</p>
         ) : (
@@ -21,6 +26,7 @@ export default function Page() {
                 <TableHead>Name</TableHead>
                 <TableHead>Code</TableHead>
                 <TableHead className="text-right">Projects</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -31,6 +37,7 @@ export default function Page() {
                   </TableCell>
                   <TableCell>{c.code ?? "–"}</TableCell>
                   <TableCell className="text-right">{c.projects.length}</TableCell>
+                  <TableCell className="text-right">{c.id && <ClientActions client={{ ...c, id: c.id }} />}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

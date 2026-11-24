@@ -1,0 +1,214 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { createClientAction, updateClientAction } from "@/lib/actions/clients";
+import { type ClientForm, clientForm } from "@/lib/schemas";
+
+type Palette = { colors: { name: string; hex: string }[]; suggested: string };
+
+/** What the edit form needs from a client (`ClientNode` fits). */
+export type EditableClient = {
+  id: string;
+  name: string;
+  code: string | null;
+  colorName: string | null;
+  notes: string | null;
+  projects: unknown[];
+};
+
+type Editor = { add: () => void; edit: (client: EditableClient) => void };
+
+const EditorContext = createContext<Editor | null>(null);
+
+export function useClientEditor(): Editor {
+  const editor = useContext(EditorContext);
+  if (!editor) throw new Error("useClientEditor needs <ClientEditorProvider>");
+  return editor;
+}
+
+type Target = { mode: "add" } | { mode: "edit"; client: EditableClient };
+
+/** One add/edit client dialog for the app (in the layout); buttons open it through `useClientEditor()`. */
+export function ClientEditorProvider({ palette, children }: { palette: Palette; children: ReactNode }) {
+  const [target, setTarget] = useState<(Target & { n: number }) | null>(null);
+  const open = useCallback((t: Target) => setTarget((prev) => ({ ...t, n: (prev?.n ?? 0) + 1 })), []);
+  const editor = useMemo<Editor>(
+    () => ({ add: () => open({ mode: "add" }), edit: (client) => open({ mode: "edit", client }) }),
+    [open],
+  );
+  return (
+    <EditorContext.Provider value={editor}>
+      {children}
+      {target && <ClientDialog key={target.n} target={target} palette={palette} onClose={() => setTarget(null)} />}
+    </EditorContext.Provider>
+  );
+}
+
+function ClientDialog({ target, palette, onClose }: { target: Target; palette: Palette; onClose: () => void }) {
+  const edit = target.mode === "edit";
+  const client = edit ? target.client : null;
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
+  const form = useForm<ClientForm>({
+    resolver: zodResolver(clientForm),
+    defaultValues: {
+      name: client?.name ?? "",
+      code: client?.code ?? "",
+      color: client?.colorName ?? palette.suggested,
+      notes: client?.notes ?? "",
+    },
+  });
+  // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
+  useEffect(() => {
+    const sub = form.watch(() => form.clearErrors("root"));
+    return () => sub.unsubscribe();
+  }, [form]);
+  const code = form.watch("code");
+  const codeChanged = edit && !!client?.code && code.trim().toUpperCase() !== client.code;
+
+  function onSubmit(values: ClientForm) {
+    startTransition(async () => {
+      const result = await (client ? updateClientAction({ ...values, id: client.id }) : createClientAction(values));
+      if (result.ok) {
+        toast.success(result.data.message);
+        // The page of a client lives at its code: follow a rename instead of landing on a 404.
+        const old = client ? (client.code ?? client.id) : null;
+        if (old && pathname.toLowerCase() === `/clients/${old}`.toLowerCase() && result.data.slug !== old)
+          router.replace(`/clients/${result.data.slug}`);
+        onClose();
+        return;
+      }
+      for (const [name, message] of Object.entries(result.fieldErrors ?? {}))
+        if (name !== "id") form.setError(name as keyof ClientForm, { message });
+      if (!result.fieldErrors) form.setError("root", { message: result.error });
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{edit ? "Edit client" : "Add client"}</DialogTitle>
+          <DialogDescription>
+            {edit
+              ? "Rename the client or change its code, color and notes."
+              : "Clients group projects and get a color."}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="client-name">Name</FieldLabel>
+                <Input id="client-name" aria-invalid={fieldState.invalid} {...field} />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="code"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="client-code">Code</FieldLabel>
+                <Input
+                  id="client-code"
+                  className="not-placeholder-shown:uppercase"
+                  placeholder={edit ? undefined : "Suggested from the name"}
+                  aria-invalid={fieldState.invalid}
+                  {...field}
+                />
+                <FieldDescription>
+                  {codeChanged && client && client.projects.length > 0
+                    ? `Project keys of ${client.projects.length} project${client.projects.length === 1 ? "" : "s"} change (e.g. ${code.trim().toUpperCase()}-1).`
+                    : "Prefix of project keys, e.g. MA-1."}
+                </FieldDescription>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="color"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>Color</FieldLabel>
+                <div className="flex flex-wrap gap-2">
+                  {palette.colors.map((c) => (
+                    <label key={c.name} title={c.name} className="relative cursor-pointer">
+                      <input
+                        type="radio"
+                        name="client-color"
+                        value={c.name}
+                        checked={field.value === c.name}
+                        onChange={() => field.onChange(c.name)}
+                        className="peer sr-only"
+                      />
+                      <span
+                        className="ring-offset-background peer-checked:ring-foreground peer-focus-visible:ring-ring block size-7 rounded-full ring-offset-2 peer-checked:ring-2 peer-focus-visible:ring-2"
+                        style={{ backgroundColor: c.hex }}
+                      />
+                      <span className="sr-only">{c.name}</span>
+                    </label>
+                  ))}
+                </div>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="notes"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="client-notes">Notes</FieldLabel>
+                <Textarea
+                  id="client-notes"
+                  rows={3}
+                  placeholder="Optional"
+                  aria-invalid={fieldState.invalid}
+                  {...field}
+                />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {edit ? "Save" : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

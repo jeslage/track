@@ -1,0 +1,206 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
+import type { ClientChoice, MergeTarget } from "@/lib/data";
+import { type ProjectForm, projectForm } from "@/lib/schemas";
+
+/** What the edit form needs from a project (`ProjectRow` fits). */
+export type EditableProject = { id: string; key: string; name: string; clientId: string | null; tags: string[] };
+
+type Editor = {
+  /** `clientId` preselects the client. */
+  add: (clientId?: string) => void;
+  edit: (project: EditableProject) => void;
+  /** Every project, for "merge into". */
+  targets: MergeTarget[];
+};
+
+const EditorContext = createContext<Editor | null>(null);
+
+export function useProjectEditor(): Editor {
+  const editor = useContext(EditorContext);
+  if (!editor) throw new Error("useProjectEditor needs <ProjectEditorProvider>");
+  return editor;
+}
+
+type Target = { mode: "add"; clientId?: string } | { mode: "edit"; project: EditableProject };
+
+/** `Select` can't hold an empty value, so "no client" travels as this and becomes "" in the form. */
+const NONE = "__none__";
+
+/** One add/edit project dialog for the app (in the layout); buttons open it through `useProjectEditor()`. */
+export function ProjectEditorProvider({
+  clients,
+  targets,
+  children,
+}: {
+  clients: ClientChoice[];
+  targets: MergeTarget[];
+  children: ReactNode;
+}) {
+  const [target, setTarget] = useState<(Target & { n: number }) | null>(null);
+  const open = useCallback((t: Target) => setTarget((prev) => ({ ...t, n: (prev?.n ?? 0) + 1 })), []);
+  const editor = useMemo<Editor>(
+    () => ({
+      add: (clientId) => open({ mode: "add", clientId }),
+      edit: (project) => open({ mode: "edit", project }),
+      targets,
+    }),
+    [open, targets],
+  );
+  return (
+    <EditorContext.Provider value={editor}>
+      {children}
+      {target && <ProjectDialog key={target.n} target={target} clients={clients} onClose={() => setTarget(null)} />}
+    </EditorContext.Provider>
+  );
+}
+
+function ProjectDialog({ target, clients, onClose }: { target: Target; clients: ClientChoice[]; onClose: () => void }) {
+  const edit = target.mode === "edit";
+  const project = edit ? target.project : null;
+  const router = useRouter();
+  const pathname = usePathname();
+  const [pending, startTransition] = useTransition();
+  const form = useForm<ProjectForm>({
+    resolver: zodResolver(projectForm),
+    defaultValues: {
+      name: project?.name ?? "",
+      client: project ? (project.clientId ?? "") : target.mode === "add" ? (target.clientId ?? "") : "",
+      tags: project?.tags.join(", ") ?? "",
+    },
+  });
+  // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
+  useEffect(() => {
+    const sub = form.watch(() => form.clearErrors("root"));
+    return () => sub.unsubscribe();
+  }, [form]);
+  const client = form.watch("client");
+  const items = [
+    { value: NONE, label: "No client" },
+    ...clients.map((c) => ({ value: c.id, label: c.code ? `${c.name} (${c.code})` : c.name })),
+  ];
+  const clientChanged = edit && client !== (project?.clientId ?? "");
+
+  function onSubmit(values: ProjectForm) {
+    startTransition(async () => {
+      const result = await (project ? updateProjectAction({ ...values, id: project.id }) : createProjectAction(values));
+      if (result.ok) {
+        toast.success(result.data.message);
+        // A project's page lives at its key, which changes with its client: follow it instead of landing on a 404.
+        if (
+          project &&
+          pathname.toLowerCase() === `/projects/${project.key}`.toLowerCase() &&
+          result.data.key !== project.key
+        )
+          router.replace(`/projects/${result.data.key}`);
+        onClose();
+        return;
+      }
+      for (const [name, message] of Object.entries(result.fieldErrors ?? {}))
+        if (name !== "id") form.setError(name as keyof ProjectForm, { message });
+      if (!result.fieldErrors) form.setError("root", { message: result.error });
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{edit ? `Edit ${project?.key}` : "Add project"}</DialogTitle>
+          <DialogDescription>
+            {edit
+              ? "Rename the project or change its client and default tags."
+              : "A project's key comes from its client, e.g. MA-1."}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="project-name">Name</FieldLabel>
+                <Input id="project-name" aria-invalid={fieldState.invalid} {...field} />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="client"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="project-client">Client</FieldLabel>
+                <Select
+                  items={items}
+                  value={field.value || NONE}
+                  onValueChange={(v) => field.onChange(!v || v === NONE ? "" : v)}
+                >
+                  <SelectTrigger id="project-client" className="w-full" aria-invalid={fieldState.invalid}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {items.map((i) => (
+                      <SelectItem key={i.value} value={i.value}>
+                        {i.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {clientChanged && (
+                  <FieldDescription>Moving to another client gives the project a new key.</FieldDescription>
+                )}
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="tags"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="project-tags">Default tags</FieldLabel>
+                <Input id="project-tags" placeholder="design, review" aria-invalid={fieldState.invalid} {...field} />
+                <FieldDescription>Comma separated. New timers on this project start with them.</FieldDescription>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {edit ? "Save" : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

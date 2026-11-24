@@ -3,7 +3,7 @@ import { entryCount, removeProject } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
-import { fail, guard } from "../../lib/ui";
+import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
   meta: { name: "remove", description: "Remove a project without entries (otherwise archive or merge it)" },
@@ -20,7 +20,7 @@ export default defineCommand({
         `${project.name} has ${n} entries. Archive it (track project edit --archive) or merge it into another project.`,
       );
     if (!args.yes && !guard(await confirm({ message: `Remove ${project.name}?` }))) fail("Cancelled.");
-    removeProject(project.id);
+    orFail(() => removeProject(project.id));
     outro(`Removed ${project.name}`);
   },
 });
