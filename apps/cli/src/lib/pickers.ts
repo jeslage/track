@@ -14,6 +14,7 @@ import {
   projectLabel,
 } from "@track/core";
 import type { Client } from "@track/db";
+import { clientDot } from "./color";
 import { fail, guard } from "./ui";
 
 export const projectHint = (p: ProjectWithClient) => [p.client?.name, p.slug].filter(Boolean).join(" · ") || undefined;
@@ -60,7 +61,14 @@ export async function pickClient(name?: string, message = "Which client?"): Prom
   if (!clients.length) fail("No clients yet. Add one with: track client add");
   if (clients.length === 1) return clients[0]!;
   const id = guard(
-    await select({ message, options: clients.map((c) => ({ value: c.id, label: c.name, hint: c.code ?? undefined })) }),
+    await select({
+      message,
+      options: clients.map((c) => ({
+        value: c.id,
+        label: `${clientDot(c.color)} ${c.name}`,
+        hint: c.code ?? undefined,
+      })),
+    }),
   );
   return clients.find((c) => c.id === id)!;
 }

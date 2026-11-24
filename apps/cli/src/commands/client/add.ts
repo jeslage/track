@@ -1,7 +1,16 @@
 import { intro, outro, text } from "@clack/prompts";
-import { addClient, findClient, suggestClientCode, validateClientCode } from "@track/core";
+import {
+  addClient,
+  CLIENT_COLORS,
+  findClient,
+  suggestClientCode,
+  suggestClientColor,
+  validateClientCode,
+  validateClientColor,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
+import { clientDot, paintClient, pickColor } from "../../lib/color";
 import { fail, guard } from "../../lib/ui";
 
 export default defineCommand({
@@ -9,6 +18,10 @@ export default defineCommand({
   args: {
     name: { type: "positional", required: false, description: "Client name" },
     code: { type: "string", description: "Short code used in project keys, e.g. MA (suggested from the name)" },
+    color: {
+      type: "string",
+      description: `Color: ${CLIENT_COLORS.map((c) => c.name).join(", ")} (next free one by default)`,
+    },
   },
   async run({ args }) {
     intro(pc.inverse(" track client add "));
@@ -29,7 +42,14 @@ export default defineCommand({
         }),
       );
     }
-    const client = addClient(name, code || suggestion);
-    outro(`Added ${client.name} (${client.code}), projects will be ${client.code}-1, ${client.code}-2, …`);
+    let color = args.color;
+    if (color) {
+      const error = validateClientColor(color);
+      if (error) fail(error);
+    } else if (process.stdin.isTTY) color = await pickColor(suggestClientColor());
+    const client = addClient(name, code || suggestion, color);
+    outro(
+      `Added ${clientDot(client.color)} ${paintClient(client.name, client.color)} (${client.code}), projects will be ${client.code}-1, ${client.code}-2, …`,
+    );
   },
 });

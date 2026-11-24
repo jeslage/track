@@ -10,9 +10,11 @@ import {
   prettyName,
   projectLabel,
   suggestClientCode,
+  suggestClientColor,
   toTilde,
   validateClientCode,
 } from "@track/core";
+import { clientDot, pickColor } from "./color";
 import { guard } from "./ui";
 
 const CUSTOM = "__custom__";
@@ -60,7 +62,7 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
       await select({
         message: "Client",
         options: [
-          ...clients.map((c) => ({ value: c.id, label: c.name, hint: c.code ?? undefined })),
+          ...clients.map((c) => ({ value: c.id, label: `${clientDot(c.color)} ${c.name}`, hint: c.code ?? undefined })),
           { value: NEW_CLIENT, label: "Add new client…" },
           { value: NO_CLIENT, label: "No client", hint: "internal / personal" },
         ],
@@ -76,7 +78,8 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
           validate: (v) => validateClientCode(v ?? ""),
         }),
       );
-      clientId = addClient(clientName, code).id;
+      const color = await pickColor(suggestClientColor());
+      clientId = addClient(clientName, code, color).id;
     } else if (picked !== NO_CLIENT) clientId = picked;
   }
 

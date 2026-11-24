@@ -1,5 +1,6 @@
 import { type Client, clients, getDb, projects } from "@track/db";
 import { and, eq, isNull } from "drizzle-orm";
+import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
 import { internalPrefix, nextProjectNumber } from "./projects";
 
 export const listClients = (): Client[] =>
@@ -33,12 +34,26 @@ export function suggestClientCode(name: string): string {
   for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
 }
 
-/** Adds a client; without a code one is suggested from the name. An existing client of that name is returned as is. */
-export function addClient(name: string, code?: string): Client {
+/** Checks a palette color name; returns an error message or undefined. */
+export function validateClientColor(color: string): string | undefined {
+  if (!isClientColor(color))
+    return `Unknown color '${color}'. Choose one of: ${CLIENT_COLORS.map((c) => c.name).join(", ")}.`;
+}
+
+/** The first palette color no client uses yet; once all are used, cycles through the palette. */
+export function suggestClientColor(): ClientColorName {
+  const used = listClients().map((c) => c.color);
+  const free = CLIENT_COLORS.find((c) => !used.includes(c.name));
+  return (free ?? CLIENT_COLORS[used.length % CLIENT_COLORS.length]).name;
+}
+
+/** Adds a client; without a code one is suggested from the name, without a color the next free palette color is used. An existing client of that name is returned as is. */
+export function addClient(name: string, code?: string, color?: string): Client {
   const existing = findClient(name);
   if (existing) return existing;
   const finalCode = code?.trim() ? code.trim().toUpperCase() : suggestClientCode(name);
-  return getDb().insert(clients).values({ name, code: finalCode }).returning().get();
+  const finalColor = color?.trim() ? color.trim().toLowerCase() : suggestClientColor();
+  return getDb().insert(clients).values({ name, code: finalCode, color: finalColor }).returning().get();
 }
 
 export function updateClient(id: string, set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>): Client {

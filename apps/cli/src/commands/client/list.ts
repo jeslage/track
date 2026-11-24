@@ -1,6 +1,7 @@
 import { listClients, listProjects } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
+import { clientDot, paintClient } from "../../lib/color";
 import { printTable } from "../../lib/ui";
 
 export default defineCommand({
@@ -12,8 +13,8 @@ export default defineCommand({
     printTable(
       ["Client", "Code", "Projects"],
       clients.map((c) => [
-        c.name,
-        c.code ?? "",
+        `${clientDot(c.color)} ${c.name}`,
+        paintClient(c.code ?? "", c.color),
         projects
           .filter((p) => p.clientId === c.id)
           .map((p) => p.name)

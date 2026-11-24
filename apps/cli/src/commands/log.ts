@@ -1,6 +1,7 @@
 import { clock, durationMs, entriesBetween, formatDuration, projectKey, projectLabel, startOfDay } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
+import { paintClient } from "../lib/color";
 import { shortId } from "../lib/pickers";
 import { fail, printTable } from "../lib/ui";
 
@@ -44,7 +45,7 @@ export default defineCommand({
       `${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : pc.green("now")}`,
       formatDuration(durationMs(e, now)),
       projectLabel(e.project),
-      e.project.client?.name ?? "",
+      e.project.client ? paintClient(e.project.client.name, e.project.client.color) : "",
       e.description ?? "",
     ]);
     printTable(["Id", "Date", "Time", "Duration", "Project", "Client", "Description"], rows);

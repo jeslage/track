@@ -1,4 +1,5 @@
 import {
+  clientColorHex,
   clock,
   durationMs,
   entriesBetween,
@@ -11,6 +12,7 @@ import {
 } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
+import { clientDot, paintClient } from "../lib/color";
 
 export default defineCommand({
   meta: { name: "status", description: "What is being tracked right now, plus today's total" },
@@ -37,6 +39,10 @@ export default defineCommand({
             startedAt: running.startedAt,
             elapsedMs: durationMs(running, now),
             forgotten: isForgotten(running, now),
+            client: running.project.client && {
+              name: running.project.client.name,
+              color: clientColorHex(running.project.client.color) ?? null,
+            },
           },
           todayMs: total,
         }),
@@ -47,9 +53,10 @@ export default defineCommand({
           `${projectKey(running.project)} ${running.project.name} ${formatDuration(durationMs(running, now))}${isForgotten(running, now) ? " !" : ""}`,
         );
     } else if (running) {
-      const client = running.project.client ? pc.dim(` · ${running.project.client.name}`) : "";
+      const c = running.project.client;
+      const client = c ? ` · ${paintClient(c.name, c.color)}` : "";
       console.log(
-        `${pc.green("●")} ${pc.bold(projectLabel(running.project))}${client}${running.description ? ` – ${running.description}` : ""}`,
+        `${c?.color ? clientDot(c.color) : pc.green("●")} ${pc.bold(projectLabel(running.project))}${client}${running.description ? ` – ${running.description}` : ""}`,
       );
       console.log(
         `  since ${clock(running.startedAt)} · ${formatDuration(durationMs(running, now))} · today ${formatDuration(total)}`,
