@@ -1,9 +1,18 @@
 import { confirm, intro, log, outro, text } from "@clack/prompts";
-import { clock, deleteEntry, durationMs, formatDuration, parseAt, projectLabel, updateEntry } from "@track/core";
+import {
+  clock,
+  deleteEntry,
+  durationMs,
+  formatDuration,
+  normalizeTags,
+  parseAt,
+  projectLabel,
+  updateEntry,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickEntry, pickProject, shortId } from "../lib/pickers";
-import { fail, guard } from "../lib/ui";
+import { fail, guard, orFail } from "../lib/ui";
 
 export default defineCommand({
   meta: { name: "edit", description: "Fix an entry: times, description, project or tags" },
@@ -38,10 +47,7 @@ export default defineCommand({
     let startText = args.start;
     let endText = args.end;
     let projectId = args.project ? (await pickProject(args.project)).id : undefined;
-    let tags = args.tag
-      ?.split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
+    let tags = args.tag === undefined ? undefined : normalizeTags(args.tag);
 
     if (!flagged) {
       log.info(`Editing ${describe()}`);
@@ -54,10 +60,7 @@ export default defineCommand({
         ? await pickProject()
         : undefined;
       projectId = project?.id;
-      tags = (await prompt("Tags (comma separated)", entry.tags.join(", ")))
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
+      tags = normalizeTags(await prompt("Tags (comma separated)", entry.tags.join(", ")));
     }
 
     const set: Parameters<typeof updateEntry>[1] = {};
@@ -74,11 +77,9 @@ export default defineCommand({
       if (end.toISOString() !== entry.endedAt) set.endedAt = end.toISOString();
     }
 
-    const finalEnd = new Date(set.endedAt ?? entry.endedAt ?? Date.now());
-    if (finalEnd < start) fail("The end is before the start.");
     if (!Object.keys(set).length) return outro("Nothing changed.");
 
-    const updated = updateEntry(entry.id, set);
+    const updated = orFail(() => updateEntry(entry.id, set));
     outro(`Updated ${shortId(updated.id)}: ${Object.keys(set).join(", ")}`);
   },
 });

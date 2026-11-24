@@ -4,15 +4,15 @@ import {
   detect,
   durationMs,
   formatDuration,
+  normalizeTags,
   parseAt,
   parseDuration,
   projectLabel,
-  runningEntry,
 } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { resolveProject } from "../lib/resolve";
-import { fail } from "../lib/ui";
+import { fail, orFail } from "../lib/ui";
 
 export default defineCommand({
   meta: { name: "add", description: "Add a finished entry by hand, e.g. track add 1h30 -p acme 'meeting'" },
@@ -38,26 +38,17 @@ export default defineCommand({
       startedAt = parseAt(args.at, now, day) ?? fail(`Can't read time '${args.at}'.`);
     } else if (args.date) fail("--date needs --at (the start time on that day).");
     const endedAt = new Date(startedAt.getTime() + ms);
-    if (endedAt > now) fail("That would end in the future.");
-
-    const running = runningEntry();
-    if (running && endedAt > new Date(running.startedAt))
-      fail(
-        `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
-      );
 
     const project = await resolveProject(await detect(), { project: args.project, yes: args.yes });
-    const tags = args.tag
-      ?.split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const entry = addEntry({
-      projectId: project.id,
-      description: args.description,
-      startedAt,
-      endedAt,
-      tags: tags ?? project.tags,
-    });
+    const entry = orFail(() =>
+      addEntry({
+        projectId: project.id,
+        description: args.description,
+        startedAt,
+        endedAt,
+        tags: args.tag === undefined ? project.tags : normalizeTags(args.tag),
+      }),
+    );
     outro(`Added ${pc.bold(formatDuration(durationMs(entry)))} to ${pc.bold(projectLabel(project))}`);
   },
 });

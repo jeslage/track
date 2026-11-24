@@ -7,6 +7,7 @@ import {
   finishEntry,
   formatDuration,
   isForgotten,
+  normalizeTags,
   parseAt,
   projectLabel,
   runningEntry,
@@ -14,13 +15,9 @@ import {
 } from "@track/core";
 import pc from "picocolors";
 import { resolveProject } from "./resolve";
-import { fail, guard } from "./ui";
+import { fail, guard, orFail } from "./ui";
 
-const parseTags = (raw?: string) =>
-  raw
-    ?.split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
+const parseTags = (raw?: string) => (raw === undefined ? undefined : normalizeTags(raw));
 
 /**
  * When a timer ends. Normally `fallback`; a timer that has been running suspiciously long
@@ -96,13 +93,15 @@ export async function startTracking(args: StartArgs, switching: boolean): Promis
     );
   }
 
-  startEntry({
-    projectId: project.id,
-    description: args.description,
-    startedAt,
-    branch: found.branch,
-    tags: tags ?? project.tags,
-  });
+  orFail(() =>
+    startEntry({
+      projectId: project.id,
+      description: args.description,
+      startedAt,
+      branch: found.branch,
+      tags: tags ?? project.tags,
+    }),
+  );
   const client = project.client ? ` ${pc.dim(`· ${project.client.name}`)}` : "";
   log.success(`Tracking ${pc.bold(projectLabel(project))}${client}${args.description ? ` – ${args.description}` : ""}`);
 }

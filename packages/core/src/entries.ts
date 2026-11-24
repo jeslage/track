@@ -1,6 +1,7 @@
 import { type Entry, entries, getDb } from "@track/db";
 import { and, desc, eq, gte, isNull, like, lt } from "drizzle-orm";
-import type { ProjectWithClient } from "./projects";
+import { normalizeTags, TrackError } from "./errors";
+import { getProject, type ProjectWithClient, projectLabel } from "./projects";
 
 export type EntryWithProject = Entry & { project: ProjectWithClient };
 
@@ -15,6 +16,19 @@ export function runningEntry(): EntryWithProject | undefined {
     .sync();
 }
 
+/** The project an entry can be tracked on: it exists, isn't deleted and isn't archived. */
+function assertTrackable(projectId: string): ProjectWithClient {
+  const project = getProject(projectId);
+  if (!project || project.deletedAt) throw new TrackError("That project doesn't exist.");
+  if (project.archived) throw new TrackError(`${projectLabel(project)} is archived.`);
+  return project;
+}
+
+/** Entries can't end before they start. */
+function assertOrdered(startedAt: string, endedAt: string | null) {
+  if (endedAt && new Date(endedAt) < new Date(startedAt)) throw new TrackError("The end is before the start.");
+}
+
 export function startEntry(input: {
   projectId: string;
   description?: string;
@@ -22,6 +36,9 @@ export function startEntry(input: {
   branch?: string;
   tags?: string[];
 }): Entry {
+  assertTrackable(input.projectId);
+  const running = runningEntry();
+  if (running) throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`);
   return getDb()
     .insert(entries)
     .values({
@@ -29,7 +46,7 @@ export function startEntry(input: {
       description: input.description || null,
       startedAt: input.startedAt.toISOString(),
       branch: input.branch ?? null,
-      tags: input.tags ?? [],
+      tags: normalizeTags(input.tags),
     })
     .returning()
     .get();
@@ -43,6 +60,14 @@ export function addEntry(input: {
   endedAt: Date;
   tags?: string[];
 }): Entry {
+  assertTrackable(input.projectId);
+  assertOrdered(input.startedAt.toISOString(), input.endedAt.toISOString());
+  if (input.endedAt.getTime() > Date.now() + 1000) throw new TrackError("That would end in the future.");
+  const running = runningEntry();
+  if (running && input.endedAt > new Date(running.startedAt))
+    throw new TrackError(
+      `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
+    );
   return getDb()
     .insert(entries)
     .values({
@@ -50,7 +75,7 @@ export function addEntry(input: {
       description: input.description || null,
       startedAt: input.startedAt.toISOString(),
       endedAt: input.endedAt.toISOString(),
-      tags: input.tags ?? [],
+      tags: normalizeTags(input.tags),
       source: "manual",
     })
     .returning()
@@ -88,7 +113,17 @@ export function updateEntry(
   id: string,
   set: Partial<Pick<Entry, "projectId" | "description" | "startedAt" | "endedAt" | "tags">>,
 ): Entry {
-  return getDb().update(entries).set(set).where(eq(entries.id, id)).returning().get();
+  const current = getDb()
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, id), isNull(entries.deletedAt)))
+    .get();
+  if (!current) throw new TrackError("That entry doesn't exist.");
+  if (set.projectId && set.projectId !== current.projectId) assertTrackable(set.projectId);
+  if (set.endedAt && !current.endedAt) throw new TrackError("This entry is still running. Stop it first.");
+  assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
+  const values = set.tags ? { ...set, tags: normalizeTags(set.tags) } : set;
+  return getDb().update(entries).set(values).where(eq(entries.id, id)).returning().get();
 }
 
 export function deleteEntry(id: string) {

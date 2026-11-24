@@ -1,4 +1,5 @@
 import { cancel, isCancel, log, spinner } from "@clack/prompts";
+import { TrackError } from "@track/core";
 import pc from "picocolors";
 
 /** Unwraps a clack prompt result, exiting cleanly on Ctrl-C. */
@@ -8,6 +9,16 @@ export function guard<T>(value: T): Exclude<T, symbol> {
     process.exit(0);
   }
   return value as Exclude<T, symbol>;
+}
+
+/** Runs `fn`; a broken core rule (`TrackError`) becomes a normal CLI error, anything else is rethrown. */
+export function orFail<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof TrackError) fail(e.message);
+    throw e;
+  }
 }
 
 export function fail(message: string): never {

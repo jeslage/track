@@ -6,6 +6,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { StatusBar } from "@/components/status-bar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <StatusBar />
               </SidebarInset>
             </SidebarProvider>
+            <Toaster />
           </TooltipProvider>
         </ThemeProvider>
       </body>

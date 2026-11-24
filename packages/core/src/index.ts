@@ -2,6 +2,7 @@ export * from "./clients";
 export * from "./colors";
 export * from "./detect";
 export * from "./entries";
+export * from "./errors";
 export * from "./paths";
 export * from "./projects";
 export * from "./run";
