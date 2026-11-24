@@ -16,3 +16,16 @@ test("only one entry can run at a time", () => {
   expect(runningEntry()).toBeUndefined();
   startEntry({ projectId: p.id, startedAt: new Date() });
 });
+
+test("manual entries are finished, and old running timers count as forgotten", async () => {
+  const { addEntry, isForgotten } = await import("../src/entries");
+  const p = createProject({ name: "M" });
+  const e = addEntry({ projectId: p.id, startedAt: new Date(Date.now() - 3_600_000), endedAt: new Date() });
+  expect(e.source).toBe("manual");
+  expect(e.endedAt).not.toBeNull();
+
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  expect(isForgotten({ startedAt: hoursAgo(11), endedAt: null })).toBe(true);
+  expect(isForgotten({ startedAt: hoursAgo(2), endedAt: null })).toBe(false);
+  expect(isForgotten({ startedAt: hoursAgo(20), endedAt: hoursAgo(19) })).toBe(false);
+});

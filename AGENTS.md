@@ -37,8 +37,9 @@ Edit `packages/db/src/schema.ts`, run `bun run db:generate` (drizzle-kit + embed
 ## Conventions
 
 - Prompts wrapped in `guard()`, user errors via `fail()`; anything a prompt asks is also a flag; `-y` accepts defaults.
+- A timer running longer than `$TRACK_FORGOTTEN_HOURS` (default 10) counts as forgotten: `status` warns, `stop`/`start`/`switch` ask when work actually ended (`chooseStopTime` in `apps/cli/src/lib/tracking.ts`).
 - Drizzle relational queries need `.sync()`.
 - Times are stored as UTC ISO strings; durations are derived. Sync-ready rows: uuid ids, `updated_at`, soft delete via `deleted_at`.
-- `track status --json` is the stable integration point for other tools (e.g. a menubar app): `{ running: {project, description, startedAt, elapsedMs} | null, todayMs }`.
+- `track status --json` is the stable integration point for other tools (e.g. a menubar app): `{ running: {project, description, startedAt, elapsedMs, forgotten} | null, todayMs }`.
 - Tests set `TRACK_DB` to a temp file and register the driver in `test/setup.ts` (bunfig preload); never touch the real database.
 - Conventional Commits; formatting is Biome.

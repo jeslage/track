@@ -35,6 +35,37 @@ export function startEntry(input: {
     .get();
 }
 
+/** A finished entry added by hand, e.g. `track add 1h30`. */
+export function addEntry(input: {
+  projectId: string;
+  description?: string;
+  startedAt: Date;
+  endedAt: Date;
+  tags?: string[];
+}): Entry {
+  return getDb()
+    .insert(entries)
+    .values({
+      projectId: input.projectId,
+      description: input.description || null,
+      startedAt: input.startedAt.toISOString(),
+      endedAt: input.endedAt.toISOString(),
+      tags: input.tags ?? [],
+      source: "manual",
+    })
+    .returning()
+    .get();
+}
+
+/** A timer running longer than this is probably forgotten: $TRACK_FORGOTTEN_HOURS, default 10. */
+export function forgottenAfterMs(): number {
+  const hours = Number(process.env.TRACK_FORGOTTEN_HOURS);
+  return (hours > 0 ? hours : 10) * 3_600_000;
+}
+
+export const isForgotten = (e: Pick<Entry, "startedAt" | "endedAt">, now = new Date()) =>
+  !e.endedAt && durationMs(e, now) > forgottenAfterMs();
+
 /** An entry by full id or unique id prefix. */
 export function getEntry(idOrPrefix: string): EntryWithProject | undefined {
   const matches = getDb()

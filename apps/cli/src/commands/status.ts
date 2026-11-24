@@ -1,4 +1,4 @@
-import { clock, durationMs, entriesBetween, formatDuration, runningEntry, startOfDay } from "@track/core";
+import { clock, durationMs, entriesBetween, formatDuration, isForgotten, runningEntry, startOfDay } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 
@@ -25,12 +25,16 @@ export default defineCommand({
             description: running.description,
             startedAt: running.startedAt,
             elapsedMs: durationMs(running, now),
+            forgotten: isForgotten(running, now),
           },
           todayMs: total,
         }),
       );
     } else if (args.short) {
-      if (running) console.log(`${running.project.name} ${formatDuration(durationMs(running, now))}`);
+      if (running)
+        console.log(
+          `${running.project.name} ${formatDuration(durationMs(running, now))}${isForgotten(running, now) ? " !" : ""}`,
+        );
     } else if (running) {
       const client = running.project.client ? pc.dim(` · ${running.project.client.name}`) : "";
       console.log(
@@ -39,6 +43,8 @@ export default defineCommand({
       console.log(
         `  since ${clock(running.startedAt)} · ${formatDuration(durationMs(running, now))} · today ${formatDuration(total)}`,
       );
+      if (isForgotten(running, now))
+        console.log(pc.yellow("  Running for a long time. Forgot to stop? Fix it with: track stop --at <time>"));
     } else {
       console.log(`${pc.dim("○")} Not tracking · today ${formatDuration(total)}`);
     }
