@@ -8,6 +8,7 @@ import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectPlayButton } from "@/components/project-play-button";
+import { StopTimerButton } from "@/components/stop-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
@@ -72,13 +73,24 @@ export default async function Page({
                 </div>
               )}
             </div>
-            {!p.archived && !p.running && (
-              <ProjectPlayButton
-                large
-                projectKey={p.key}
+            {p.running && running ? (
+              <StopTimerButton
+                look="large"
+                id={running.id}
+                forgotten={running.forgotten}
                 label={`${p.key} ${p.name}`}
-                running={running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null}
               />
+            ) : (
+              !p.archived && (
+                <ProjectPlayButton
+                  large
+                  projectKey={p.key}
+                  label={`${p.key} ${p.name}`}
+                  running={
+                    running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null
+                  }
+                />
+              )
             )}
           </div>
         </div>

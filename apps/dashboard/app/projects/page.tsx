@@ -3,6 +3,7 @@ import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectPlayButton } from "@/components/project-play-button";
+import { StopTimerButton } from "@/components/stop-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getProjects, getRunningTimers } from "@/lib/data";
@@ -63,14 +64,25 @@ export default function Page() {
                   </TableCell>
                   <TableCell className="text-right">{p.entries}</TableCell>
                   <TableCell className="text-right">
-                    {!p.archived && !p.running && (
-                      <ProjectPlayButton
-                        projectKey={p.key}
+                    {p.running && running ? (
+                      <StopTimerButton
+                        look="icon"
+                        id={running.id}
+                        forgotten={running.forgotten}
                         label={`${p.key} ${p.name}`}
-                        running={
-                          running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null
-                        }
                       />
+                    ) : (
+                      !p.archived && (
+                        <ProjectPlayButton
+                          projectKey={p.key}
+                          label={`${p.key} ${p.name}`}
+                          running={
+                            running
+                              ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` }
+                              : null
+                          }
+                        />
+                      )
                     )}
                   </TableCell>
                 </TableRow>

@@ -23,8 +23,21 @@ const localNow = () => {
   return d.toISOString().slice(0, 16);
 };
 
-/** Stops the running timer. A forgotten one first asks when work actually ended. */
-export function StopTimerButton({ id, forgotten, label }: { id: string; forgotten: boolean; label: string }) {
+/**
+ * Stops the running timer. A forgotten one first asks when work actually ended.
+ * `look`: "bar" a small labelled button (status bar), "icon" just the icon (table row), "large" a big labelled one.
+ */
+export function StopTimerButton({
+  id,
+  forgotten,
+  label,
+  look = "bar",
+}: {
+  id: string;
+  forgotten: boolean;
+  label: string;
+  look?: "bar" | "icon" | "large";
+}) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState("");
@@ -44,8 +57,16 @@ export function StopTimerButton({ id, forgotten, label }: { id: string; forgotte
   }
 
   const button = (
-    <Button variant="outline" size="sm" disabled={pending} onClick={forgotten ? undefined : () => stop("")}>
-      <Stop data-icon="inline-start" weight="fill" /> Stop
+    <Button
+      variant={look === "bar" ? "outline" : look === "large" ? "destructive" : "ghost"}
+      size={look === "bar" ? "sm" : look === "large" ? "lg" : "icon-sm"}
+      aria-label={`Stop ${label}`}
+      title={`Stop ${label}`}
+      disabled={pending}
+      onClick={forgotten ? undefined : () => stop("")}
+    >
+      <Stop data-icon={look === "icon" ? undefined : "inline-start"} />
+      {look !== "icon" && "Stop"}
     </Button>
   );
   if (!forgotten) return button;
