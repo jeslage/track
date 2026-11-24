@@ -3,9 +3,11 @@
 import { Buildings, FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -29,7 +31,8 @@ const items = [
   { href: "/reports", label: "Reports", icon: FileText },
 ];
 
-export function AppSidebar() {
+/** `children` is shown at the bottom (the start-timer button). */
+export function AppSidebar({ children }: { children?: ReactNode }) {
   const pathname = usePathname();
   return (
     <Sidebar>
@@ -54,6 +57,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      {children && <SidebarFooter className="p-3">{children}</SidebarFooter>}
     </Sidebar>
   );
 }

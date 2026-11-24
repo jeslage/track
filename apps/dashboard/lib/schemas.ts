@@ -7,6 +7,13 @@ import { z } from "zod";
 const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD");
 const optionalDate = z.union([z.literal(""), isoDate]);
 
+/** A `datetime-local` value, local time: `YYYY-MM-DDTHH:mm`. */
+const localDateTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use a date and time")
+  .refine((v) => !Number.isNaN(new Date(v).getTime()), "Use a real date and time");
+const optionalDateTime = z.union([z.literal(""), localDateTime]);
+
 /** `YYYY-MM`. */
 export const month = z
   .string({ error: "Use a month like 2026-11" })
@@ -56,3 +63,18 @@ export function firstValues(params: Record<string, string | string[] | undefined
   }
   return out;
 }
+
+/** Start a timer. `project` is a key (MA-1) or name. */
+export const startTimerInput = z.object({
+  project: z.string().trim().min(1, "Choose a project"),
+  description: z.string().trim().max(500, "Keep it under 500 characters"),
+});
+export type StartTimerInput = z.infer<typeof startTimerInput>;
+
+/** Stop a timer; `at` (when work actually ended) is empty for "now". `id` guards against a stale page. */
+export const stopTimerInput = z.object({ id: z.string().min(1), at: optionalDateTime });
+export type StopTimerInput = z.infer<typeof stopTimerInput>;
+
+/** Stop the running timer (at `at`, default now) and start another. */
+export const switchTimerInput = startTimerInput.extend({ at: optionalDateTime });
+export type SwitchTimerInput = z.infer<typeof switchTimerInput>;

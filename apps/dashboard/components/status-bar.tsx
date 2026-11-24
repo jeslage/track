@@ -1,9 +1,13 @@
+import { ArrowsLeftRight } from "@phosphor-icons/react/dist/ssr";
 import { ClientBadge } from "@/components/client-badge";
 import { Elapsed } from "@/components/elapsed";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
+import { StopTimerButton } from "@/components/stop-timer-button";
+import { TimerDialog } from "@/components/timer-dialog";
 import { Badge } from "@/components/ui/badge";
-import { getRunningTimers } from "@/lib/data";
+import { Button } from "@/components/ui/button";
+import { getRunningTimers, getTrackableProjects } from "@/lib/data";
 
 /** Bottom bar on every page while a timer is running; renders nothing when idle. */
 export function StatusBar() {
@@ -31,6 +35,17 @@ export function StatusBar() {
       <span className="ml-auto font-semibold">
         <Elapsed startedAt={timer.startedAt} />
       </span>
+      <TimerDialog
+        mode="switch"
+        projects={getTrackableProjects()}
+        forgotten={timer.forgotten ? { label: `${timer.key} ${timer.project}` } : undefined}
+        trigger={
+          <Button variant="ghost" size="sm">
+            <ArrowsLeftRight data-icon="inline-start" /> Switch
+          </Button>
+        }
+      />
+      <StopTimerButton id={timer.id} forgotten={timer.forgotten} label={`${timer.key} ${timer.project}`} />
     </footer>
   );
 }

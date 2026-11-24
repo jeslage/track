@@ -1,0 +1,72 @@
+"use server";
+
+import {
+  durationMs,
+  findProjectByName,
+  finishEntry,
+  formatDuration,
+  projectLabel,
+  runningEntry,
+  startEntry,
+  switchEntry,
+  TrackError,
+} from "@track/core";
+import type { ActionResult } from "@/lib/action-result";
+import { runAction } from "@/lib/actions/run";
+import {
+  type StartTimerInput,
+  type StopTimerInput,
+  type SwitchTimerInput,
+  startTimerInput,
+  stopTimerInput,
+  switchTimerInput,
+} from "@/lib/schemas";
+
+type Done = { message: string };
+
+function projectOf(ref: string) {
+  const project = findProjectByName(ref);
+  if (!project) throw new TrackError(`No project '${ref}'.`);
+  return project;
+}
+
+/** What was stopped, e.g. "Stopped MA-1 Site after 1h 5m" (or that it was too short to keep). */
+function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>) {
+  const length = formatDuration(durationMs(result.entry));
+  return result.discarded
+    ? `Discarded ${label}: only ${length}, too short to keep`
+    : `Stopped ${label} after ${length}`;
+}
+
+export async function startTimer(input: StartTimerInput): Promise<ActionResult<Done>> {
+  return runAction(startTimerInput, input, (v) => {
+    const project = projectOf(v.project);
+    startEntry({ projectId: project.id, description: v.description, startedAt: new Date(), tags: project.tags });
+    return { message: `Tracking ${projectLabel(project)}` };
+  });
+}
+
+export async function stopTimer(input: StopTimerInput): Promise<ActionResult<Done>> {
+  return runAction(stopTimerInput, input, (v) => {
+    const running = runningEntry();
+    if (!running || running.id !== v.id) throw new TrackError("That timer is no longer running.");
+    const result = finishEntry(running.id, v.at ? new Date(v.at) : new Date());
+    return { message: stoppedMessage(projectLabel(running.project), result) };
+  });
+}
+
+export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult<Done>> {
+  return runAction(switchTimerInput, input, (v) => {
+    const project = projectOf(v.project);
+    const running = runningEntry();
+    const { stopped } = switchEntry({
+      projectId: project.id,
+      description: v.description,
+      startedAt: new Date(),
+      stopAt: v.at ? new Date(v.at) : undefined,
+      tags: project.tags,
+    });
+    const was = running && stopped ? `${stoppedMessage(projectLabel(running.project), stopped)}. ` : "";
+    return { message: `${was}Tracking ${projectLabel(project)}` };
+  });
+}

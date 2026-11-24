@@ -439,3 +439,10 @@ export function getReport(q: { client: string; month: string }, now = new Date()
     totalMs: entries.reduce((sum, e) => sum + e.durationMs, 0),
   };
 }
+
+export type TrackableProject = { key: string; name: string; client: string | null };
+
+/** Projects a timer can be started on (not archived), for the start/switch dialogs. */
+export function getTrackableProjects(): TrackableProject[] {
+  return listProjects().map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
+}

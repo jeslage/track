@@ -131,6 +131,15 @@ export function deleteEntry(id: string) {
 }
 
 export function stopEntry(id: string, endedAt: Date): Entry {
+  const current = getDb()
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, id), isNull(entries.deletedAt)))
+    .get();
+  if (!current) throw new TrackError("That timer doesn't exist.");
+  if (current.endedAt) throw new TrackError("That timer is already stopped.");
+  assertOrdered(current.startedAt, endedAt.toISOString());
+  if (endedAt.getTime() > Date.now() + 1000) throw new TrackError("The stop time is in the future.");
   return getDb().update(entries).set({ endedAt: endedAt.toISOString() }).where(eq(entries.id, id)).returning().get();
 }
 
@@ -140,6 +149,25 @@ export function finishEntry(id: string, endedAt: Date): { entry: Entry; discarde
   const discarded = durationMs(entry) < minEntryMs();
   if (discarded) deleteEntry(id);
   return { entry, discarded };
+}
+
+/**
+ * Starts a timer, first stopping the running one (at `stopAt`, default `startedAt`; short ones are discarded).
+ * All or nothing: if the new timer is refused (archived project, …) the running one keeps running.
+ */
+export function switchEntry(input: {
+  projectId: string;
+  description?: string;
+  startedAt: Date;
+  stopAt?: Date;
+  branch?: string;
+  tags?: string[];
+}): { started: Entry; stopped?: { entry: Entry; discarded: boolean } } {
+  return getDb().transaction(() => {
+    const running = runningEntry();
+    const stopped = running ? finishEntry(running.id, input.stopAt ?? input.startedAt) : undefined;
+    return { started: startEntry(input), stopped };
+  });
 }
 
 /** Entries that started in [from, to), newest first (a running entry is included). */

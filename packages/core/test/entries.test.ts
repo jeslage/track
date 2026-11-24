@@ -35,9 +35,9 @@ test("manual entries are finished, and old running timers count as forgotten", a
 test("stopping a timer below the threshold discards it, longer ones are kept", async () => {
   const { finishEntry, getEntry, minEntryMs } = await import("../src/entries");
   const p = createProject({ name: "Short" });
-  const t0 = Date.now();
+  const t0 = Date.now() - 3_600_000;
   const leftover = runningEntry(); // earlier tests may leave a timer running
-  if (leftover) stopEntry(leftover.id, new Date(t0));
+  if (leftover) stopEntry(leftover.id, new Date());
 
   const short = startEntry({ projectId: p.id, startedAt: new Date(t0) });
   const a = finishEntry(short.id, new Date(t0 + 10_000));
@@ -94,4 +94,39 @@ test("entries are validated: project, order, future, overlap, tags", async () =>
   deleteEntry(e.id);
   expect(getEntry(e.id)).toBeUndefined();
   expect(() => updateEntry(e.id, { description: "gone" })).toThrow("doesn't exist");
+});
+
+test("switching stops the running timer and starts the next, all or nothing", async () => {
+  const { switchEntry, getEntry } = await import("../src/entries");
+  const { updateProject } = await import("../src/projects");
+  const leftover = runningEntry();
+  if (leftover) stopEntry(leftover.id, new Date());
+  const a = createProject({ name: "Sw A" });
+  const b = createProject({ name: "Sw B" });
+  const archived = createProject({ name: "Sw Archived" });
+  updateProject(archived.id, { archived: new Date().toISOString() });
+  const hour = 3_600_000;
+
+  // nothing running: just starts
+  const first = switchEntry({ projectId: a.id, startedAt: new Date(Date.now() - 2 * hour) });
+  expect(first.stopped).toBeUndefined();
+
+  // a refused start leaves the running timer alone
+  expect(() => switchEntry({ projectId: archived.id, startedAt: new Date() })).toThrow("archived");
+  expect(runningEntry()?.id).toBe(first.started.id);
+
+  // stop time must lie between start and now
+  expect(() =>
+    switchEntry({ projectId: b.id, startedAt: new Date(), stopAt: new Date(Date.now() - 3 * hour) }),
+  ).toThrow("before the start");
+  expect(runningEntry()?.id).toBe(first.started.id);
+
+  const stopAt = new Date(Date.now() - hour);
+  const next = switchEntry({ projectId: b.id, startedAt: new Date(), stopAt });
+  expect(next.stopped?.discarded).toBe(false);
+  expect(getEntry(first.started.id)?.endedAt).toBe(stopAt.toISOString());
+  expect(runningEntry()?.id).toBe(next.started.id);
+  expect(() => stopEntry(next.started.id, new Date(Date.now() + hour))).toThrow("future");
+  stopEntry(next.started.id, new Date());
+  expect(() => stopEntry(next.started.id, new Date())).toThrow("already stopped");
 });

@@ -3,6 +3,7 @@ import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { StartTimer } from "@/components/start-timer";
 import { StatusBar } from "@/components/status-bar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>
             <SidebarProvider>
-              <AppSidebar />
+              <AppSidebar>
+                <StartTimer />
+              </AppSidebar>
               <SidebarInset>
                 <div className="flex-1">{children}</div>
                 <AutoRefresh />
