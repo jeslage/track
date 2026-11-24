@@ -7,6 +7,7 @@ import {
   formatDuration,
   isForgotten,
   parseAt,
+  projectLabel,
   runningEntry,
   startEntry,
   stopEntry,
@@ -28,7 +29,7 @@ const parseTags = (raw?: string) =>
 export async function chooseStopTime(running: EntryWithProject, fallback: Date, yes?: boolean): Promise<Date> {
   if (yes || !process.stdin.isTTY || !isForgotten(running, fallback)) return fallback;
   const elapsed = formatDuration(durationMs(running, fallback));
-  log.warn(`${running.project.name} has been running for ${elapsed}. Forgot to stop it?`);
+  log.warn(`${projectLabel(running.project)} has been running for ${elapsed}. Forgot to stop it?`);
   const choice = guard(
     await select({
       message: "When did you stop working?",
@@ -83,11 +84,11 @@ export async function startTracking(args: StartArgs, switching: boolean): Promis
   if (running) {
     if (startedAt < new Date(running.startedAt)) fail("The start time is before the running timer started.");
     const elapsed = formatDuration(durationMs(running, startedAt));
-    const message = `Already tracking ${running.project.name} (${elapsed}). Stop it and start a new one?`;
+    const message = `Already tracking ${projectLabel(running.project)} (${elapsed}). Stop it and start a new one?`;
     if (!switching && !args.yes && !guard(await confirm({ message }))) fail("Cancelled.");
     const endedAt = await chooseStopTime(running, startedAt, args.yes);
     const stopped = stopEntry(running.id, endedAt);
-    log.info(`Stopped ${running.project.name} after ${formatDuration(durationMs(stopped))}.`);
+    log.info(`Stopped ${projectLabel(running.project)} after ${formatDuration(durationMs(stopped))}.`);
   }
 
   startEntry({
@@ -98,5 +99,5 @@ export async function startTracking(args: StartArgs, switching: boolean): Promis
     tags: tags ?? project.tags,
   });
   const client = project.client ? ` ${pc.dim(`· ${project.client.name}`)}` : "";
-  log.success(`Tracking ${pc.bold(project.name)}${client}${args.description ? ` – ${args.description}` : ""}`);
+  log.success(`Tracking ${pc.bold(projectLabel(project))}${client}${args.description ? ` – ${args.description}` : ""}`);
 }

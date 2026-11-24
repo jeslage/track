@@ -11,6 +11,7 @@ import {
   listClients,
   listProjects,
   type ProjectWithClient,
+  projectLabel,
 } from "@track/core";
 import type { Client } from "@track/db";
 import { fail, guard } from "./ui";
@@ -36,7 +37,7 @@ export async function pickProject(name?: string, message = "Which project?"): Pr
     await autocomplete({
       message,
       placeholder: "Type to filter",
-      options: projects.map((p) => ({ value: p.id, label: p.name, hint: projectHint(p) })),
+      options: projects.map((p) => ({ value: p.id, label: projectLabel(p), hint: projectHint(p) })),
     }),
   );
   return projects.find((p) => p.id === id)!;
@@ -78,7 +79,7 @@ export async function pickEntry(idArg?: string, message = "Which entry?"): Promi
       options: list.map((e) => ({
         value: e.id,
         label: `${new Date(e.startedAt).toLocaleDateString("en-CA")} ${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : "now"}  ${formatDuration(durationMs(e, now))}`,
-        hint: [e.project.name, e.description].filter(Boolean).join(" – "),
+        hint: [projectLabel(e.project), e.description].filter(Boolean).join(" – "),
       })),
     }),
   );

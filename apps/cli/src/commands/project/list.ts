@@ -1,4 +1,4 @@
-import { listProjects, pathsOf, toTilde } from "@track/core";
+import { listProjects, pathsOf, projectKey, toTilde } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { printTable } from "../../lib/ui";
@@ -11,8 +11,9 @@ export default defineCommand({
     if (!projects.length)
       return console.log(pc.dim("No projects. Run `track start` in a repo or `track project add`."));
     printTable(
-      ["Project", "Client", "Origin", "Directories"],
+      ["Key", "Project", "Client", "Origin", "Directories"],
       projects.map((p) => [
+        pc.bold(projectKey(p)),
         p.archived ? pc.dim(`${p.name} (archived)`) : p.name,
         p.client?.name ?? "",
         p.slug ?? "",

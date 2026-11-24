@@ -8,7 +8,10 @@ import {
   listClients,
   type ProjectWithClient,
   prettyName,
+  projectLabel,
+  suggestClientCode,
   toTilde,
+  validateClientCode,
 } from "@track/core";
 import { guard } from "./ui";
 
@@ -66,7 +69,13 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
     );
     if (picked === NEW_CLIENT) {
       const clientName = guard(await text({ message: "Client name", validate: (v) => (v ? undefined : "Required.") }));
-      const code = guard(await text({ message: "Short code (optional)", placeholder: "ACME" }));
+      const code = guard(
+        await text({
+          message: "Short code (project keys look like MA-1)",
+          initialValue: suggestClientCode(clientName),
+          validate: (v) => validateClientCode(v ?? ""),
+        }),
+      );
       clientId = addClient(clientName, code).id;
     } else if (picked !== NO_CLIENT) clientId = picked;
   }
@@ -83,9 +92,10 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
 
   // 5. create and link the directory
   const project = createProject({ name, slug: found.slug, clientId, tags });
+  const created = getProject(project.id)!;
   if (!flags.noLink) {
     linkPath(project.id, found.root);
-    log.success(`Linked ${toTilde(found.root)} to '${name}'.`);
+    log.success(`Linked ${toTilde(found.root)} to ${projectLabel(created)}.`);
   }
-  return getProject(project.id)!;
+  return created;
 }

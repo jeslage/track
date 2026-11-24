@@ -1,5 +1,5 @@
 import { intro, outro, text } from "@clack/prompts";
-import { findClient, updateClient } from "@track/core";
+import { findClient, updateClient, validateClientCode } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickClient } from "../../lib/pickers";
@@ -20,12 +20,14 @@ export default defineCommand({
     const ask = async (message: string, value: string | null) =>
       guard(await text({ message, initialValue: value ?? "" }));
     const name = args.rename ?? (flagged ? client.name : await ask("Name", client.name));
-    const code = args.code ?? (flagged ? client.code : await ask("Short code", client.code));
+    const code = (args.code ?? (flagged ? client.code : await ask("Short code", client.code)) ?? "").toUpperCase();
     const notes = args.notes ?? (flagged ? client.notes : await ask("Notes", client.notes));
     if (!name) fail("Name can't be empty.");
     const clash = findClient(name);
     if (clash && clash.id !== client.id) fail(`Client '${name}' already exists.`);
-    updateClient(client.id, { name, code: code || null, notes: notes || null });
-    outro(`Updated ${name}`);
+    const codeError = code === client.code ? undefined : validateClientCode(code, client.id);
+    if (codeError) fail(codeError);
+    updateClient(client.id, { name, code, notes: notes || null });
+    outro(`Updated ${name}${code !== client.code ? ` (project keys are now ${code}-…)` : ""}`);
   },
 });

@@ -1,4 +1,14 @@
-import { clock, durationMs, entriesBetween, formatDuration, isForgotten, runningEntry, startOfDay } from "@track/core";
+import {
+  clock,
+  durationMs,
+  entriesBetween,
+  formatDuration,
+  isForgotten,
+  projectKey,
+  projectLabel,
+  runningEntry,
+  startOfDay,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 
@@ -21,6 +31,7 @@ export default defineCommand({
       console.log(
         JSON.stringify({
           running: running && {
+            key: projectKey(running.project),
             project: running.project.name,
             description: running.description,
             startedAt: running.startedAt,
@@ -33,12 +44,12 @@ export default defineCommand({
     } else if (args.short) {
       if (running)
         console.log(
-          `${running.project.name} ${formatDuration(durationMs(running, now))}${isForgotten(running, now) ? " !" : ""}`,
+          `${projectKey(running.project)} ${running.project.name} ${formatDuration(durationMs(running, now))}${isForgotten(running, now) ? " !" : ""}`,
         );
     } else if (running) {
       const client = running.project.client ? pc.dim(` · ${running.project.client.name}`) : "";
       console.log(
-        `${pc.green("●")} ${pc.bold(running.project.name)}${client}${running.description ? ` – ${running.description}` : ""}`,
+        `${pc.green("●")} ${pc.bold(projectLabel(running.project))}${client}${running.description ? ` – ${running.description}` : ""}`,
       );
       console.log(
         `  since ${clock(running.startedAt)} · ${formatDuration(durationMs(running, now))} · today ${formatDuration(total)}`,

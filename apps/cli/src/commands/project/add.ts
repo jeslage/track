@@ -1,5 +1,5 @@
 import { intro, outro } from "@clack/prompts";
-import { detect, findProjectByName } from "@track/core";
+import { detect, findProjectByName, projectLabel } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { setupProject } from "../../lib/questionnaire";
@@ -28,6 +28,6 @@ export default defineCommand({
       yes: args.yes,
       noLink: !args.link,
     });
-    outro(`Added ${project.name}${project.client ? ` · ${project.client.name}` : ""}`);
+    outro(`Added ${projectLabel(project)}${project.client ? ` · ${project.client.name}` : ""}`);
   },
 });

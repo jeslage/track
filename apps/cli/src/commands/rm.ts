@@ -1,5 +1,5 @@
 import { confirm, intro, outro } from "@clack/prompts";
-import { clock, deleteEntry, durationMs, formatDuration } from "@track/core";
+import { clock, deleteEntry, durationMs, formatDuration, projectLabel } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickEntry, shortId } from "../lib/pickers";
@@ -14,7 +14,7 @@ export default defineCommand({
   async run({ args }) {
     intro(pc.inverse(" track rm "));
     const entry = await pickEntry(args.id, "Delete which entry?");
-    const label = `${entry.project.name} ${clock(entry.startedAt)}–${entry.endedAt ? clock(entry.endedAt) : "now"} (${formatDuration(durationMs(entry))})`;
+    const label = `${projectLabel(entry.project)} ${clock(entry.startedAt)}–${entry.endedAt ? clock(entry.endedAt) : "now"} (${formatDuration(durationMs(entry))})`;
     if (!args.yes && !guard(await confirm({ message: `Delete ${label}?` }))) fail("Cancelled.");
     deleteEntry(entry.id);
     outro(`Deleted ${shortId(entry.id)}`);

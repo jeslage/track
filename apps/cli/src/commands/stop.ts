@@ -1,5 +1,5 @@
 import { intro, outro } from "@clack/prompts";
-import { durationMs, formatDuration, parseAt, runningEntry, stopEntry } from "@track/core";
+import { durationMs, formatDuration, parseAt, projectLabel, runningEntry, stopEntry } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { chooseStopTime } from "../lib/tracking";
@@ -20,6 +20,6 @@ export default defineCommand({
       : await chooseStopTime(running, new Date(), args.yes);
     if (endedAt < new Date(running.startedAt)) fail("Stop time is before the start time.");
     const entry = stopEntry(running.id, endedAt);
-    outro(`Stopped ${pc.bold(running.project.name)} after ${pc.bold(formatDuration(durationMs(entry)))}`);
+    outro(`Stopped ${pc.bold(projectLabel(running.project))} after ${pc.bold(formatDuration(durationMs(entry)))}`);
   },
 });

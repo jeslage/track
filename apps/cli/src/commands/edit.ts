@@ -1,5 +1,5 @@
 import { confirm, intro, log, outro, text } from "@clack/prompts";
-import { clock, deleteEntry, durationMs, formatDuration, parseAt, updateEntry } from "@track/core";
+import { clock, deleteEntry, durationMs, formatDuration, parseAt, projectLabel, updateEntry } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickEntry, pickProject, shortId } from "../lib/pickers";
@@ -22,7 +22,7 @@ export default defineCommand({
     const entry = await pickEntry(args.id);
     const day = new Date(entry.startedAt);
     const describe = () =>
-      `${entry.project.name} ${clock(entry.startedAt)}–${entry.endedAt ? clock(entry.endedAt) : "now"} (${formatDuration(durationMs(entry))})`;
+      `${projectLabel(entry.project)} ${clock(entry.startedAt)}–${entry.endedAt ? clock(entry.endedAt) : "now"} (${formatDuration(durationMs(entry))})`;
 
     if (args.delete) {
       if (!args.yes && !guard(await confirm({ message: `Delete ${describe()}?` }))) fail("Cancelled.");
@@ -49,7 +49,7 @@ export default defineCommand({
       startText = await prompt("Start", `${clock(entry.startedAt)}`);
       if (entry.endedAt) endText = await prompt("End", `${clock(entry.endedAt)}`);
       const project = guard(
-        await confirm({ message: `Project is ${entry.project.name}. Change it?`, initialValue: false }),
+        await confirm({ message: `Project is ${projectLabel(entry.project)}. Change it?`, initialValue: false }),
       )
         ? await pickProject()
         : undefined;

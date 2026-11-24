@@ -1,5 +1,14 @@
 import { intro, outro } from "@clack/prompts";
-import { addEntry, detect, durationMs, formatDuration, parseAt, parseDuration, runningEntry } from "@track/core";
+import {
+  addEntry,
+  detect,
+  durationMs,
+  formatDuration,
+  parseAt,
+  parseDuration,
+  projectLabel,
+  runningEntry,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { resolveProject } from "../lib/resolve";
@@ -33,7 +42,9 @@ export default defineCommand({
 
     const running = runningEntry();
     if (running && endedAt > new Date(running.startedAt))
-      fail(`That overlaps the running timer (${running.project.name}). Stop it first or pick an earlier time.`);
+      fail(
+        `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
+      );
 
     const project = await resolveProject(await detect(), { project: args.project, yes: args.yes });
     const tags = args.tag
@@ -47,6 +58,6 @@ export default defineCommand({
       endedAt,
       tags: tags ?? project.tags,
     });
-    outro(`Added ${pc.bold(formatDuration(durationMs(entry)))} to ${pc.bold(project.name)}`);
+    outro(`Added ${pc.bold(formatDuration(durationMs(entry)))} to ${pc.bold(projectLabel(project))}`);
   },
 });

@@ -1,6 +1,13 @@
 import { log, select } from "@clack/prompts";
 import type { Detected } from "@track/core";
-import { findProjectByName, linkPath, type ProjectWithClient, projectsForPath, projectsForSlug } from "@track/core";
+import {
+  findProjectByName,
+  linkPath,
+  type ProjectWithClient,
+  projectLabel,
+  projectsForPath,
+  projectsForSlug,
+} from "@track/core";
 import { projectHint } from "./pickers";
 import { setupProject } from "./questionnaire";
 import { fail, guard } from "./ui";
@@ -39,19 +46,19 @@ export async function resolveProject(found: Detected, flags: ResolveFlags = {}):
           message: "Which project in this repo?",
           initialValue: candidates[0]!.id,
           options: [
-            ...candidates.map((p) => ({ value: p.id, label: p.name, hint: projectHint(p) })),
+            ...candidates.map((p) => ({ value: p.id, label: projectLabel(p), hint: projectHint(p) })),
             { value: NEW, label: "Add another project…" },
           ],
         }),
       );
       if (id === NEW) return setupProject(found, flags);
       picked = candidates.find((p) => p.id === id)!;
-    } else log.info(`Several projects here, using the last used one: ${picked.name}.`);
+    } else log.info(`Several projects here, using the last used one: ${projectLabel(picked)}.`);
   }
 
   if (viaOrigin) {
     linkPath(picked.id, found.root);
-    log.info(`Recognised '${picked.name}' by its git origin.`);
+    log.info(`Recognised '${projectLabel(picked)}' by its git origin.`);
   }
   return picked;
 }

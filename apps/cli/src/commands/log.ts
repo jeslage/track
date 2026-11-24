@@ -1,4 +1,4 @@
-import { clock, durationMs, entriesBetween, formatDuration, startOfDay } from "@track/core";
+import { clock, durationMs, entriesBetween, formatDuration, projectKey, projectLabel, startOfDay } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { shortId } from "../lib/pickers";
@@ -28,7 +28,13 @@ export default defineCommand({
 
     const project = args.project?.toLowerCase();
     const list = entriesBetween(from, to)
-      .filter((e) => !project || e.project.name.toLowerCase() === project || e.project.slug?.toLowerCase() === project)
+      .filter(
+        (e) =>
+          !project ||
+          e.project.name.toLowerCase() === project ||
+          projectKey(e.project).toLowerCase() === project ||
+          e.project.slug?.toLowerCase() === project,
+      )
       .reverse();
     if (!list.length) return console.log(pc.dim("No entries."));
 
@@ -37,7 +43,7 @@ export default defineCommand({
       new Date(e.startedAt).toLocaleDateString("en-CA"),
       `${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : pc.green("now")}`,
       formatDuration(durationMs(e, now)),
-      e.project.name,
+      projectLabel(e.project),
       e.project.client?.name ?? "",
       e.description ?? "",
     ]);
