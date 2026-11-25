@@ -1,4 +1,4 @@
-import { ArrowsLeftRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr";
 
 import { Elapsed } from "@/components/elapsed";
 import { PingDot } from "@/components/ping-dot";
@@ -47,7 +47,7 @@ export function StatusBar() {
           forgotten={timer.forgotten ? { label: `${timer.key} ${timer.project}` } : undefined}
           trigger={
             <Button variant="secondary" size="icon-lg">
-              <ArrowsLeftRight data-icon="inline-start" />
+              <ArrowsLeftRightIcon data-icon="inline-start" />
               <span className="sr-only">Switch</span>
             </Button>
           }

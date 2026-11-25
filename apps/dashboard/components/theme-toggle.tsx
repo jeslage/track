@@ -1,6 +1,6 @@
 "use client";
 
-import { Desktop, Moon, Sun } from "@phosphor-icons/react";
+import { DesktopIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,19 +17,19 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Change theme" />}>
-        <Sun className="dark:hidden" />
-        <Moon className="hidden dark:block" />
+        <SunIcon className="dark:hidden" />
+        <MoonIcon className="hidden dark:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(v)}>
           <DropdownMenuRadioItem value="light" closeOnClick>
-            <Sun /> Light
+            <SunIcon /> Light
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark" closeOnClick>
-            <Moon /> Dark
+            <MoonIcon /> Dark
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system" closeOnClick>
-            <Desktop /> System
+            <DesktopIcon /> System
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

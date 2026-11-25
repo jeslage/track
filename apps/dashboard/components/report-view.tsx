@@ -1,9 +1,9 @@
 import {
   CalendarBlankIcon,
-  CaretLeft,
-  CaretRight,
+  CaretLeftIcon,
+  CaretRightIcon,
   ClockIcon,
-  DownloadSimple,
+  DownloadSimpleIcon,
   FolderIcon,
   ListBulletsIcon,
   TimerIcon,
@@ -102,7 +102,7 @@ export async function ReportView({
           aria-label="Previous month"
           className={linkButton({ variant: "outline", size: "icon-sm" })}
         >
-          <CaretLeft />
+          <CaretLeftIcon />
         </Link>
         <span className="min-w-44 text-center font-medium">
           {report.client?.name ?? "All clients"} · {period.label}
@@ -116,15 +116,15 @@ export async function ReportView({
               size: "icon-sm",
             })}
           >
-            <CaretRight />
+            <CaretRightIcon />
           </Link>
         ) : (
           <Button variant="outline" size="icon-sm" disabled aria-label="Next month">
-            <CaretRight />
+            <CaretRightIcon />
           </Button>
         )}
         <a href={exportHref} download className={linkButton(undefined, "ml-auto")}>
-          <DownloadSimple /> Download CSV
+          <DownloadSimpleIcon /> Download CSV
         </a>
       </div>
 

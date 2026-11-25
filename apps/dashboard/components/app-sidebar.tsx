@@ -1,6 +1,6 @@
 "use client";
 
-import { Buildings, FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
+import { BuildingsIcon, FileTextIcon, FolderSimpleIcon, SquaresFourIcon, TimerIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -25,11 +25,11 @@ const ITEM =
   "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground data-active:active:bg-sidebar-primary";
 
 const items = [
-  { href: "/", label: "Dashboard", icon: SquaresFour },
-  { href: "/entries", label: "Time entries", icon: Timer },
-  { href: "/projects", label: "Projects", icon: FolderSimple },
-  { href: "/clients", label: "Clients", icon: Buildings },
-  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/", label: "Dashboard", icon: SquaresFourIcon },
+  { href: "/entries", label: "Time entries", icon: TimerIcon },
+  { href: "/projects", label: "Projects", icon: FolderSimpleIcon },
+  { href: "/clients", label: "Clients", icon: BuildingsIcon },
+  { href: "/reports", label: "Reports", icon: FileTextIcon },
 ];
 
 /** `children` is shown at the bottom (the start-timer button). */

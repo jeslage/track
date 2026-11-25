@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, Play } from "@phosphor-icons/react/dist/ssr";
+import { ArrowsLeftRightIcon, PlayIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
@@ -56,7 +56,7 @@ export function StartTimer() {
               forgotten={running.forgotten ? { label: `${running.key} ${running.project}` } : undefined}
               trigger={
                 <Button variant="secondary" className="flex-1">
-                  <ArrowsLeftRight data-icon="inline-start" /> Switch
+                  <ArrowsLeftRightIcon data-icon="inline-start" /> Switch
                 </Button>
               }
             />
@@ -74,7 +74,7 @@ export function StartTimer() {
             projects={getTrackableProjects()}
             trigger={
               <Button className="w-full">
-                <Play data-icon="inline-start" /> Start timer
+                <PlayIcon data-icon="inline-start" /> Start timer
               </Button>
             }
           />

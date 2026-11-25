@@ -1,6 +1,14 @@
 "use client";
 
-import { Archive, ArrowsMerge, ArrowUUpLeft, DotsThree, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import {
+  ArchiveIcon,
+  ArrowsMergeIcon,
+  ArrowUUpLeftIcon,
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -106,14 +114,14 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${project.key}`} />}
         >
-          <DotsThree weight="bold" />
+          <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => editor.edit(project)}>
-            <PencilSimple /> Edit
+            <PencilSimpleIcon /> Edit
           </DropdownMenuItem>
           <DropdownMenuItem onClick={archive}>
-            {project.archived ? <ArrowUUpLeft /> : <Archive />} {project.archived ? "Restore" : "Archive"}
+            {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "ArchiveIcon"}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
@@ -124,7 +132,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
               setConfirmingDelete(true);
             }}
           >
-            <Trash /> Delete
+            <TrashIcon /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -202,7 +210,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
                 >
                   {target ? (
                     <>
-                      <ArrowsMerge data-icon="inline-start" /> Merge to {target.label.split(" ")[0]} and delete
+                      <ArrowsMergeIcon data-icon="inline-start" /> Merge to {target.label.split(" ")[0]} and delete
                     </>
                   ) : (
                     `Delete project and ${entriesLabel}`
@@ -239,7 +247,7 @@ export function AddProjectButton({ clientId }: { clientId?: string }) {
   const editor = useProjectEditor();
   return (
     <Button size="sm" onClick={() => editor.add(clientId)}>
-      <Plus data-icon="inline-start" /> Add project
+      <PlusIcon data-icon="inline-start" /> Add project
     </Button>
   );
 }

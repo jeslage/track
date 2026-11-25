@@ -1,4 +1,4 @@
-import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { RangeToggle } from "@/components/range-toggle";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ export function PeriodNav({
         aria-label={`Previous ${period.range}`}
         className={linkButton({ variant: "outline", size: "icon-sm" })}
       >
-        <CaretLeft />
+        <CaretLeftIcon />
       </Link>
 
       <span className="min-w-44 text-center text-sm font-medium">{period.label}</span>
@@ -45,11 +45,11 @@ export function PeriodNav({
           aria-label={`Next ${period.range}`}
           className={linkButton({ variant: "outline", size: "icon-sm" })}
         >
-          <CaretRight />
+          <CaretRightIcon />
         </Link>
       ) : (
         <Button variant="outline" size="icon-sm" disabled aria-label={`Next ${period.range}`}>
-          <CaretRight />
+          <CaretRightIcon />
         </Button>
       )}
 

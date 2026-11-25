@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlank, X } from "@phosphor-icons/react";
+import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,7 @@ export function DateRangePicker({
           />
         }
       >
-        <CalendarBlank />
+        <CalendarBlankIcon />
         {label ?? "Any date"}
       </PopoverTrigger>
 
@@ -68,7 +68,7 @@ export function DateRangePicker({
         />
         <div className="flex justify-end gap-2 border-t p-2">
           <Button type="button" variant="ghost" size="sm" disabled={!label} onClick={() => onChange("", "")}>
-            <X /> Clear
+            <XIcon /> Clear
           </Button>
           <Button type="button" size="sm" onClick={() => setOpen(false)}>
             Done

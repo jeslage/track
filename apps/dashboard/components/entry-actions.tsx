@@ -1,6 +1,6 @@
 "use client";
 
-import { DotsThree, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import { DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { useEntryEditor } from "@/components/entry-editor";
@@ -42,14 +42,14 @@ export function EntryActions({ entry }: { entry: TimerEntry }) {
       <DropdownMenuTrigger
         render={<Button variant="ghost" size="icon-sm" aria-label="Entry actions" disabled={pending} />}
       >
-        <DotsThree weight="bold" />
+        <DotsThreeIcon weight="bold" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => editor.edit(entry)}>
-          <PencilSimple /> Edit
+          <PencilSimpleIcon /> Edit
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={remove}>
-          <Trash /> Delete
+          <TrashIcon /> Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -61,7 +61,7 @@ export function AddEntryButton({ project }: { project?: string }) {
   const editor = useEntryEditor();
   return (
     <Button size="sm" onClick={() => editor.add(project)}>
-      <Plus data-icon="inline-start" /> Add entry
+      <PlusIcon data-icon="inline-start" /> Add entry
     </Button>
   );
 }

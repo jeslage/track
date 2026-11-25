@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "@phosphor-icons/react";
+import { PlayIcon } from "@phosphor-icons/react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { isIconSize, type TimerButtonStyle } from "@/components/timer-button-style";
@@ -44,7 +44,7 @@ export function StartTimerButton({
               })
       }
     >
-      <Play data-icon={icon ? undefined : "inline-start"} />
+      <PlayIcon data-icon={icon ? undefined : "inline-start"} />
       {!icon && "Start timer"}
     </Button>
   );

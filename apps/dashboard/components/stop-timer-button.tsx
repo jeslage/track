@@ -1,6 +1,6 @@
 "use client";
 
-import { Stop } from "@phosphor-icons/react";
+import { StopIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { isIconSize, type TimerButtonStyle } from "@/components/timer-button-style";
@@ -60,13 +60,13 @@ export function StopTimerButton({
       variant={variant}
       size={size}
       className={className}
-      aria-label={`Stop ${label}`}
-      title={`Stop ${label}`}
+      aria-label={`StopIcon ${label}`}
+      title={`StopIcon ${label}`}
       disabled={pending}
       onClick={forgotten ? undefined : () => stop("")}
     >
-      <Stop data-icon={icon ? undefined : "inline-start"} />
-      {!icon && "Stop"}
+      <StopIcon data-icon={icon ? undefined : "inline-start"} />
+      {!icon && "StopIcon"}
     </Button>
   );
   if (!forgotten) return button;
@@ -76,7 +76,7 @@ export function StopTimerButton({
       <DialogTrigger render={button} />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Stop {label}</DialogTitle>
+          <DialogTitle>StopIcon {label}</DialogTitle>
           <DialogDescription>This timer has been running a long time. Forgot to stop it?</DialogDescription>
         </DialogHeader>
         <Field data-invalid={!!error}>
@@ -97,7 +97,7 @@ export function StopTimerButton({
         </Field>
         <DialogFooter>
           <Button disabled={pending} onClick={() => stop(at)}>
-            Stop
+            StopIcon
           </Button>
         </DialogFooter>
       </DialogContent>

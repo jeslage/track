@@ -1,16 +1,16 @@
 "use client";
 
-import { FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
+import { FileTextIcon, FolderSimpleIcon, SquaresFourIcon, TimerIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** Icons by tab value (same ones as the sidebar); a function can't cross from a server page, so they live here. */
 const ICONS: Record<string, ReactNode> = {
-  overview: <SquaresFour />,
-  projects: <FolderSimple />,
-  entries: <Timer />,
-  reports: <FileText />,
+  overview: <SquaresFourIcon />,
+  projects: <FolderSimpleIcon />,
+  entries: <TimerIcon />,
+  reports: <FileTextIcon />,
 };
 
 /**

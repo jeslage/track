@@ -1,6 +1,6 @@
 "use client";
 
-import { DotsThree, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import { DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -54,14 +54,14 @@ export function ClientActions({
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${client.name}`} />}
         >
-          <DotsThree weight="bold" />
+          <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => editor.edit(client)}>
-            <PencilSimple /> Edit
+            <PencilSimpleIcon /> Edit
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
-            <Trash /> Delete
+            <TrashIcon /> Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -92,7 +92,7 @@ export function AddClientButton() {
   const editor = useClientEditor();
   return (
     <Button size="sm" onClick={editor.add}>
-      <Plus data-icon="inline-start" /> Add client
+      <PlusIcon data-icon="inline-start" /> Add client
     </Button>
   );
 }
