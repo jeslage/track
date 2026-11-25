@@ -1,12 +1,14 @@
 // Draws Resources/AppIcon.icns: a dark grey rounded square with a white ring (the idle menu bar circle).
+// Also writes the dashboard's favicon (apps/dashboard/app/favicon.ico), the same icon without the macOS margin.
+// Its SVG twins are apps/dashboard/app/icon.svg and components/logo.tsx; keep their geometry in step with this file.
 // Run when the design changes: swift scripts/make-icon.swift (needs `iconutil`, part of macOS).
 import AppKit
 
-func render(_ px: Int) -> Data {
+func render(_ px: Int, padded: Bool = true) -> Data {
   let s = CGFloat(px)
   let image = NSImage(size: NSSize(width: s, height: s), flipped: false) { _ in
     // Apple's template: the shape fills 824/1024 of the canvas, corner radius ~22.5% of the shape
-    let inset = s * 100 / 1024
+    let inset = padded ? s * 100 / 1024 : 0
     let shape = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
     let path = NSBezierPath(roundedRect: shape, xRadius: shape.width * 0.225, yRadius: shape.width * 0.225)
     NSGradient(
@@ -46,3 +48,22 @@ task.arguments = ["-c", "icns", iconset.path, "-o", out.path]
 try task.run()
 task.waitUntilExit()
 print(task.terminationStatus == 0 ? "Wrote \(out.path)" : "iconutil failed")
+
+// favicon.ico: PNG images of 16, 32 and 48 px (the shape fills the canvas, a tab icon has no room for a margin)
+let sizes = [16, 32, 48]
+let pngs = sizes.map { render($0, padded: false) }
+var ico = Data([0, 0, 1, 0, UInt8(sizes.count), 0])
+var offset = 6 + 16 * sizes.count
+func le<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+for (size, png) in zip(sizes, pngs) {
+  ico.append(contentsOf: [UInt8(size), UInt8(size), 0, 0])  // width, height, palette, reserved
+  ico.append(le(UInt16(1)))  // planes
+  ico.append(le(UInt16(32)))  // bits per pixel
+  ico.append(le(UInt32(png.count)))
+  ico.append(le(UInt32(offset)))
+  offset += png.count
+}
+pngs.forEach { ico.append($0) }
+let favicon = root.appendingPathComponent("../dashboard/app/favicon.ico").standardized
+try ico.write(to: favicon)
+print("Wrote \(favicon.path)")

@@ -1,9 +1,16 @@
 "use client";
 
-import { Buildings, FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
+import {
+  Buildings,
+  FileText,
+  FolderSimple,
+  SquaresFour,
+  Timer,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/logo";
 import {
   Sidebar,
   SidebarContent,
@@ -36,7 +43,12 @@ export function AppSidebar({ children }: { children?: ReactNode }) {
   const pathname = usePathname();
   return (
     <Sidebar>
-      <SidebarHeader className="px-4 py-3 font-semibold">track</SidebarHeader>
+      <SidebarHeader className="px-5 py-3 font-semibold border-b h-14 flex justify-center">
+        <div className="flex items-center gap-2">
+          <Logo className="size-4 shrink-0" />
+          track
+        </div>
+      </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
@@ -45,7 +57,11 @@ export function AppSidebar({ children }: { children?: ReactNode }) {
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
                     render={<Link href={href} />}
-                    isActive={href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)}
+                    isActive={
+                      href === "/"
+                        ? pathname === "/"
+                        : pathname === href || pathname.startsWith(`${href}/`)
+                    }
                     className={ITEM}
                   >
                     <Icon />
