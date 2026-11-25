@@ -1,4 +1,4 @@
-// Draws Resources/AppIcon.icns: a dark grey rounded square with a white ring (the idle menu bar circle).
+// Draws Resources/AppIcon.icns: a blue (#1447e6) rounded square with a white ring (the idle menu bar circle).
 // Also writes the dashboard's favicon (apps/dashboard/app/favicon.ico), the same icon without the macOS margin.
 // Its SVG twins are apps/dashboard/app/icon.svg and components/logo.tsx; keep their geometry in step with this file.
 // Run when the design changes: swift scripts/make-icon.swift (needs `iconutil`, part of macOS).
@@ -11,14 +11,13 @@ func render(_ px: Int, padded: Bool = true) -> Data {
     let inset = padded ? s * 100 / 1024 : 0
     let shape = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
     let path = NSBezierPath(roundedRect: shape, xRadius: shape.width * 0.225, yRadius: shape.width * 0.225)
-    NSGradient(
-      starting: NSColor(white: 0.24, alpha: 1),
-      ending: NSColor(white: 0.09, alpha: 1)
-    )!.draw(in: path, angle: -90)
+    // device RGB into a device RGB bitmap: the bytes stay exactly #1447e6 (sRGB colors would be converted)
+    NSColor(deviceRed: 0x14 / 255, green: 0x47 / 255, blue: 0xe6 / 255, alpha: 1).setFill()
+    path.fill()
 
     let ring = NSBezierPath(ovalIn: shape.insetBy(dx: shape.width * 0.22, dy: shape.width * 0.22))
     ring.lineWidth = shape.width * 0.095
-    NSColor.white.setStroke()
+    NSColor(deviceWhite: 1, alpha: 1).setStroke()
     ring.stroke()
     return true
   }
