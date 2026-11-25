@@ -43,9 +43,9 @@ export function AppSidebar({ children }: { children?: ReactNode }) {
   const pathname = usePathname();
   return (
     <Sidebar>
-      <SidebarHeader className="px-5 py-3 font-semibold border-b h-14 flex justify-center">
+      <SidebarHeader className="px-5 py-3 font-bold text-lg border-b h-14 flex justify-center">
         <div className="flex items-center gap-2">
-          <Logo className="size-4 shrink-0" />
+          <Logo className="size-5 shrink-0 text-primary" />
           track
         </div>
       </SidebarHeader>
