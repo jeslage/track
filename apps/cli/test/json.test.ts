@@ -1,0 +1,98 @@
+import { beforeAll, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "track-cli-"));
+const env = { ...process.env, TRACK_DB: join(dir, "t.db"), TRACK_MIN_SECONDS: "0", NO_COLOR: "1" };
+const entry = join(import.meta.dir, "../src/index.ts");
+
+// biome-ignore lint/suspicious/noExplicitAny: parsed CLI output, asserted field by field
+type Json = any;
+
+/** Runs the real CLI against the temp db; stdout is parsed as one JSON value. */
+async function track(...args: string[]) {
+  const p = Bun.spawn(["bun", "run", entry, ...args], {
+    env,
+    cwd: dir,
+    stdout: "pipe",
+    stderr: "pipe",
+    stdin: "ignore",
+  });
+  const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
+  return { code, json: JSON.parse(out) as Json, out };
+}
+
+beforeAll(async () => {
+  for (const name of ["Alpha", "Beta"]) {
+    const p = Bun.spawn(["bun", "run", entry, "project", "add", name, "--no-link", "-y"], {
+      env,
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+    });
+    expect(await p.exited).toBe(0);
+  }
+});
+
+test("status --json always has running (null when idle) and todayMs", async () => {
+  const { code, json } = await track("status", "--json");
+  expect(code).toBe(0);
+  expect(json).toEqual({ running: null, todayMs: 0 });
+});
+
+test("start --json needs -p and prints only JSON errors otherwise", async () => {
+  const noProject = await track("start", "--json");
+  expect(noProject.code).toBe(1);
+  expect(noProject.json.error).toContain("-p");
+  const unknown = await track("start", "--json", "-p", "Nope");
+  expect(unknown.code).toBe(1);
+  expect(unknown.json.error).toContain("Unknown project");
+});
+
+test("start, refuse a second start, switch, stop", async () => {
+  const started = await track("start", "--json", "-p", "Alpha", "doing things");
+  expect(started.code).toBe(0);
+  expect(started.json.running.project).toBe("Alpha");
+  expect(started.json.running.description).toBe("doing things");
+  expect(started.json.stopped).toBeUndefined();
+
+  const again = await track("start", "--json", "-p", "Beta");
+  expect(again.code).toBe(1);
+  expect(again.json.error).toContain("Already tracking");
+  expect((await track("status", "--json")).json.running.project).toBe("Alpha");
+
+  const switched = await track("switch", "--json", "-p", "Beta");
+  expect(switched.code).toBe(0);
+  expect(switched.json.running.project).toBe("Beta");
+  expect(switched.json.stopped).toMatchObject({ project: "Alpha", discarded: false });
+
+  const stopped = await track("stop", "--json");
+  expect(stopped.code).toBe(0);
+  expect(stopped.json.running).toBeNull();
+  expect(stopped.json.stopped.project).toBe("Beta");
+
+  const nothing = await track("stop", "--json");
+  expect(nothing.code).toBe(1);
+  expect(nothing.json.error).toContain("Nothing is being tracked");
+});
+
+test("stop --at validates the time", async () => {
+  await track("start", "--json", "-p", "Alpha", "--at", "5m ago");
+  const bad = await track("stop", "--json", "--at", "banana");
+  expect(bad.code).toBe(1);
+  expect(bad.json.error).toContain("Can't read time");
+  const future = await track("stop", "--json", "--at", "2099-01-01T00:00:00Z");
+  expect(future.code).toBe(1);
+  const ok = await track("stop", "--json", "--at", "1m ago");
+  expect(ok.code).toBe(0);
+  expect(ok.json.stopped.durationMs).toBeGreaterThan(3 * 60_000);
+});
+
+test("project list --json is most recently tracked first", async () => {
+  const { code, json } = await track("project", "list", "--json");
+  expect(code).toBe(0);
+  expect(json.map((p: { name: string }) => p.name)).toEqual(["Beta", "Alpha"]); // by start time: Alpha's last start was backdated 5m, Beta started after
+  expect(json[0]).toMatchObject({ key: expect.stringMatching(/^INT-\d+$/), client: null, archived: false });
+});

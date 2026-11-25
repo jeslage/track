@@ -1,14 +1,12 @@
 import {
-  clientColorHex,
   clock,
   durationMs,
-  entriesBetween,
   formatDuration,
   isForgotten,
   projectKey,
   projectLabel,
   runningEntry,
-  startOfDay,
+  statusSnapshot,
 } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
@@ -22,31 +20,12 @@ export default defineCommand({
   },
   run({ args }) {
     const now = new Date();
+    const snapshot = statusSnapshot(now);
     const running = runningEntry();
-    const today = startOfDay(now);
-    const total = entriesBetween(today, new Date(today.getTime() + 36e5 * 25)).reduce(
-      (sum, e) => sum + durationMs(e, now),
-      0,
-    );
+    const total = snapshot.todayMs;
 
     if (args.json) {
-      console.log(
-        JSON.stringify({
-          running: running && {
-            key: projectKey(running.project),
-            project: running.project.name,
-            description: running.description,
-            startedAt: running.startedAt,
-            elapsedMs: durationMs(running, now),
-            forgotten: isForgotten(running, now),
-            client: running.project.client && {
-              name: running.project.client.name,
-              color: clientColorHex(running.project.client.color) ?? null,
-            },
-          },
-          todayMs: total,
-        }),
-      );
+      console.log(JSON.stringify(snapshot));
     } else if (args.short) {
       if (running)
         console.log(

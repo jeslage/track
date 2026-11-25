@@ -155,3 +155,30 @@ test("a deleted entry can be restored, a running one only while nothing else run
   expect(() => restoreEntry(first.id)).toThrow("Can't restore");
   expect(() => restoreEntry("nope")).toThrow("doesn't exist");
 });
+
+test("statusSnapshot reports the running timer; projectsByRecency orders by last use", async () => {
+  const { statusSnapshot, projectsByRecency } = await import("../src/status");
+  const { finishEntry } = await import("../src/entries");
+  const leftover = runningEntry();
+  if (leftover) stopEntry(leftover.id, new Date());
+  expect(statusSnapshot().running).toBeNull();
+
+  const old = createProject({ name: "RecencyOld" });
+  const fresh = createProject({ name: "RecencyFresh" });
+  const unused = createProject({ name: "RecencyAUnused" });
+  const t = Date.now() - 4 * 3_600_000;
+  const a = startEntry({ projectId: old.id, startedAt: new Date(t) });
+  finishEntry(a.id, new Date(t + 3_600_000));
+  const b = startEntry({ projectId: fresh.id, startedAt: new Date(t + 2 * 3_600_000), description: "x" });
+
+  const snap = statusSnapshot();
+  expect(snap.running?.project).toBe("RecencyFresh");
+  expect(snap.running?.description).toBe("x");
+  expect(snap.running?.forgotten).toBe(false);
+  expect(snap.todayMs).toBeGreaterThanOrEqual(0);
+
+  const order = projectsByRecency().map((p) => p.id);
+  expect(order.indexOf(fresh.id)).toBeLessThan(order.indexOf(old.id));
+  expect(order.indexOf(old.id)).toBeLessThan(order.indexOf(unused.id));
+  stopEntry(b.id, new Date());
+});

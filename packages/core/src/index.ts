@@ -6,4 +6,5 @@ export * from "./errors";
 export * from "./paths";
 export * from "./projects";
 export * from "./run";
+export * from "./status";
 export * from "./time";
