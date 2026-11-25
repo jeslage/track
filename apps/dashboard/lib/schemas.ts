@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLANNED_PATTERN } from "@/lib/hours";
 
 // Shared by the forms (client) and the pages / route handlers (server).
 // Empty string means "not set" for form fields, so every field is a plain string.
@@ -28,8 +29,8 @@ export const periodParams = z.object({
 });
 
 /** `?tab=` of the client and project detail pages. */
-export const clientTabs = ["overview", "projects", "timers", "reports"] as const;
-export const projectTabs = ["overview", "timers"] as const;
+export const clientTabs = ["overview", "projects", "entries", "reports"] as const;
+export const projectTabs = ["overview", "entries"] as const;
 export const clientTabParam = z.enum(clientTabs).catch("overview");
 export const projectTabParam = z.enum(projectTabs).catch("overview");
 
@@ -43,14 +44,18 @@ const historyBase = z.object({
   project: z.string().trim().default(""),
 });
 
-/** The /timers filter form. */
+/** The /entries filter form. */
 export const historyFilters = historyBase.refine(fromBeforeTo, fromBeforeToIssue);
 export type HistoryFilters = z.output<typeof historyFilters>;
 export type HistoryFiltersInput = z.input<typeof historyFilters>;
 
-/** The /timers URL: the filters plus the page number. */
+/** The /entries URL: the filters plus the page number. */
 export const historyParams = historyBase
-  .extend({ page: z.coerce.number().int().min(1).default(1) })
+  .extend({
+    page: z.coerce.number().int().min(1).default(1),
+    sort: z.string().default(""),
+    dir: z.string().default(""),
+  })
   .refine(fromBeforeTo, fromBeforeToIssue);
 
 /** The /reports form, URL and export query. `client` is a client code (or id), or `all`. */
@@ -141,6 +146,8 @@ export const projectForm = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   client: z.string(),
   tags: z.string().trim().max(200, "Keep it under 200 characters"),
+  /** Planned hours ("40", "7.5", "7:30"); empty = no budget. */
+  planned: z.string().trim().regex(PLANNED_PATTERN, "Enter hours, e.g. 40, 7.5 or 7:30").max(10, "Too long"),
 });
 export type ProjectForm = z.infer<typeof projectForm>;
 export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });

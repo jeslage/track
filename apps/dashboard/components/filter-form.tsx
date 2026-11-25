@@ -1,25 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FilterOptions } from "@/lib/data";
-import {
-  type HistoryFilters,
-  type HistoryFiltersInput,
-  historyFilters,
-} from "@/lib/schemas";
+import { type HistoryFilters, type HistoryFiltersInput, historyFilters } from "@/lib/schemas";
 
 const ALL = "all"; // a select item needs a non-empty value; "" in the form means "no filter"
 
@@ -34,6 +24,7 @@ export function FilterForm({
   options: FilterOptions;
 }) {
   const router = useRouter();
+  const search = useSearchParams();
   const form = useForm<HistoryFiltersInput, unknown, HistoryFilters>({
     resolver: zodResolver(historyFilters),
     defaultValues: defaults,
@@ -42,25 +33,20 @@ export function FilterForm({
   // Keep the form in step with the URL (back/forward, reset links).
   useEffect(() => form.reset(defaults), [defaults, form]);
 
-  const rangeError =
-    form.formState.errors.from?.message ?? form.formState.errors.to?.message;
+  const rangeError = form.formState.errors.from?.message ?? form.formState.errors.to?.message;
   const client = form.watch("client");
-  const projects = options.projects.filter(
-    (p) => !client || p.clientSlug === client,
-  );
+  const projects = options.projects.filter((p) => !client || p.clientSlug === client);
 
   function onSubmit(values: HistoryFilters) {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(values)) if (v) qs.set(k, v);
+    // The table's sort order survives a filter change.
+    for (const k of ["sort", "dir"]) if (search.get(k)) qs.set(k, search.get(k) as string);
     const s = qs.toString();
     router.push(s ? `${path}?${s}` : path);
   }
 
-  const select = (
-    name: "client" | "project",
-    label: string,
-    choices: { value: string; label: string }[],
-  ) => {
+  const select = (name: "client" | "project", label: string, choices: { value: string; label: string }[]) => {
     const items = [{ value: ALL, label: "All" }, ...choices];
     return (
       <Controller
@@ -77,11 +63,7 @@ export function FilterForm({
                 if (name === "client") form.setValue("project", "");
               }}
             >
-              <SelectTrigger
-                id={name}
-                className="w-full"
-                aria-invalid={fieldState.invalid}
-              >
+              <SelectTrigger id={name} className="w-full" aria-invalid={fieldState.invalid}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -100,11 +82,7 @@ export function FilterForm({
   };
 
   return (
-    <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className="flex flex-wrap items-start gap-4"
-      noValidate
-    >
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-wrap items-start gap-4" noValidate>
       <Field className="w-auto" data-invalid={Boolean(rangeError)}>
         <FieldLabel htmlFor="date-range">Date range</FieldLabel>
         <DateRangePicker

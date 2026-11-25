@@ -28,10 +28,18 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
 import type { ClientChoice, MergeTarget } from "@/lib/data";
+import { hoursInput } from "@/lib/hours";
 import { type ProjectForm, projectForm } from "@/lib/schemas";
 
 /** What the edit form needs from a project (`ProjectRow` fits). */
-export type EditableProject = { id: string; key: string; name: string; clientId: string | null; tags: string[] };
+export type EditableProject = {
+  id: string;
+  key: string;
+  name: string;
+  clientId: string | null;
+  tags: string[];
+  plannedMinutes: number | null;
+};
 
 type Editor = {
   /** `clientId` preselects the client. */
@@ -94,6 +102,7 @@ function ProjectDialog({ target, clients, onClose }: { target: Target; clients: 
       name: project?.name ?? "",
       client: project ? (project.clientId ?? "") : target.mode === "add" ? (target.clientId ?? "") : "",
       tags: project?.tags.join(", ") ?? "",
+      planned: hoursInput(project?.plannedMinutes),
     },
   });
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -189,6 +198,24 @@ function ProjectDialog({ target, clients, onClose }: { target: Target; clients: 
                 <FieldLabel htmlFor="project-tags">Default tags</FieldLabel>
                 <Input id="project-tags" placeholder="design, review" aria-invalid={fieldState.invalid} {...field} />
                 <FieldDescription>Comma separated. New timers on this project start with them.</FieldDescription>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="planned"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="project-planned">Planned hours</FieldLabel>
+                <Input
+                  id="project-planned"
+                  inputMode="decimal"
+                  placeholder="e.g. 40"
+                  aria-invalid={fieldState.invalid}
+                  {...field}
+                />
+                <FieldDescription>Optional budget. The projects table shows how much of it is used.</FieldDescription>
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
             )}

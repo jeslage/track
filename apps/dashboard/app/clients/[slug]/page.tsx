@@ -1,7 +1,11 @@
+import { CalendarBlankIcon, ChartBarHorizontalIcon, ClockIcon, FolderIcon } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientActions } from "@/components/client-actions";
+import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
 import { PageHeader } from "@/components/page-header";
@@ -11,18 +15,23 @@ import { PingDot } from "@/components/ping-dot";
 import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
-import { ReportView } from "@/components/report-view";
+import { parseReportSort, ReportView } from "@/components/report-view";
 import { RouteTabs } from "@/components/route-tabs";
+import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DayChart, ProjectChart } from "@/components/week-charts";
 import { parseDate } from "@/lib/buckets";
+import { readColumnVisibility } from "@/lib/column-visibility";
 import { getClientDetail, getReport, getRunningTimers } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
+import { firstValues } from "@/lib/schemas";
+import { parseSort, type Sort, sortRows } from "@/lib/sort";
 import { parseClientTab, parsePeriodPage, parseReportMonth } from "@/lib/view-params";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const PROJECT_DEFAULT_SORT: Sort = { id: "project", dir: "asc" };
 
 const DATE: Intl.DateTimeFormatOptions = {
   weekday: "short",
@@ -40,14 +49,14 @@ export default async function Page({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { period, page, params: periodKeep } = parsePeriodPage(sp);
+  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
   const tab = parseClientTab(sp);
-  const keep = { tab, ...periodKeep };
+  const keep = { tab, ...periodKeep, ...sortParams };
 
-  const detail = getClientDetail(decodeURIComponent(slug), period, page);
+  const detail = getClientDetail(decodeURIComponent(slug), period, page, new Date(), sort);
   if (!detail) notFound();
 
-  const { client: c, entries, entryCount, days, periodMs, totalMs, projects, lastStartedAt, running } = detail;
+  const { client: c, entries, days, periodMs, totalMs, projects, lastStartedAt } = detail;
 
   const path = `/clients/${slug}`;
   const [runningTimer] = getRunningTimers();
@@ -56,13 +65,65 @@ export default async function Page({
   const reportMonth = parseReportMonth(sp);
   const report = tab === "reports" && c.id ? getReport({ client: reportClient, month: reportMonth }) : undefined;
   const reportPeriod = resolvePeriod("month", parseDate(`${reportMonth}-01`));
+  const rawParams = firstValues(sp);
+  const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
+  const projectColumns: ColumnSpec[] = [
+    { id: "project", label: "Project", icon: <FolderIcon />, sortable: true, hideable: false },
+    {
+      id: "period",
+      label: period.label,
+      icon: <ClockIcon />,
+      sortable: true,
+      className: "text-right tabular-nums",
+    },
+    {
+      id: "progress",
+      label: "Progress",
+      icon: <ChartBarHorizontalIcon />,
+      sortable: true,
+      className: "text-right",
+    },
+    { id: "last", label: "Last tracked", icon: <CalendarBlankIcon />, sortable: true },
+    {
+      id: "timer",
+      label: "Timer",
+      hideable: false,
+      hideHeader: true,
+      className: "w-12",
+    },
+  ];
+  const projectRows = sortRows(
+    c.projects,
+    {
+      project: (p) => p.key,
+      period: (p) => periodMsByKey.get(p.key) ?? 0,
+      progress: (p) => p.usedShare,
+      last: (p) => p.lastStartedAt,
+    },
+    projectSort,
+  ).map((p) => ({
+    id: p.id,
+    className: p.archived ? "opacity-60" : undefined,
+    cells: {
+      project: (
+        <Link href={`/projects/${p.key}`} className="flex items-center gap-2 hover:underline">
+          <ProjectKey value={p.key} color={p.color} />
+          {p.name}
+          {p.running && <PingDot className="size-2" />}
+        </Link>
+      ),
+      period: formatDuration(periodMsByKey.get(p.key) ?? 0),
+      progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
+      last: p.lastStartedAt ? new Date(p.lastStartedAt).toLocaleDateString("en-GB", DATE) : "never",
+      timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
+    },
+  }));
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
     { label: "Total tracked", value: formatDuration(totalMs) },
     { label: period.label, value: formatDuration(periodMs) },
     { label: "Projects", value: String(c.projects.length) },
-    { label: "Entries", value: String(entryCount) },
     {
       label: "Last tracked",
       value: lastStartedAt ? new Date(lastStartedAt).toLocaleDateString("en-GB", DATE) : "never",
@@ -77,10 +138,7 @@ export default async function Page({
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div>
             {c.code && <ProjectKey value={c.code} color={c.color} />}
-            <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
-              {running && <PingDot className="size-4" />}
-              {c.name}
-            </h1>
+            <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">{c.name}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm self-end">
@@ -98,7 +156,7 @@ export default async function Page({
           tabs={[
             { value: "overview", label: "Overview", href: tabHref("overview") },
             { value: "projects", label: "Projects", href: tabHref("projects") },
-            { value: "timers", label: "Timers", href: tabHref("timers") },
+            { value: "entries", label: "Time entries", href: tabHref("entries") },
             ...(c.id
               ? [
                   {
@@ -111,25 +169,16 @@ export default async function Page({
           ]}
         />
 
-        {(tab === "overview" || tab === "timers") && (
+        {(tab === "overview" || tab === "entries") && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PeriodNav period={period} path={path} extra={{ tab }} />
-            {tab === "timers" && <AddEntryButton />}
+            {tab === "entries" && <AddEntryButton />}
           </div>
         )}
 
         {tab === "overview" && (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {stats.map((s) => (
-                <Card key={s.label}>
-                  <CardHeader>
-                    <CardDescription>{s.label}</CardDescription>
-                    <CardTitle className="text-2xl tabular-nums">{s.value}</CardTitle>
-                  </CardHeader>
-                </Card>
-              ))}
-            </div>
+            <StatStrip stats={stats} />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
@@ -148,7 +197,7 @@ export default async function Page({
                 </CardHeader>
                 <CardContent>
                   {projects.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">Nothing tracked in this period.</p>
+                    <EmptyState title="Nothing tracked" description="No entries in this period." />
                   ) : (
                     <ProjectChart projects={projects} />
                   )}
@@ -159,52 +208,32 @@ export default async function Page({
         )}
 
         {tab === "projects" && c.projects.length === 0 && (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-12 text-center">
-            <p className="text-muted-foreground text-sm">No projects yet.</p>
+          <EmptyState title="No projects yet" description="Add a project to start tracking for this client.">
             {c.id && <AddProjectButton clientId={c.id} />}
-          </div>
+          </EmptyState>
         )}
 
         {tab === "projects" && c.projects.length > 0 && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Project</TableHead>
-                <TableHead className="text-right">{period.label}</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Last tracked</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {c.projects.map((p) => (
-                <TableRow key={p.id} className={p.archived ? "opacity-60" : undefined}>
-                  <TableCell>
-                    <Link href={`/projects/${p.key}`} className="flex items-center gap-2 hover:underline">
-                      <ProjectKey value={p.key} color={p.color} />
-                      {p.name}
-                      {p.running && <PingDot className="size-2" />}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatDuration(periodMsByKey.get(p.key) ?? 0)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatDuration(p.totalMs)}</TableCell>
-                  <TableCell>
-                    {p.lastStartedAt ? new Date(p.lastStartedAt).toLocaleDateString("en-GB", DATE) : "never"}
-                  </TableCell>
-                  <TableCell>
-                    <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <CellsTable
+            tableId="client-projects"
+            initialVisibility={await readColumnVisibility("client-projects")}
+            columns={projectColumns}
+            rows={projectRows}
+            sort={projectSort}
+            defaultSort={PROJECT_DEFAULT_SORT}
+          />
         )}
 
-        {tab === "timers" && (
+        {tab === "entries" && (
           <section className="space-y-3">
-            <EntriesTable entries={entries.rows} showProject editable empty={`No timers in ${period.label}.`} />
+            <EntriesTable
+              tableId="client-entries"
+              entries={entries.rows}
+              sort={sort}
+              showProject
+              editable
+              empty={`No entries in ${period.label}.`}
+            />
             <Pagination path={path} params={keep} {...entries} />
           </section>
         )}
@@ -216,6 +245,7 @@ export default async function Page({
               period={reportPeriod}
               link={(m) => `${path}?${new URLSearchParams({ tab: "reports", month: m })}`}
               exportHref={`/reports/export?${new URLSearchParams({ client: reportClient, month: reportMonth })}`}
+              sort={parseReportSort(rawParams)}
             />
           ) : (
             <p className="text-muted-foreground text-sm">No report available.</p>

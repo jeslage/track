@@ -27,4 +27,8 @@ export const migrations: { name: string; statements: string[] }[] = [
       "CREATE UNIQUE INDEX `projects_client_number` ON `projects` (`client_id`,`number`);",
     ],
   },
+  {
+    name: "0002_solid_wolfsbane",
+    statements: ["ALTER TABLE `projects` ADD `planned_minutes` integer;"],
+  },
 ];

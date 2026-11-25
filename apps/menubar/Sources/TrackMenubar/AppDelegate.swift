@@ -39,7 +39,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     guard let button = statusItem.button else { return }
     if let running = store.snapshot.running {
       let elapsed = Format.elapsedMs(since: running.startedAt)
-      button.image = dotImage(hex: running.client?.color)
+      // Measured: the button centers the image on its box, but the digits sit higher, so lift the dot.
+      let lift: CGFloat = 1.5
+      button.image = dotImage(hex: running.client?.color, lift: lift)
       button.title = " \(Format.clock(ms: elapsed))" + (running.forgotten ? " !" : "")
     } else {
       let failing = store.binaryMissing || store.message?.isError == true

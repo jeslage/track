@@ -20,7 +20,11 @@ async function track(...args: string[]) {
     stdin: "ignore",
   });
   const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
-  return { code, json: JSON.parse(out) as Json, out };
+  let json: Json = null as unknown as Json; // commands without --json print text
+  try {
+    json = JSON.parse(out) as Json;
+  } catch {}
+  return { code, json, out };
 }
 
 beforeAll(async () => {
@@ -94,5 +98,22 @@ test("project list --json is most recently tracked first", async () => {
   const { code, json } = await track("project", "list", "--json");
   expect(code).toBe(0);
   expect(json.map((p: { name: string }) => p.name)).toEqual(["Beta", "Alpha"]); // by start time: Alpha's last start was backdated 5m, Beta started after
-  expect(json[0]).toMatchObject({ key: expect.stringMatching(/^INT-\d+$/), client: null, archived: false });
+  expect(json[0]).toMatchObject({
+    key: expect.stringMatching(/^INT-\d+$/),
+    client: null,
+    archived: false,
+    plannedMinutes: null,
+  });
+});
+
+test("project edit --planned sets and clears the budget", async () => {
+  const set = await track("project", "edit", "Alpha", "--planned", "7:30");
+  expect(set.code).toBe(0);
+  const listed = await track("project", "list", "--json");
+  expect(listed.json.find((p: { name: string }) => p.name === "Alpha").plannedMinutes).toBe(450);
+  const bad = await track("project", "edit", "Alpha", "--planned", "lots");
+  expect(bad.code).toBe(1);
+  await track("project", "edit", "Alpha", "--planned", "");
+  const cleared = await track("project", "list", "--json");
+  expect(cleared.json.find((p: { name: string }) => p.name === "Alpha").plannedMinutes).toBeNull();
 });

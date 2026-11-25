@@ -1,4 +1,4 @@
-import { Play } from "@phosphor-icons/react/dist/ssr";
+import { ArrowsLeftRight, Play } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
@@ -20,7 +20,7 @@ export function StartTimer() {
     <Card size="sm" className="gap-2">
       {recent.length > 0 && (
         <CardHeader>
-          <CardDescription className="text-xs">Recent projects</CardDescription>
+          <CardDescription className="text-xs">Recently tracked projects</CardDescription>
         </CardHeader>
       )}
       <CardContent className="space-y-3">
@@ -49,13 +49,25 @@ export function StartTimer() {
           </ul>
         )}
         {running ? (
-          <StopTimerButton
-            id={running.id}
-            forgotten={running.forgotten}
-            label={`${running.key} ${running.project}`}
-            size="default"
-            className="w-full"
-          />
+          <div className="flex gap-2">
+            <TimerDialog
+              mode="switch"
+              projects={getTrackableProjects()}
+              forgotten={running.forgotten ? { label: `${running.key} ${running.project}` } : undefined}
+              trigger={
+                <Button variant="secondary" className="flex-1">
+                  <ArrowsLeftRight data-icon="inline-start" /> Switch
+                </Button>
+              }
+            />
+            <StopTimerButton
+              id={running.id}
+              forgotten={running.forgotten}
+              label={`${running.key} ${running.project}`}
+              size="default"
+              className="flex-1"
+            />
+          </div>
         ) : (
           <TimerDialog
             mode="start"

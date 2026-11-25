@@ -7,13 +7,16 @@ import {
   isForgotten,
   listClients,
   listProjects,
+  plannedUsage,
   projectKey,
   runningEntry,
   suggestClientColor,
 } from "@track/core";
-import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
+import { addDays, addMonths, type Bucket, bucketTotals, hourlyHeatmap, overlapMs, parseDate } from "./buckets";
+import { ENTRY_DEFAULT_SORT, parseEntrySort, sortEntries } from "./entry-sort";
 import { type Page, paginate } from "./paginate";
 import type { Period } from "./period";
+import type { Sort } from "./sort";
 
 export type RunningTimer = {
   id: string;
@@ -67,6 +70,8 @@ export type PeriodStats = {
   projects: { key: string; name: string; ms: number; color: string | null }[];
   /** Tracked time per client in the period, largest first; projects without a client are grouped as "No client". */
   clients: { name: string; ms: number; color: string | null }[];
+  /** Tracked time per weekday (Mon first) and local hour of day, summed over the period. */
+  heatmap: number[][];
 };
 
 /** Tracked time in a period. Entries are clipped at midnight (and at the period edges); running ones count up to now. */
@@ -120,6 +125,7 @@ export function getPeriodStats(period: Period, now = new Date()): PeriodStats {
     days,
     projects: [...byProject.values()].sort((a, b) => b.ms - a.ms),
     clients: clients.map(({ name, ms, color }) => ({ name, ms, color })),
+    heatmap: hourlyHeatmap(spans, whole, now),
   };
 }
 
@@ -174,6 +180,10 @@ export type ProjectNode = {
   color: string | null;
   tags: string[];
   archived: boolean;
+  /** Planned budget in minutes, null when none. */
+  plannedMinutes: number | null;
+  /** Share of the budget used (1 = 100%, may exceed it), null without a budget. */
+  usedShare: number | null;
   entries: number;
   totalMs: number;
   lastStartedAt: string | null;
@@ -209,6 +219,7 @@ export function getClientTree(now = new Date()): ClientNode[] {
 
   const toNode = (p: ReturnType<typeof listProjects>[number], color: string | null): ProjectNode => {
     const entries = byProject.get(p.id) ?? [];
+    const totalMs = entries.reduce((sum, e) => sum + e.durationMs, 0);
     return {
       id: p.id,
       key: projectKey(p),
@@ -216,8 +227,10 @@ export function getClientTree(now = new Date()): ClientNode[] {
       color,
       tags: p.tags ?? [],
       archived: Boolean(p.archived),
+      plannedMinutes: p.plannedMinutes,
+      usedShare: plannedUsage(totalMs, p.plannedMinutes),
       entries: entries.length,
-      totalMs: entries.reduce((sum, e) => sum + e.durationMs, 0),
+      totalMs,
       lastStartedAt: entries[0]?.startedAt ?? null,
       running: entries.some((e) => e.running),
       recent: entries.slice(0, RECENT_ENTRIES),
@@ -276,7 +289,13 @@ export type PeriodView = {
 };
 
 /** `all` is every entry of the project/client (newest first); this slices it down to one period. */
-function periodView(all: TimerEntry[], period: Period, page: number, now: Date): PeriodView {
+function periodView(
+  all: TimerEntry[],
+  period: Period,
+  page: number,
+  now: Date,
+  sort: Sort = ENTRY_DEFAULT_SORT,
+): PeriodView {
   const perDay = bucketTotals(all, period.days, now);
   const days = period.days.map((d, i) => ({ label: d.label, ms: perDay[i], today: d.today }));
   const from = period.from.getTime();
@@ -285,17 +304,23 @@ function periodView(all: TimerEntry[], period: Period, page: number, now: Date):
     const t = new Date(e.startedAt).getTime();
     return t >= from && t < to;
   });
-  return { entries: paginate(started, page), days, totalMs: days.reduce((sum, d) => sum + d.ms, 0) };
+  return { entries: paginate(sortEntries(started, sort), page), days, totalMs: days.reduce((sum, d) => sum + d.ms, 0) };
 }
 
 export type ProjectDetail = PeriodView & { project: ProjectRow };
 
 /** A project looked up by its key (e.g. `MA-1`, case-insensitive), or undefined. */
-export function getProjectDetail(key: string, period: Period, page = 1, now = new Date()): ProjectDetail | undefined {
+export function getProjectDetail(
+  key: string,
+  period: Period,
+  page = 1,
+  now = new Date(),
+  sort: Sort = ENTRY_DEFAULT_SORT,
+): ProjectDetail | undefined {
   const project = getProjects(now).find((p) => p.key.toLowerCase() === key.toLowerCase());
   if (!project) return undefined;
   const all = getEntries({}, now).filter((e) => e.projectId === project.id);
-  return { project, ...periodView(all, period, page, now) };
+  return { project, ...periodView(all, period, page, now, sort) };
 }
 
 /** URL segment for a client: its code, or its id if it has none. */
@@ -314,14 +339,20 @@ export type ClientDetail = PeriodView & {
 };
 
 /** A client looked up by its code (case-insensitive) or id, or undefined. */
-export function getClientDetail(slug: string, period: Period, page = 1, now = new Date()): ClientDetail | undefined {
+export function getClientDetail(
+  slug: string,
+  period: Period,
+  page = 1,
+  now = new Date(),
+  sort: Sort = ENTRY_DEFAULT_SORT,
+): ClientDetail | undefined {
   const client = getClientTree(now).find(
     (c) => c.id !== null && (c.code?.toLowerCase() === slug.toLowerCase() || c.id === slug),
   );
   if (!client) return undefined;
   const ids = new Set(client.projects.map((p) => p.id));
   const all = getEntries({}, now).filter((e) => ids.has(e.projectId));
-  const view = periodView(all, period, page, now);
+  const view = periodView(all, period, page, now, sort);
 
   const whole: Bucket = { start: period.from, end: period.to };
   const projects = client.projects
@@ -346,7 +377,15 @@ export function getClientDetail(slug: string, period: Period, page = 1, now = ne
   };
 }
 
-export type HistoryQuery = { from: string; to: string; client: string; project: string; page: number };
+export type HistoryQuery = {
+  from: string;
+  to: string;
+  client: string;
+  project: string;
+  page: number;
+  sort?: string;
+  dir?: string;
+};
 export type HistoryResult = Page<TimerEntry> & {
   /** Filters that named a client or project that doesn't exist (and were ignored). */
   unknown: string[];
@@ -354,7 +393,7 @@ export type HistoryResult = Page<TimerEntry> & {
 
 const sameKey = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** Entries matching the /timers filters (dates are inclusive, in local time), one page. Empty filter fields are ignored. */
+/** Entries matching the /entries filters (dates are inclusive, in local time), one page. Empty filter fields are ignored. */
 export function getHistory(q: HistoryQuery, now = new Date()): HistoryResult {
   const unknown: string[] = [];
 
@@ -377,7 +416,7 @@ export function getHistory(q: HistoryQuery, now = new Date()): HistoryResult {
     now,
   ).filter((e) => (!clientId || e.clientId === clientId) && (!projectId || e.projectId === projectId));
 
-  return { ...paginate(entries, q.page), unknown };
+  return { ...paginate(sortEntries(entries, parseEntrySort(q)), q.page), unknown };
 }
 
 export type FilterOptions = {

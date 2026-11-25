@@ -19,6 +19,7 @@ export default defineCommand({
             name: p.name,
             client: clientSummary(p),
             archived: !!p.archived,
+            plannedMinutes: p.plannedMinutes,
           })),
         ),
       );

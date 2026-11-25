@@ -128,3 +128,14 @@ test("the confirmation phrase ignores case and spaces", () => {
   expect(isDeleteProjectPhrase("delete")).toBe(false);
   expect(isDeleteProjectPhrase(undefined)).toBe(false);
 });
+
+test("planned minutes: set, clear and validate", () => {
+  const p = createProject({ name: "Budgeted", plannedMinutes: 600 });
+  expect(p.plannedMinutes).toBe(600);
+  expect(updateProject(p.id, { plannedMinutes: 90 }).plannedMinutes).toBe(90);
+  expect(updateProject(p.id, { name: "Budgeted 2" }).plannedMinutes).toBe(90);
+  expect(updateProject(p.id, { plannedMinutes: null }).plannedMinutes).toBeNull();
+  expect(() => updateProject(p.id, { plannedMinutes: 0 })).toThrow(TrackError);
+  expect(() => updateProject(p.id, { plannedMinutes: 1.5 })).toThrow(TrackError);
+  expect(() => createProject({ name: "Too much", plannedMinutes: 1e9 })).toThrow(TrackError);
+});

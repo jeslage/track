@@ -43,6 +43,8 @@ export const projects = sqliteTable(
     color: text("color"),
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     archived: text("archived"),
+    /** Optional time budget in whole minutes; NULL = none. */
+    plannedMinutes: integer("planned_minutes"),
     ...stamps,
   },
   (t) => [index("projects_slug_idx").on(t.slug), uniqueIndex("projects_client_number").on(t.clientId, t.number)],

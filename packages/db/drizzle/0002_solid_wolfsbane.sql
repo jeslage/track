@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `planned_minutes` integer;

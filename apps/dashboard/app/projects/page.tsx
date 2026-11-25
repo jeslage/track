@@ -1,19 +1,79 @@
+import { ChartBarHorizontalIcon, FolderIcon, HashIcon, TagIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
+import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { readColumnVisibility } from "@/lib/column-visibility";
 import { getProjects, getRunningTimers } from "@/lib/data";
+import { firstValues } from "@/lib/schemas";
+import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export default function Page() {
+const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
+
+const COLUMNS: ColumnSpec[] = [
+  { id: "key", label: "Key", icon: <HashIcon />, sortable: true, className: "w-px font-mono" },
+  { id: "name", label: "Name", icon: <FolderIcon />, sortable: true, hideable: false },
+  { id: "client", label: "Client", icon: <UserIcon />, sortable: true, className: "w-px" },
+  { id: "tags", label: "Tags", icon: <TagIcon />, className: "w-px space-x-1" },
+  { id: "progress", label: "Progress", icon: <ChartBarHorizontalIcon />, sortable: true, className: "w-px text-right" },
+  { id: "timer", label: "Timer", hideable: false, hideHeader: true, className: "w-10 text-right" },
+];
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const projects = getProjects();
   const [running] = getRunningTimers();
+  const sort = parseSort(firstValues(await searchParams), ["key", "name", "client", "progress"], DEFAULT_SORT);
+  const sorted = sortRows(
+    projects,
+    { key: (p) => p.key, name: (p) => p.name, client: (p) => p.client, progress: (p) => p.usedShare },
+    sort,
+  );
+
+  const rows = sorted.map((p) => ({
+    id: p.id,
+    className: p.archived ? "opacity-60" : undefined,
+    cells: {
+      key: (
+        <Link href={`/projects/${p.key}`} className="hover:opacity-80">
+          <ProjectKey value={p.key} color={p.color} />
+        </Link>
+      ),
+      name: (
+        <>
+          <Link href={`/projects/${p.key}`} className="underline-offset-4 hover:underline">
+            {p.name}
+          </Link>
+          {p.archived && (
+            <Badge variant="secondary" className="ml-2">
+              archived
+            </Badge>
+          )}
+        </>
+      ),
+      client: p.client ? (
+        <ClientBadge name={p.client} color={p.color} href={p.clientSlug && `/clients/${p.clientSlug}`} />
+      ) : (
+        "–"
+      ),
+      tags: p.tags.map((tag) => (
+        <Badge key={tag} variant="outline">
+          {tag}
+        </Badge>
+      )),
+      progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
+      timer: <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />,
+    },
+  }));
+
   return (
     <>
       <PageHeader title="Projects" />
@@ -24,59 +84,16 @@ export default function Page() {
         </div>
 
         {projects.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No projects yet.</p>
+          <EmptyState title="No projects yet" description="Add your first project to start tracking." />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-px">Key</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className="w-px">Client</TableHead>
-                <TableHead className="w-px">Tags</TableHead>
-                <TableHead className="w-px text-right">Entries</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {projects.map((p) => (
-                <TableRow key={p.id} className={p.archived ? "opacity-60" : undefined}>
-                  <TableCell className="font-mono">
-                    <Link href={`/projects/${p.key}`} className="hover:opacity-80">
-                      <ProjectKey value={p.key} color={p.color} />
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Link href={`/projects/${p.key}`} className="underline-offset-4 hover:underline">
-                      {p.name}
-                    </Link>
-                    {p.archived && (
-                      <Badge variant="secondary" className="ml-2">
-                        archived
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {p.client ? (
-                      <ClientBadge name={p.client} color={p.color} href={p.clientSlug && `/clients/${p.clientSlug}`} />
-                    ) : (
-                      "–"
-                    )}
-                  </TableCell>
-                  <TableCell className="space-x-1">
-                    {p.tags.map((tag) => (
-                      <Badge key={tag} variant="outline">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </TableCell>
-                  <TableCell className="text-right">{p.entries}</TableCell>
-                  <TableCell className="text-right">
-                    <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <CellsTable
+            tableId="projects"
+            initialVisibility={await readColumnVisibility("projects")}
+            columns={COLUMNS}
+            rows={rows}
+            sort={sort}
+            defaultSort={DEFAULT_SORT}
+          />
         )}
       </div>
     </>

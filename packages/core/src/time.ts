@@ -5,6 +5,27 @@ export function parseDuration(input: string): number | undefined {
   return Math.round((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60_000);
 }
 
+/** Planned hours from user input: "40", "7.5", "7,5", "7:30", "7h30" → whole minutes. undefined if unparseable. */
+export function parseHours(input: string): number | undefined {
+  const text = input.trim().replace(",", ".");
+  const clock = text.match(/^(\d+):([0-5]\d)$/);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  if (/^\d+(\.\d+)?$/.test(text)) return Math.round(Number(text) * 60);
+  const ms = parseDuration(text);
+  return ms === undefined ? undefined : Math.round(ms / 60_000);
+}
+
+/** Planned time for people: 2400 → "40h", 450 → "7h 30m", 6 → "6m". */
+export function formatHours(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0m";
+}
+
+/** Share of the planned minutes used by `usedMs` (1 = 100%, may exceed it); null without a budget. */
+export const plannedUsage = (usedMs: number, plannedMinutes: number | null | undefined): number | null =>
+  plannedMinutes ? usedMs / (plannedMinutes * 60_000) : null;
+
 /**
  * A point in time from user input: "09:30" (on `day`, default today), "15m ago", "2h ago", or an ISO date/time.
  * Returns undefined when it can't be parsed.
@@ -28,9 +49,10 @@ export function parseAt(input: string, now = new Date(), day = now): Date | unde
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-/** 5_400_000 → "1h 30m"; under a minute → "<1m". */
+/** 5_400_000 → "1h 30m"; zero → "0m"; under a minute → "<1m". */
 export function formatDuration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
+  if (ms <= 0) return "0m";
   if (minutes < 1) return "<1m";
   const h = Math.floor(minutes / 60);
   return h ? `${h}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;

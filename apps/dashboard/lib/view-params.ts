@@ -1,4 +1,5 @@
 import { formatDate, parseDate } from "./buckets";
+import { parseEntrySort, sortKeep } from "./entry-sort";
 import { resolvePeriod } from "./period";
 import { clientTabParam, firstValues, month, pageParams, periodParams, projectTabParam } from "./schemas";
 
@@ -9,9 +10,13 @@ export function parsePeriodPage(searchParams: Record<string, string | string[]>)
   const { range, date } = p.success ? p.data : { range: "week" as const, date: undefined };
   const period = resolvePeriod(range, date ? parseDate(date) : undefined);
   const page = pageParams.safeParse(raw);
+  const sort = parseEntrySort(raw);
   return {
     period,
     page: page.success ? page.data.page : 1,
+    sort,
+    /** `{sort, dir}` for pagination links (empty for the default order); kept apart from `params`, which tab links use. */
+    sortParams: sortKeep(sort),
     /** The params pagination links must keep. */
     params: { range: period.range, date: formatDate(period.from) },
   };

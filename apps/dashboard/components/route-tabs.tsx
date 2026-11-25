@@ -9,7 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const ICONS: Record<string, ReactNode> = {
   overview: <SquaresFour />,
   projects: <FolderSimple />,
-  timers: <Timer />,
+  entries: <Timer />,
   reports: <FileText />,
 };
 

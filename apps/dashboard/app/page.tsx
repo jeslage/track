@@ -1,6 +1,9 @@
 import { formatDuration } from "@track/core";
+import { EmptyState } from "@/components/empty-state";
+import { HourHeatmap } from "@/components/hour-heatmap";
 import { PageHeader } from "@/components/page-header";
 import { PeriodNav } from "@/components/period-nav";
+import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
 import { parseDate } from "@/lib/buckets";
@@ -32,16 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <div className="space-y-6 p-6">
         <PeriodNav period={period} />
 
-        <div className={`grid gap-4 ${cards.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          {cards.map((s) => (
-            <Card key={s.label}>
-              <CardHeader>
-                <CardDescription>{s.label}</CardDescription>
-                <CardTitle className="text-3xl tabular-nums">{s.value}</CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+        <StatStrip stats={cards} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
@@ -60,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </CardHeader>
             <CardContent>
               {stats.clients.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Nothing tracked in this {range}.</p>
+                <EmptyState title="Nothing tracked" description={`No entries in this ${range}.`} />
               ) : (
                 <ClientChart clients={stats.clients} />
               )}
@@ -73,13 +67,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </CardHeader>
             <CardContent>
               {stats.projects.length === 0 ? (
-                <p className="text-muted-foreground text-sm">Nothing tracked in this {range}.</p>
+                <EmptyState title="Nothing tracked" description={`No entries in this ${range}.`} />
               ) : (
                 <ProjectChart projects={stats.projects} />
               )}
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Time of day</CardTitle>
+            <CardDescription>When you work, {period.label}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {stats.totalMs === 0 ? (
+              <EmptyState title="Nothing tracked" description={`No entries in this ${range}.`} />
+            ) : (
+              <HourHeatmap grid={stats.heatmap} />
+            )}
+          </CardContent>
+        </Card>
       </div>
     </>
   );

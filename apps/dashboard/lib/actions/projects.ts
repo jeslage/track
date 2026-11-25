@@ -8,6 +8,7 @@ import {
   isDeleteProjectPhrase,
   mergeProjects,
   normalizeTags,
+  parseHours,
   projectKey,
   removeProject,
   TrackError,
@@ -28,6 +29,14 @@ import {
 
 type Saved = { message: string /** The project's key, which changes with its client. */; key: string };
 
+/** Form hours → minutes; empty means no budget. (The form schema already checked the shape.) */
+const plannedOf = (hours: string) => {
+  if (!hours) return null;
+  const minutes = parseHours(hours);
+  if (minutes === undefined) throw new TrackError("Enter hours, e.g. 40, 7.5 or 7:30.");
+  return minutes;
+};
+
 const keyOf = (id: string) => {
   const project = getProject(id);
   if (!project) throw new TrackError("That project doesn't exist.");
@@ -36,7 +45,12 @@ const keyOf = (id: string) => {
 
 export async function createProjectAction(input: ProjectForm): Promise<ActionResult<Saved>> {
   return runAction(projectForm, input, (v) => {
-    const project = createProject({ name: v.name, clientId: v.client || undefined, tags: normalizeTags(v.tags) });
+    const project = createProject({
+      name: v.name,
+      clientId: v.client || undefined,
+      tags: normalizeTags(v.tags),
+      plannedMinutes: plannedOf(v.planned),
+    });
     const key = keyOf(project.id);
     return { message: `Added ${key} ${project.name}`, key };
   });
@@ -44,7 +58,12 @@ export async function createProjectAction(input: ProjectForm): Promise<ActionRes
 
 export async function updateProjectAction(input: UpdateProjectInput): Promise<ActionResult<Saved>> {
   return runAction(updateProjectInput, input, (v) => {
-    const project = updateProject(v.id, { name: v.name, clientId: v.client || null, tags: normalizeTags(v.tags) });
+    const project = updateProject(v.id, {
+      name: v.name,
+      clientId: v.client || null,
+      tags: normalizeTags(v.tags),
+      plannedMinutes: plannedOf(v.planned),
+    });
     const key = keyOf(project.id);
     return { message: `Updated ${key} ${project.name}`, key };
   });

@@ -11,6 +11,7 @@ public enum Format {
   /// Same style as `track status`: "<1m", "45m", "1h 30m".
   public static func long(ms: Int) -> String {
     let minutes = max(0, ms) / 60_000
+    if ms <= 0 { return "0m" }
     if minutes < 1 { return "<1m" }
     let hours = minutes / 60
     return hours > 0 ? "\(hours)h " + String(format: "%02d", minutes % 60) + "m" : "\(minutes)m"

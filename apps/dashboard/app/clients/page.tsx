@@ -1,15 +1,53 @@
+import { FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { AddClientButton, ClientActions } from "@/components/client-actions";
+import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { readColumnVisibility } from "@/lib/column-visibility";
 import { clientSlug, getClientTree } from "@/lib/data";
+import { firstValues } from "@/lib/schemas";
+import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export default function Page() {
+const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
+
+const COLUMNS: ColumnSpec[] = [
+  { id: "key", label: "Key", icon: <HashIcon />, sortable: true, className: "w-px" },
+  { id: "name", label: "Name", icon: <UserIcon />, sortable: true, hideable: false },
+  { id: "projects", label: "Projects", icon: <FolderIcon />, sortable: true, className: "w-px text-right" },
+  { id: "actions", label: "Actions", hideable: false, hideHeader: true, className: "w-10 text-right" },
+];
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const clients = getClientTree();
+  const sort = parseSort(firstValues(await searchParams), ["key", "name", "projects"], DEFAULT_SORT);
+  // "No client" (no id) always stays last.
+  const real = sortRows(
+    clients.filter((c) => c.id),
+    { key: (c) => c.code, name: (c) => c.name, projects: (c) => c.projects.length },
+    sort,
+  );
+  const sorted = [...real, ...clients.filter((c) => !c.id)];
+
+  const rows = sorted.map((c) => ({
+    id: c.id ?? "none",
+    cells: {
+      key: c.code ? <ProjectKey value={c.code} color={c.color} /> : <span className="text-muted-foreground">–</span>,
+      name: c.id ? (
+        <Link href={`/clients/${clientSlug(c)}`} className="underline-offset-4 hover:underline">
+          {c.name}
+        </Link>
+      ) : (
+        c.name
+      ),
+      projects: c.projects.length,
+      actions: c.id && <ClientActions client={{ ...c, id: c.id }} />,
+    },
+  }));
 
   return (
     <>
@@ -20,42 +58,16 @@ export default function Page() {
           <AddClientButton />
         </div>
         {clients.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No clients yet.</p>
+          <EmptyState title="No clients yet" description="Add your first client to organize projects." />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-px">Key</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className="w-px text-right">Projects</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.map((c) => (
-                <TableRow key={c.id ?? "none"}>
-                  <TableCell>
-                    {c.code ? (
-                      <ProjectKey value={c.code} color={c.color} />
-                    ) : (
-                      <span className="text-muted-foreground">–</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {c.id ? (
-                      <Link href={`/clients/${clientSlug(c)}`} className="underline-offset-4 hover:underline">
-                        {c.name}
-                      </Link>
-                    ) : (
-                      c.name
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">{c.projects.length}</TableCell>
-                  <TableCell className="text-right">{c.id && <ClientActions client={{ ...c, id: c.id }} />}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <CellsTable
+            tableId="clients"
+            initialVisibility={await readColumnVisibility("clients")}
+            columns={COLUMNS}
+            rows={rows}
+            sort={sort}
+            defaultSort={DEFAULT_SORT}
+          />
         )}
       </div>
     </>

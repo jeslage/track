@@ -121,8 +121,25 @@ const activeProject = (id: string) => {
   return project && !project.deletedAt ? project : undefined;
 };
 
-export function createProject(input: { name: string; slug?: string; clientId?: string; tags?: string[] }): Project {
+export const MAX_PLANNED_MINUTES = 99_999 * 60;
+
+/** A budget is null (none) or a whole number of minutes between 1 and `MAX_PLANNED_MINUTES`. */
+export function checkedPlannedMinutes(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isInteger(value) || value < 1 || value > MAX_PLANNED_MINUTES)
+    throw new TrackError("Planned hours must be more than 0 and less than 100000.");
+  return value;
+}
+
+export function createProject(input: {
+  name: string;
+  slug?: string;
+  clientId?: string;
+  tags?: string[];
+  plannedMinutes?: number | null;
+}): Project {
   const name = checkedProjectName(input.name);
+  const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId);
   return getDb()
     .insert(projects)
@@ -132,6 +149,7 @@ export function createProject(input: { name: string; slug?: string; clientId?: s
       slug: input.slug ?? null,
       clientId: input.clientId ?? null,
       tags: normalizeTags(input.tags),
+      plannedMinutes,
     })
     .returning()
     .get();
@@ -139,12 +157,13 @@ export function createProject(input: { name: string; slug?: string; clientId?: s
 
 export function updateProject(
   id: string,
-  set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived">>,
+  set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes">>,
 ): Project {
   if (!activeProject(id)) throw new TrackError("That project doesn't exist.");
   if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, id) };
   if (set.clientId) assertClientExists(set.clientId);
   if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
+  if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
   const db = getDb();
   // Moving to another client gives the project the next number there (its key changes).
   const moved =

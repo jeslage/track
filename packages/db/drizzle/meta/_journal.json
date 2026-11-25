@@ -15,6 +15,13 @@
       "when": 1795523414914,
       "tag": "0001_fantastic_zeigeist",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795605826504,
+      "tag": "0002_solid_wolfsbane",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { confirm, intro, outro, select, text } from "@clack/prompts";
-import { addClient, findProjectByName, listClients, updateProject } from "@track/core";
+import { addClient, findProjectByName, formatHours, listClients, parseHours, updateProject } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
@@ -15,13 +15,15 @@ export default defineCommand({
     rename: { type: "string", description: "New name" },
     client: { type: "string", alias: "c", description: "Client name (created if new); '' for none" },
     tag: { type: "string", alias: "t", description: "Replace default tags (comma separated)" },
+    planned: { type: "string", description: "Planned hours, e.g. 40, 7.5 or 7:30; '' clears the budget" },
     archive: { type: "boolean", description: "Archive (hide from pickers)" },
     unarchive: { type: "boolean", description: "Bring back an archived project" },
   },
   async run({ args }) {
     intro(pc.inverse(" track project edit "));
     const project = await pickProject(args.name);
-    const flagged = [args.rename, args.client, args.tag].some((v) => v !== undefined) || args.archive || args.unarchive;
+    const flagged =
+      [args.rename, args.client, args.tag, args.planned].some((v) => v !== undefined) || args.archive || args.unarchive;
     const set: Parameters<typeof updateProject>[1] = {};
 
     if (flagged) {
@@ -33,6 +35,11 @@ export default defineCommand({
           .split(",")
           .map((t) => t.trim())
           .filter(Boolean);
+      if (args.planned !== undefined) {
+        const minutes = args.planned ? parseHours(args.planned) : null;
+        if (minutes === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7.5 or 7:30.`);
+        set.plannedMinutes = minutes;
+      }
       if (args.archive) set.archived = new Date().toISOString();
       if (args.unarchive) set.archived = null;
     } else {
@@ -68,6 +75,19 @@ export default defineCommand({
         .map((t) => t.trim())
         .filter(Boolean);
       if (tags.join(",") !== project.tags.join(",")) set.tags = tags;
+      const planned = guard(
+        await text({
+          message: "Planned hours (empty for none)",
+          initialValue: project.plannedMinutes
+            ? project.plannedMinutes
+              ? formatHours(project.plannedMinutes)
+              : ""
+            : "",
+          validate: (v) => (!v || parseHours(v) !== undefined ? undefined : "Try 40, 7.5 or 7:30."),
+        }),
+      );
+      const plannedMinutes = planned ? (parseHours(planned) ?? null) : null;
+      if (plannedMinutes !== project.plannedMinutes) set.plannedMinutes = plannedMinutes;
       if (!project.archived && guard(await confirm({ message: "Archive this project?", initialValue: false })))
         set.archived = new Date().toISOString();
     }

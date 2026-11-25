@@ -26,7 +26,7 @@ const ITEM =
 
 const items = [
   { href: "/", label: "Dashboard", icon: SquaresFour },
-  { href: "/timers", label: "Timers", icon: Timer },
+  { href: "/entries", label: "Time entries", icon: Timer },
   { href: "/projects", label: "Projects", icon: FolderSimple },
   { href: "/clients", label: "Clients", icon: Buildings },
   { href: "/reports", label: "Reports", icon: FileText },

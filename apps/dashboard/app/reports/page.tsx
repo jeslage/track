@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { ReportForm } from "@/components/report-form";
-import { ReportView } from "@/components/report-view";
+import { parseReportSort, ReportView } from "@/components/report-view";
 import { formatDate, parseDate } from "@/lib/buckets";
 import { getFilterOptions, getReport } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
@@ -34,7 +34,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <ReportForm defaults={query} clients={options.clients} />
         {errors.length > 0 && <p className="text-destructive text-sm">{errors.join(". ")}</p>}
 
-        {report && <ReportView report={report} period={period} link={link} exportHref={exportHref} />}
+        {report && (
+          <ReportView report={report} period={period} link={link} exportHref={exportHref} sort={parseReportSort(raw)} />
+        )}
       </div>
     </>
   );
