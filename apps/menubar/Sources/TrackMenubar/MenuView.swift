@@ -1,0 +1,188 @@
+import AppKit
+import SwiftUI
+import TrackKit
+
+struct MenuView: View {
+  let store: Store
+  @State private var description = ""
+  /// Set while the person is asked when work really ended (a forgotten timer).
+  @State private var askingStopTime = false
+  @State private var stopTime = ""
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if store.binaryMissing {
+        Label("track not found", systemImage: "exclamationmark.triangle")
+          .font(.headline)
+        Text("Install it with `bun run install-bin`, or set TRACK_BIN, then reopen this menu.")
+          .font(.callout).foregroundStyle(.secondary)
+      } else {
+        header
+        if let message = store.message {
+          Text(message.text)
+            .font(.callout)
+            .foregroundStyle(message.isError ? Color.red : Color.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Divider()
+        projectList
+      }
+      Divider()
+      footer
+    }
+    .padding(14)
+    .frame(width: 340)
+    .task { await store.refresh() }
+  }
+
+  @ViewBuilder private var header: some View {
+    if let running = store.snapshot.running {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
+          Image(nsImage: dotImage(hex: running.client?.color, size: 12))
+          VStack(alignment: .leading, spacing: 1) {
+            Text("\(running.key) \(running.project)").font(.headline)
+            if let client = running.client { Text(client.name).font(.caption).foregroundStyle(.secondary) }
+          }
+          Spacer()
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(Format.clock(ms: Format.elapsedMs(since: running.startedAt, now: context.date)))
+              .font(.system(.title3, design: .rounded).monospacedDigit())
+          }
+        }
+        if let text = running.description, !text.isEmpty {
+          Text(text).font(.callout).foregroundStyle(.secondary)
+        }
+        let needsStopTime = running.forgotten || askingStopTime
+        HStack {
+          Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
+          Spacer()
+          if !needsStopTime { Button("Stop") { stop() }.disabled(store.busy) }
+        }
+        if needsStopTime { stopTimeControls(running) }
+      }
+    } else {
+      VStack(alignment: .leading, spacing: 4) {
+        Label("Not tracking", systemImage: "circle").font(.headline)
+        Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+
+  /// A forgotten timer asks when work really ended before stopping.
+  private func stopTimeControls(_ running: RunningTimer) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Label("Running for a long time. Forgot to stop?", systemImage: "exclamationmark.triangle.fill")
+        .font(.callout).foregroundStyle(.orange)
+      TextField("When did you stop? e.g. 17:30 (empty = now)", text: $stopTime)
+        .textFieldStyle(.roundedBorder)
+        .onSubmit { stop() }
+      HStack {
+        if askingStopTime && !running.forgotten { Button("Cancel") { askingStopTime = false } }
+        Spacer()
+        Button("Stop", action: stop).keyboardShortcut(.defaultAction)
+      }
+    }
+    .disabled(store.busy)
+  }
+
+  private var projectList: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(store.snapshot.running == nil ? "Start" : "Switch to").font(.caption).foregroundStyle(.secondary)
+      TextField("What are you working on? (optional)", text: $description)
+        .textFieldStyle(.roundedBorder)
+      if store.projects.isEmpty {
+        Text("No projects yet. Create one with `track project add`.").font(.callout).foregroundStyle(.secondary)
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 2) {
+            ForEach(store.projects) { project in
+              Button {
+                begin(project)
+              } label: {
+                ProjectRow(project: project, keyWidth: keyWidth, current: project.key == store.snapshot.running?.key)
+              }
+                .buttonStyle(.plain)
+            }
+          }
+        }
+        .frame(maxHeight: 220)
+      }
+    }
+    .disabled(store.busy)
+  }
+
+  /// Width of the key column: the longest key, so every title starts at the same x (callout monospaced ≈ 8 pt a character).
+  private var keyWidth: CGFloat {
+    CGFloat(store.projects.map(\.key.count).max() ?? 5) * 8
+  }
+
+  private var footer: some View {
+    HStack {
+      Button("Open dashboard") {
+        let url = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? "http://localhost:3000"
+        if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+      }
+      Spacer()
+      Button("Quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+    }
+    .buttonStyle(.link)
+  }
+
+  private func begin(_ project: ProjectInfo) {
+    let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+    Task {
+      await store.startTimer(project: project.key, description: text)
+      if store.message?.isError != true { description = "" }
+    }
+  }
+
+  private func stop() {
+    let at = stopTime
+    Task {
+      await store.stopTimer(at: at)
+      if store.message?.isError != true {
+        stopTime = ""
+        askingStopTime = false
+      }
+    }
+  }
+}
+
+/// Columns: dot | key (fixed width) | title (takes the rest) | client (fixed width, right aligned) | check.
+private struct ProjectRow: View {
+  let project: ProjectInfo
+  let keyWidth: CGFloat
+  let current: Bool
+  @State private var hovering = false
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(nsImage: dotImage(hex: project.client?.color, size: 9))
+        .frame(width: 9)
+      Text(project.key)
+        .font(.callout.monospaced())
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .frame(width: keyWidth, alignment: .leading)
+      Text(project.name)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Text(project.client?.name ?? "")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .frame(width: 90, alignment: .trailing)
+      Image(systemName: "checkmark")
+        .foregroundStyle(.secondary)
+        .opacity(current ? 1 : 0)
+        .frame(width: 12)
+    }
+    .padding(.vertical, 4)
+    .padding(.horizontal, 6)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5))
+    .contentShape(Rectangle())
+    .onHover { hovering = $0 }
+  }
+}

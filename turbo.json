@@ -6,6 +6,8 @@
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^build"], "inputs": ["src/**", "lib/**", "test/**", "package.json", "bunfig.toml"] },
     "db:generate": { "cache": false },
-    "install-bin": { "dependsOn": ["build"], "cache": false }
+    "install-bin": { "dependsOn": ["build"], "cache": false },
+    "build:app": { "cache": true },
+    "install-app": { "cache": false }
   }
 }

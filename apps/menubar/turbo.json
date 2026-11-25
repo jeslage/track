@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": { "inputs": ["Sources/**", "Tests/**", "Package.swift"] },
+    "test": { "inputs": ["Sources/**", "Tests/**", "Package.swift"] },
+    "build:app": { "inputs": ["Sources/**", "Resources/**", "Package.swift", "scripts/**"], "outputs": ["dist/**"] },
+    "install-app": { "cache": false }
+  }
+}

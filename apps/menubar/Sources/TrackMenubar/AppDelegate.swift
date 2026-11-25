@@ -1,0 +1,63 @@
+import AppKit
+import SwiftUI
+import TrackKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  let store = Store()
+  private(set) var statusItem: NSStatusItem!
+  private(set) var popover = NSPopover()
+  private var tick: Timer?
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    if let button = statusItem.button {
+      button.target = self
+      button.action = #selector(togglePopover)
+      button.sendAction(on: [.leftMouseUp])
+      button.imagePosition = .imageLeading
+      button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)  // no jitter while counting
+    }
+
+    let content = NSHostingController(rootView: MenuView(store: store))
+    content.sizingOptions = [.preferredContentSize]
+    popover.contentViewController = content
+    popover.behavior = .transient  // closes when you click elsewhere
+
+    store.onUpdate = { [weak self] in self?.updateLabel() }
+    // The label counts seconds; ticking is local (no process is spawned for it).
+    tick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.updateLabel() }
+    }
+    updateLabel()
+    store.start()
+    SelfTest.runIfRequested(self)
+  }
+
+  /// Idle: an empty circle. Running: the client's color dot, the elapsed time.
+  func updateLabel() {
+    guard let button = statusItem.button else { return }
+    if let running = store.snapshot.running {
+      let elapsed = Format.elapsedMs(since: running.startedAt)
+      button.image = dotImage(hex: running.client?.color)
+      button.title = " \(Format.clock(ms: elapsed))" + (running.forgotten ? " !" : "")
+    } else {
+      let failing = store.binaryMissing || store.message?.isError == true
+      let symbol = failing ? "exclamationmark.circle" : "circle"
+      let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "track")
+      image?.isTemplate = true  // follows light and dark menu bars
+      button.image = image
+      button.title = ""
+    }
+  }
+
+  @objc func togglePopover() {
+    if popover.isShown {
+      popover.performClose(nil)
+    } else if let button = statusItem.button {
+      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+      NSApp.activate(ignoringOtherApps: true)  // so the text fields can take focus
+      Task { await store.refresh() }
+    }
+  }
+}

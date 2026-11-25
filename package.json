@@ -16,6 +16,8 @@
     "test": "turbo run test",
     "db:generate": "turbo run db:generate --filter=@track/db",
     "install-bin": "turbo run install-bin --filter=@track/cli",
+    "build:menubar": "turbo run build:app --filter=@track/menubar",
+    "install-menubar": "turbo run install-app --filter=@track/menubar",
     "lint": "biome check .",
     "format": "biome check --write ."
   },

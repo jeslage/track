@@ -1,0 +1,31 @@
+import Foundation
+
+public enum Format {
+  /// A running clock: "03:20" under an hour, "1:05:09" from one hour on.
+  public static func clock(ms: Int) -> String {
+    let total = max(0, ms) / 1000
+    let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60)
+    return hours > 0 ? "\(hours):" + String(format: "%02d:%02d", minutes, seconds) : String(format: "%02d:%02d", minutes, seconds)
+  }
+
+  /// Same style as `track status`: "<1m", "45m", "1h 30m".
+  public static func long(ms: Int) -> String {
+    let minutes = max(0, ms) / 60_000
+    if minutes < 1 { return "<1m" }
+    let hours = minutes / 60
+    return hours > 0 ? "\(hours)h " + String(format: "%02d", minutes % 60) + "m" : "\(minutes)m"
+  }
+
+  /// "#f97316" → (r, g, b) in 0...1; nil for anything that isn't a 6 digit hex color.
+  public static func rgb(hex: String?) -> (r: Double, g: Double, b: Double)? {
+    guard var text = hex?.trimmingCharacters(in: .whitespaces) else { return nil }
+    if text.hasPrefix("#") { text.removeFirst() }
+    guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+    return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+  }
+
+  /// Elapsed milliseconds right now, from the start time, so the UI can tick without calling the CLI.
+  public static func elapsedMs(since start: Date, now: Date = Date()) -> Int {
+    max(0, Int(now.timeIntervalSince(start) * 1000))
+  }
+}
