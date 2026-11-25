@@ -22,5 +22,5 @@ export function Elapsed({ startedAt }: { startedAt: string }) {
   }, []);
 
   // Render nothing until mounted to avoid a server/client hydration mismatch.
-  return <span className="tabular-nums">{now === null ? "–:––:––" : format(now - start)}</span>;
+  return <span className="tabular-nums">{now === null ? "0:00:00" : format(now - start)}</span>;
 }

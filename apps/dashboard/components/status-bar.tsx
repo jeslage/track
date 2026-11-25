@@ -1,4 +1,5 @@
 import { ArrowsLeftRight } from "@phosphor-icons/react/dist/ssr";
+
 import { ClientBadge } from "@/components/client-badge";
 import { Elapsed } from "@/components/elapsed";
 import { PingDot } from "@/components/ping-dot";
@@ -12,7 +13,9 @@ import { getRunningTimers, getTrackableProjects } from "@/lib/data";
 /** Bottom bar on every page while a timer is running; renders nothing when idle. */
 export function StatusBar() {
   const [timer, ...others] = getRunningTimers();
+
   if (!timer) return null;
+
   return (
     <footer className="bg-background/95 sticky bottom-0 z-10 flex w-full h-16 items-center gap-3 border-t px-4 text-sm backdrop-blur">
       <div className="flex items-center gap-2 shrink-0">

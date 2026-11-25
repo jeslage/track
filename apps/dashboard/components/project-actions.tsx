@@ -40,7 +40,11 @@ import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@/lib/schemas";
 /** `Select` can't hold an empty value, so "move nowhere" travels as this and becomes "" in state. */
 const KEEP_NONE = "__none__";
 
-export type ManagedProject = EditableProject & { archived: boolean; entries: number; tracked?: string };
+export type ManagedProject = EditableProject & {
+  archived: boolean;
+  entries: number;
+  tracked?: string;
+};
 
 /**
  * Menu of a project: edit, archive or restore, delete. Deleting a project with entries first asks where its
@@ -62,14 +66,19 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
     .filter((t) => t.id !== project.id)
     .map((t) => ({ value: t.id, label: `${t.key} ${t.name}` }));
   const hasEntries = project.entries > 0;
-  const items = [{ value: KEEP_NONE, label: "Nowhere: delete the entries too" }, ...targets];
+
+  const items = [{ value: KEEP_NONE, label: "Nowhere" }, ...targets];
+
   const target = targets.find((t) => t.value === into);
   const entriesLabel = `${project.entries} ${project.entries === 1 ? "entry" : "entries"}`;
   const onOwnPage = pathname.toLowerCase() === `/projects/${project.key}`.toLowerCase();
 
   function archive() {
     startTransition(async () => {
-      const result = await archiveProjectAction({ id: project.id, archived: !project.archived });
+      const result = await archiveProjectAction({
+        id: project.id,
+        archived: !project.archived,
+      });
       if (result.ok) toast.success(result.data.message);
       else toast.error(result.error);
     });
@@ -77,7 +86,11 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
 
   function remove() {
     startTransition(async () => {
-      const result = await deleteProjectAction({ id: project.id, mergeInto: into, confirm: typed });
+      const result = await deleteProjectAction({
+        id: project.id,
+        mergeInto: into,
+        confirm: typed,
+      });
       if (!result.ok) return void setDeleteError(result.error);
       toast.success(result.data.message);
       setConfirmingDelete(false);
@@ -137,7 +150,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
               }}
             >
               <Field>
-                <FieldLabel htmlFor="move-entries-to">Move the entries to</FieldLabel>
+                <FieldLabel htmlFor="move-entries-to">Merge entries to</FieldLabel>
                 <Select
                   items={items}
                   value={into || KEEP_NONE}
@@ -159,14 +172,14 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
                 </Select>
                 <FieldDescription>
                   {target
-                    ? `The ${entriesLabel} and the directory links move to ${target.label}, then ${project.name} is deleted.`
+                    ? `The ${entriesLabel} and the directory links will get merged to ${target.label}, then ${project.name} is deleted.`
                     : `The ${entriesLabel} ${project.entries === 1 ? "is" : "are"} deleted together with ${project.name}.`}
                 </FieldDescription>
               </Field>
               {!into && (
                 <Field data-invalid={!!deleteError}>
                   <FieldLabel htmlFor="delete-confirm">
-                    Type <span className="font-mono">{DELETE_PROJECT_PHRASE}</span> to confirm
+                    Type <span className="font-mono border px-1 rounded-md">{DELETE_PROJECT_PHRASE}</span> to confirm
                   </FieldLabel>
                   <Input
                     id="delete-confirm"
@@ -189,7 +202,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
                 >
                   {target ? (
                     <>
-                      <ArrowsMerge data-icon="inline-start" /> Move to {target.label.split(" ")[0]} and delete
+                      <ArrowsMerge data-icon="inline-start" /> Merge to {target.label.split(" ")[0]} and delete
                     </>
                   ) : (
                     `Delete project and ${entriesLabel}`
@@ -225,7 +238,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
 export function AddProjectButton({ clientId }: { clientId?: string }) {
   const editor = useProjectEditor();
   return (
-    <Button variant="outline" size="sm" onClick={() => editor.add(clientId)}>
+    <Button size="sm" onClick={() => editor.add(clientId)}>
       <Plus data-icon="inline-start" /> Add project
     </Button>
   );

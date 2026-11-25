@@ -91,7 +91,7 @@ export function ClientActions({
 export function AddClientButton() {
   const editor = useClientEditor();
   return (
-    <Button variant="outline" size="sm" onClick={editor.add}>
+    <Button size="sm" onClick={editor.add}>
       <Plus data-icon="inline-start" /> Add client
     </Button>
   );

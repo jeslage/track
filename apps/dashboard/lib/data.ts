@@ -469,6 +469,22 @@ export function getTrackableProjects(): TrackableProject[] {
   return listProjects().map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
 }
 
+export type RecentProject = { key: string; name: string; client: string | null; color: string | null };
+
+/** The `limit` most recently started projects (not archived), newest first, one row per project. */
+export function getRecentProjects(limit = 5, now = new Date()): RecentProject[] {
+  const active = new Set(listProjects().map((p) => p.id));
+  const seen = new Set<string>();
+  const out: RecentProject[] = [];
+  for (const e of getEntries({}, now)) {
+    if (seen.has(e.projectId) || !active.has(e.projectId)) continue;
+    seen.add(e.projectId);
+    out.push({ key: e.key, name: e.project, client: e.client, color: e.clientColor });
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
 export type ClientChoice = { id: string; name: string; code: string | null };
 
 /** Clients for the project form's select. */

@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { AddClientButton, ClientActions } from "@/components/client-actions";
-import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
+import { ProjectKey } from "@/components/project-key";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { clientSlug, getClientTree } from "@/lib/data";
 
@@ -24,9 +25,9 @@ export default function Page() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-px">Key</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Code</TableHead>
-                <TableHead className="text-right">Projects</TableHead>
+                <TableHead className="w-px text-right">Projects</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -34,9 +35,21 @@ export default function Page() {
               {clients.map((c) => (
                 <TableRow key={c.id ?? "none"}>
                   <TableCell>
-                    <ClientBadge name={c.name} color={c.color} href={c.id ? `/clients/${clientSlug(c)}` : null} />
+                    {c.code ? (
+                      <ProjectKey value={c.code} color={c.color} />
+                    ) : (
+                      <span className="text-muted-foreground">–</span>
+                    )}
                   </TableCell>
-                  <TableCell>{c.code ?? "–"}</TableCell>
+                  <TableCell>
+                    {c.id ? (
+                      <Link href={`/clients/${clientSlug(c)}`} className="underline-offset-4 hover:underline">
+                        {c.name}
+                      </Link>
+                    ) : (
+                      c.name
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">{c.projects.length}</TableCell>
                   <TableCell className="text-right">{c.id && <ClientActions client={{ ...c, id: c.id }} />}</TableCell>
                 </TableRow>

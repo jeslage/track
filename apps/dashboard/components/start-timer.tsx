@@ -1,20 +1,73 @@
 import { Play } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import { ProjectKey } from "@/components/project-key";
+import { ProjectTimerButton } from "@/components/project-timer-button";
+import { StopTimerButton } from "@/components/stop-timer-button";
 import { TimerDialog } from "@/components/timer-dialog";
 import { Button } from "@/components/ui/button";
-import { getRunningTimers, getTrackableProjects } from "@/lib/data";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { getRecentProjects, getRunningTimers, getTrackableProjects } from "@/lib/data";
 
-/** "Start timer" button for the sidebar; renders nothing while a timer runs (the status bar has Switch and Stop). */
+/**
+ * Sidebar card with the last few projects for one-click timers, plus a large "Start timer" button, or "Stop" while one runs.
+ * The running project shows Stop; the others start (or switch to) their timer.
+ */
 export function StartTimer() {
-  if (getRunningTimers().length > 0) return null;
+  const running = getRunningTimers()[0];
+  const recent = getRecentProjects(3);
+
   return (
-    <TimerDialog
-      mode="start"
-      projects={getTrackableProjects()}
-      trigger={
-        <Button className="w-full">
-          <Play data-icon="inline-start" /> Start timer
-        </Button>
-      }
-    />
+    <Card size="sm" className="gap-2">
+      {recent.length > 0 && (
+        <CardHeader>
+          <CardDescription className="text-xs">Recent projects</CardDescription>
+        </CardHeader>
+      )}
+      <CardContent className="space-y-3">
+        {recent.length > 0 && (
+          <ul className="space-y-2">
+            {recent.map((p) => (
+              <li key={p.key} className="flex items-center gap-2">
+                <Link
+                  href={`/projects/${p.key}`}
+                  title={p.name}
+                  className="group/recent flex min-w-0 flex-1 items-center gap-2"
+                >
+                  <ProjectKey value={p.key} color={p.color} className="w-14 shrink-0 whitespace-nowrap text-center" />
+                  <span className="min-w-0 flex-1 truncate text-xs underline-offset-2 group-hover/recent:underline">
+                    {p.name}
+                  </span>
+                </Link>
+                <ProjectTimerButton
+                  size="icon-xs"
+                  variant={running?.key === p.key ? "destructive" : "default"}
+                  project={p}
+                  running={running}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {running ? (
+          <StopTimerButton
+            id={running.id}
+            forgotten={running.forgotten}
+            label={`${running.key} ${running.project}`}
+            size="default"
+            className="w-full"
+          />
+        ) : (
+          <TimerDialog
+            mode="start"
+            projects={getTrackableProjects()}
+            trigger={
+              <Button className="w-full">
+                <Play data-icon="inline-start" /> Start timer
+              </Button>
+            }
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }

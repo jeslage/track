@@ -16,32 +16,38 @@ const DATE: Intl.DateTimeFormatOptions = {
 };
 
 /**
- * Timers as a table. `showProject` adds a project column linking to the project page;
- * `editable` adds a row menu (edit, delete) that needs the layout's `EntryEditorProvider`.
+ * Timers as a table: the optional Project column, Date, Time, Duration, the optional Client column, Description (takes
+ * the leftover width) and Tags. `showProject` adds a project column linking to the project page, `showClient` a client
+ * column; `editable` adds a row menu (edit, delete) that needs the layout's `EntryEditorProvider`.
  */
 export function EntriesTable({
   entries,
   showProject = false,
+  showClient = false,
   editable = false,
   empty = "No timers yet.",
 }: {
   entries: TimerEntry[];
   showProject?: boolean;
+  showClient?: boolean;
   editable?: boolean;
   empty?: string;
 }) {
-  if (entries.length === 0) return <p className="text-muted-foreground text-sm">{empty}</p>;
+  if (entries.length === 0) {
+    return <p className="text-muted-foreground text-sm">{empty}</p>;
+  }
+
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          {showProject && <TableHead>Project</TableHead>}
+          {showProject && <TableHead className="w-px">Project</TableHead>}
+          <TableHead className="w-px">Date</TableHead>
+          <TableHead className="w-px">Time</TableHead>
+          <TableHead className="w-px text-right">Duration</TableHead>
+          {showClient && <TableHead className="w-px">Client</TableHead>}
           <TableHead>Description</TableHead>
-          {showProject && <TableHead>Client</TableHead>}
-          <TableHead>Tags</TableHead>
-          <TableHead>Date</TableHead>
-          <TableHead>Time</TableHead>
-          <TableHead className="text-right">Duration</TableHead>
+          <TableHead className="w-px">Tags</TableHead>
           {editable && <TableHead className="w-10" />}
         </TableRow>
       </TableHeader>
@@ -56,10 +62,15 @@ export function EntriesTable({
                 </Link>
               </TableCell>
             )}
-
-            <TableCell className="max-w-xs truncate">{e.description ?? "–"}</TableCell>
-
-            {showProject && (
+            <TableCell>{new Date(e.startedAt).toLocaleDateString("en-GB", DATE)}</TableCell>
+            <TableCell className="tabular-nums">
+              {clock(e.startedAt)} – {e.endedAt ? clock(e.endedAt) : "now"}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {e.running && <PingDot className="mr-2 inline-flex" />}
+              {formatDuration(e.durationMs)}
+            </TableCell>
+            {showClient && (
               <TableCell>
                 {e.client ? (
                   <ClientBadge
@@ -72,22 +83,13 @@ export function EntriesTable({
                 )}
               </TableCell>
             )}
+            <TableCell className="max-w-0 truncate">{e.description ?? "–"}</TableCell>
             <TableCell className="space-x-1">
               {e.tags.map((tag) => (
                 <Badge key={tag} variant="outline">
                   {tag}
                 </Badge>
               ))}
-            </TableCell>
-            <TableCell>{new Date(e.startedAt).toLocaleDateString("en-GB", DATE)}</TableCell>
-
-            <TableCell className="tabular-nums">
-              {clock(e.startedAt)} – {e.endedAt ? clock(e.endedAt) : "now"}
-            </TableCell>
-
-            <TableCell className="text-right tabular-nums">
-              {e.running && <PingDot className="mr-2 inline-flex" />}
-              {formatDuration(e.durationMs)}
             </TableCell>
             {editable && (
               <TableCell className="text-right">

@@ -15,20 +15,29 @@ export function ProjectTimerButton({
   ...style
 }: TimerButtonStyle & {
   project: { key: string; name: string };
-  /** The running timer (`getRunningTimers()[0]`), if any. */
   running?: RunningTimer;
   archived?: boolean;
 }) {
   const label = `${project.key} ${project.name}`;
+
   if (running?.key === project.key) {
     return <StopTimerButton id={running.id} forgotten={running.forgotten} label={label} {...style} />;
   }
+
   if (archived) return null;
+
   return (
     <StartTimerButton
       projectKey={project.key}
       label={label}
-      running={running ? { forgotten: running.forgotten, label: `${running.key} ${running.project}` } : null}
+      running={
+        running
+          ? {
+              forgotten: running.forgotten,
+              label: `${running.key} ${running.project}`,
+            }
+          : null
+      }
       {...style}
     />
   );

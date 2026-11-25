@@ -1,8 +1,7 @@
-import { formatDuration } from "@track/core";
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { PageHeader } from "@/components/page-header";
-import { AddProjectButton, ProjectActions } from "@/components/project-actions";
+import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
@@ -30,12 +29,12 @@ export default function Page() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Key</TableHead>
+                <TableHead className="w-px">Key</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Client</TableHead>
-                <TableHead>Tags</TableHead>
-                <TableHead className="text-right">Entries</TableHead>
-                <TableHead className="w-20" />
+                <TableHead className="w-px">Client</TableHead>
+                <TableHead className="w-px">Tags</TableHead>
+                <TableHead className="w-px text-right">Entries</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -47,7 +46,9 @@ export default function Page() {
                     </Link>
                   </TableCell>
                   <TableCell>
-                    {p.name}
+                    <Link href={`/projects/${p.key}`} className="underline-offset-4 hover:underline">
+                      {p.name}
+                    </Link>
                     {p.archived && (
                       <Badge variant="secondary" className="ml-2">
                         archived
@@ -70,11 +71,7 @@ export default function Page() {
                   </TableCell>
                   <TableCell className="text-right">{p.entries}</TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} />
-
-                      <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
-                    </div>
+                    <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />
                   </TableCell>
                 </TableRow>
               ))}

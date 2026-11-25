@@ -7,9 +7,18 @@ import { linkButton } from "@/lib/link-button";
 import type { Period } from "@/lib/period";
 
 /** Week/Month toggle with prev, next and "today" links. The state lives in the URL (`?range=&date=`). */
-export function PeriodNav({ period, path = "/" }: { period: Period; path?: string }) {
+export function PeriodNav({
+  period,
+  path = "/",
+  extra = {},
+}: {
+  period: Period;
+  path?: string;
+  /** Other search params to keep (e.g. `tab`). */
+  extra?: Record<string, string>;
+}) {
   const href = (range: string, date?: string) => {
-    const qs = new URLSearchParams({ range });
+    const qs = new URLSearchParams({ ...extra, range });
     if (date) qs.set("date", date);
     return `${path}?${qs}`;
   };

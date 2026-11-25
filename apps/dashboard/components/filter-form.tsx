@@ -7,9 +7,19 @@ import { Controller, useForm } from "react-hook-form";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { FilterOptions } from "@/lib/data";
-import { type HistoryFilters, type HistoryFiltersInput, historyFilters } from "@/lib/schemas";
+import {
+  type HistoryFilters,
+  type HistoryFiltersInput,
+  historyFilters,
+} from "@/lib/schemas";
 
 const ALL = "all"; // a select item needs a non-empty value; "" in the form means "no filter"
 
@@ -32,9 +42,12 @@ export function FilterForm({
   // Keep the form in step with the URL (back/forward, reset links).
   useEffect(() => form.reset(defaults), [defaults, form]);
 
-  const rangeError = form.formState.errors.from?.message ?? form.formState.errors.to?.message;
+  const rangeError =
+    form.formState.errors.from?.message ?? form.formState.errors.to?.message;
   const client = form.watch("client");
-  const projects = options.projects.filter((p) => !client || p.clientSlug === client);
+  const projects = options.projects.filter(
+    (p) => !client || p.clientSlug === client,
+  );
 
   function onSubmit(values: HistoryFilters) {
     const qs = new URLSearchParams();
@@ -43,7 +56,11 @@ export function FilterForm({
     router.push(s ? `${path}?${s}` : path);
   }
 
-  const select = (name: "client" | "project", label: string, choices: { value: string; label: string }[]) => {
+  const select = (
+    name: "client" | "project",
+    label: string,
+    choices: { value: string; label: string }[],
+  ) => {
     const items = [{ value: ALL, label: "All" }, ...choices];
     return (
       <Controller
@@ -60,7 +77,11 @@ export function FilterForm({
                 if (name === "client") form.setValue("project", "");
               }}
             >
-              <SelectTrigger id={name} className="w-full" aria-invalid={fieldState.invalid}>
+              <SelectTrigger
+                id={name}
+                className="w-full"
+                aria-invalid={fieldState.invalid}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -79,7 +100,11 @@ export function FilterForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-wrap items-start gap-4" noValidate>
+    <form
+      onSubmit={form.handleSubmit(onSubmit)}
+      className="flex flex-wrap items-start gap-4"
+      noValidate
+    >
       <Field className="w-auto" data-invalid={Boolean(rangeError)}>
         <FieldLabel htmlFor="date-range">Date range</FieldLabel>
         <DateRangePicker
@@ -105,7 +130,7 @@ export function FilterForm({
         "Project",
         projects.map((p) => ({ value: p.key, label: `${p.key} ${p.name}` })),
       )}
-      <div className="flex gap-2 pt-[22px]">
+      <div className="flex gap-2 self-end">
         <Button type="submit">Apply</Button>
         <Button type="button" variant="ghost" onClick={() => router.push(path)}>
           Reset

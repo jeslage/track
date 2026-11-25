@@ -27,6 +27,12 @@ export const periodParams = z.object({
   date: isoDate.optional(),
 });
 
+/** `?tab=` of the client and project detail pages. */
+export const clientTabs = ["overview", "projects", "timers", "reports"] as const;
+export const projectTabs = ["overview", "timers"] as const;
+export const clientTabParam = z.enum(clientTabs).catch("overview");
+export const projectTabParam = z.enum(projectTabs).catch("overview");
+
 /** `?page=` on its own, for pages without filters. */
 export const pageParams = z.object({ page: z.coerce.number().int().min(1).default(1) });
 

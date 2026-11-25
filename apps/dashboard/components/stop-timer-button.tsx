@@ -29,7 +29,9 @@ export function StopTimerButton({
   label,
   size = "icon-sm",
   variant = "destructive",
+  className,
 }: TimerButtonStyle & {
+  className?: string;
   id: string;
   forgotten: boolean;
   label: string;
@@ -57,6 +59,7 @@ export function StopTimerButton({
     <Button
       variant={variant}
       size={size}
+      className={className}
       aria-label={`Stop ${label}`}
       title={`Stop ${label}`}
       disabled={pending}

@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Buildings,
-  FileText,
-  FolderSimple,
-  SquaresFour,
-  Timer,
-} from "@phosphor-icons/react";
+import { Buildings, FileText, FolderSimple, SquaresFour, Timer } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -57,11 +51,7 @@ export function AppSidebar({ children }: { children?: ReactNode }) {
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
                     render={<Link href={href} />}
-                    isActive={
-                      href === "/"
-                        ? pathname === "/"
-                        : pathname === href || pathname.startsWith(`${href}/`)
-                    }
+                    isActive={href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)}
                     className={ITEM}
                   >
                     <Icon />
