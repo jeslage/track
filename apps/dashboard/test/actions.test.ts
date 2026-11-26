@@ -1,0 +1,230 @@
+import { expect, mock, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
+process.env.TRACK_MIN_SECONDS = "0"; // keep even instant timers, so stop and switch report "Stopped"
+
+// Server actions run for real (schemas, core, a temp database); only the two Next-only imports are replaced.
+const revalidated: unknown[][] = [];
+mock.module("server-only", () => ({}));
+mock.module("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidated.push(args) }));
+
+const core = await import("@track/core");
+const { toLocalInput } = await import("@/lib/local-time");
+const timer = await import("@/lib/actions/timer");
+const entriesActions = await import("@/lib/actions/entries");
+const clientsActions = await import("@/lib/actions/clients");
+const projectsActions = await import("@/lib/actions/projects");
+type ActionResult<T> = import("@/lib/action-result").ActionResult<T>;
+
+/** The data of a successful result; a failure fails the test with the action's message. */
+function ok<T>(result: ActionResult<T>): T {
+  if (!result.ok) throw new Error(`action failed: ${result.error}`);
+  return result.data;
+}
+function failed<T>(result: ActionResult<T>) {
+  if (result.ok) throw new Error("action should have failed");
+  return result;
+}
+
+const makeClient = async (name: string, code: string) => {
+  ok(await clientsActions.createClientAction({ name, code, color: "", notes: "" }));
+  const client = core.findClient(name);
+  if (!client) throw new Error("client missing");
+  return client;
+};
+const makeProject = async (name: string, client = "", planned = "") => {
+  const { key } = ok(await projectsActions.createProjectAction({ name, client, tags: "", planned }));
+  const project = core.findProjectByName(key);
+  if (!project) throw new Error("project missing");
+  return { project, key };
+};
+
+test("invalid input gives field errors, a broken rule gives its message, and neither refreshes the pages", async () => {
+  revalidated.length = 0;
+  const invalid = failed(await clientsActions.createClientAction({ name: "", code: "", color: "", notes: "" }));
+  expect(invalid.fieldErrors?.name).toBe("Enter a name");
+
+  const rule = failed(await timer.startTimer({ project: "No such project", description: "" }));
+  expect(rule.error).toBe("No project 'No such project'.");
+  expect(revalidated).toEqual([]);
+});
+
+test("a successful action refreshes the whole layout", async () => {
+  revalidated.length = 0;
+  await makeClient("Refresh client", "RF");
+  expect(revalidated).toEqual([["/", "layout"]]);
+});
+
+test("clients: create, reject a duplicate, change the code (the page slug follows), delete keeps projects", async () => {
+  const created = ok(await clientsActions.createClientAction({ name: "Acme Co", code: "ac", color: "", notes: "" }));
+  expect(created.message).toBe("Added Acme Co");
+  expect(created.slug).toBe("AC");
+
+  expect(
+    failed(await clientsActions.createClientAction({ name: "acme co", code: "", color: "", notes: "" })).error,
+  ).toContain("already exists");
+
+  const client = core.findClient("Acme Co");
+  if (!client) throw new Error("client missing");
+  const updated = ok(
+    await clientsActions.updateClientAction({ id: client.id, name: "Acme Co", code: "ACM", color: "", notes: "vip" }),
+  );
+  expect(updated.slug).toBe("ACM");
+  expect(core.findClient("Acme Co")?.notes).toBe("vip");
+
+  const { key } = await makeProject("Acme site", client.id);
+  expect(key).toBe("ACM-1");
+  expect(ok(await clientsActions.deleteClientAction({ id: client.id })).message).toBe(
+    "Removed client, 1 project now without client",
+  );
+  expect(core.findProjectByName("Acme site")?.clientId).toBeNull();
+});
+
+test("projects: planned days, moving to a client changes the key, archive and restore", async () => {
+  const client = await makeClient("Planned client", "PL");
+  const { project, key } = await makeProject("Budgeted", "", "5d");
+  expect(key).toMatch(/^INT-\d+$/);
+  expect(core.getProject(project.id)?.plannedMinutes).toBe(5 * 8 * 60);
+
+  const moved = ok(
+    await projectsActions.updateProjectAction({
+      id: project.id,
+      name: "Budgeted",
+      client: client.id,
+      tags: "a, b",
+      planned: "7:30",
+    }),
+  );
+  expect(moved.key).toBe("PL-1");
+  expect(core.getProject(project.id)?.plannedMinutes).toBe(450);
+  expect(core.getProject(project.id)?.tags).toEqual(["a", "b"]);
+
+  expect(ok(await projectsActions.archiveProjectAction({ id: project.id, archived: true })).message).toBe(
+    "Archived Budgeted",
+  );
+  expect(core.getProject(project.id)?.archived).not.toBeNull();
+  ok(await projectsActions.archiveProjectAction({ id: project.id, archived: false }));
+  expect(core.getProject(project.id)?.archived).toBeNull();
+
+  expect(
+    failed(await projectsActions.createProjectAction({ name: "Bad", client: "", tags: "", planned: "soon" }))
+      .fieldErrors?.planned,
+  ).toBeTruthy();
+});
+
+test("timer: start, refuse a second start, stale stop, switch, stop", async () => {
+  const a = await makeProject("Timer A");
+  const b = await makeProject("Timer B");
+  const leftover = core.runningEntry();
+  if (leftover) core.finishEntry(leftover.id, new Date());
+
+  expect(ok(await timer.startTimer({ project: a.key, description: "first" })).message).toContain(a.key);
+  const running = core.runningEntry();
+  expect(running?.description).toBe("first");
+  expect(failed(await timer.startTimer({ project: b.key, description: "" })).error).toContain("Already tracking");
+
+  expect(failed(await timer.stopTimer({ id: "stale-id", at: "" })).error).toBe("That timer is no longer running.");
+
+  const switched = ok(await timer.switchTimer({ project: b.key, description: "", at: "" }));
+  expect(switched.message).toContain(`Stopped ${a.key}`);
+  expect(switched.message).toContain(`Tracking ${b.key}`);
+  expect(core.runningEntry()?.projectId).toBe(b.project.id);
+
+  const now = core.runningEntry();
+  if (!now) throw new Error("nothing running");
+  expect(ok(await timer.stopTimer({ id: now.id, at: "" })).message).toContain(`Stopped ${b.key}`);
+  expect(core.runningEntry()).toBeUndefined();
+});
+
+test("entries: add, an untouched edit keeps its seconds, edit, delete and undo", async () => {
+  const { project, key } = await makeProject("Entry project");
+  const added = ok(
+    await entriesActions.addEntryAction({
+      project: key,
+      description: "wrote",
+      tags: "x",
+      start: "2026-01-05T09:00",
+      end: "2026-01-05T10:30",
+    }),
+  );
+  expect(added.message).toBe(`Added 1h 30m to ${key} Entry project`);
+
+  // An entry with seconds: opening the form and saving without changes must not move it.
+  const withSeconds = core.addEntry({
+    projectId: project.id,
+    description: "",
+    startedAt: new Date(2026, 0, 6, 9, 0, 37),
+    endedAt: new Date(2026, 0, 6, 10, 0, 12),
+  });
+  const form = {
+    id: withSeconds.id,
+    project: key,
+    description: "",
+    tags: "",
+    start: toLocalInput(withSeconds.startedAt),
+    end: toLocalInput(withSeconds.endedAt as string),
+  };
+  expect(ok(await entriesActions.editEntryAction(form)).message).toBe("Nothing changed");
+  expect(core.getEntry(withSeconds.id)?.startedAt).toBe(withSeconds.startedAt);
+
+  expect(ok(await entriesActions.editEntryAction({ ...form, description: "now described" })).message).toBe(
+    `Updated ${key} Entry project`,
+  );
+  const edited = core.getEntry(withSeconds.id);
+  expect(edited?.description).toBe("now described");
+  expect(edited?.startedAt).toBe(withSeconds.startedAt);
+
+  expect(failed(await entriesActions.editEntryAction({ ...form, end: "" })).error).toBeTruthy(); // finished entries need an end
+
+  expect(ok(await entriesActions.deleteEntryAction({ id: withSeconds.id })).message).toContain("Deleted");
+  expect(core.getEntry(withSeconds.id)).toBeUndefined();
+  expect(ok(await entriesActions.restoreEntryAction({ id: withSeconds.id })).message).toBe("Restored 59m");
+  expect(core.getEntry(withSeconds.id)).toBeDefined();
+  expect(failed(await entriesActions.restoreEntryAction({ id: "missing" })).error).toBe("That entry doesn't exist.");
+});
+
+test("deleting a project: entries need the typed phrase, a merge target needs nothing", async () => {
+  const doomed = await makeProject("Doomed project");
+  const keeper = await makeProject("Keeper project");
+  const entry = core.addEntry({
+    projectId: doomed.project.id,
+    startedAt: new Date(2026, 0, 7, 9, 0),
+    endedAt: new Date(2026, 0, 7, 10, 0),
+  });
+
+  const noPhrase = failed(
+    await projectsActions.deleteProjectAction({ id: doomed.project.id, mergeInto: "", confirm: "yes please" }),
+  );
+  expect(noPhrase.error).toBe('Type "delete project" to confirm.');
+  expect(core.getProject(doomed.project.id)?.deletedAt).toBeNull();
+
+  const merged = ok(
+    await projectsActions.deleteProjectAction({ id: doomed.project.id, mergeInto: keeper.project.id, confirm: "" }),
+  );
+  expect(merged.mergedInto).toBe(keeper.key);
+  expect(core.getEntry(entry.id)?.projectId).toBe(keeper.project.id);
+  expect(core.findProjectByName("Doomed project")).toBeUndefined();
+
+  const withEntries = await makeProject("Deleted with entries");
+  core.addEntry({
+    projectId: withEntries.project.id,
+    startedAt: new Date(2026, 0, 8, 9, 0),
+    endedAt: new Date(2026, 0, 8, 10, 0),
+  });
+  const gone = ok(
+    await projectsActions.deleteProjectAction({
+      id: withEntries.project.id,
+      mergeInto: "",
+      confirm: "  Delete Project ",
+    }),
+  );
+  expect(gone.message).toBe("Deleted Deleted with entries and its 1 entry");
+
+  const empty = await makeProject("Empty project");
+  expect(
+    ok(await projectsActions.deleteProjectAction({ id: empty.project.id, mergeInto: "", confirm: "" })).message,
+  ).toBe("Removed Empty project");
+});
