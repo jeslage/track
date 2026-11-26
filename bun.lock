@@ -89,6 +89,18 @@
         "drizzle-kit": "^0.31.11",
       },
     },
+    "packages/server": {
+      "name": "@track/server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@track/core": "workspace:*",
+        "@track/db": "workspace:*",
+        "@track/sync": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+      },
+    },
     "packages/sync": {
       "name": "@track/sync",
       "version": "0.1.0",
@@ -419,6 +431,8 @@
     "@track/db": ["@track/db@workspace:packages/db"],
 
     "@track/menubar": ["@track/menubar@workspace:apps/menubar"],
+
+    "@track/server": ["@track/server@workspace:packages/server"],
 
     "@track/sync": ["@track/sync@workspace:packages/sync"],
 
