@@ -2,6 +2,7 @@ import { type Entry, entries, getDb } from "@track/db";
 import { and, desc, eq, gte, isNull, like, lt } from "drizzle-orm";
 import { normalizeTags, TrackError } from "./errors";
 import { getProject, type ProjectWithClient, projectLabel } from "./projects";
+import { insertRow, softDelete, updateRow } from "./store";
 
 export type EntryWithProject = Entry & { project: ProjectWithClient };
 
@@ -39,17 +40,13 @@ export function startEntry(input: {
   assertTrackable(input.projectId);
   const running = runningEntry();
   if (running) throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`);
-  return getDb()
-    .insert(entries)
-    .values({
-      projectId: input.projectId,
-      description: input.description || null,
-      startedAt: input.startedAt.toISOString(),
-      branch: input.branch ?? null,
-      tags: normalizeTags(input.tags),
-    })
-    .returning()
-    .get();
+  return insertRow(entries, {
+    projectId: input.projectId,
+    description: input.description || null,
+    startedAt: input.startedAt.toISOString(),
+    branch: input.branch ?? null,
+    tags: normalizeTags(input.tags),
+  });
 }
 
 /** A finished entry added by hand, e.g. `track add 1h30`. */
@@ -68,18 +65,14 @@ export function addEntry(input: {
     throw new TrackError(
       `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
     );
-  return getDb()
-    .insert(entries)
-    .values({
-      projectId: input.projectId,
-      description: input.description || null,
-      startedAt: input.startedAt.toISOString(),
-      endedAt: input.endedAt.toISOString(),
-      tags: normalizeTags(input.tags),
-      source: "manual",
-    })
-    .returning()
-    .get();
+  return insertRow(entries, {
+    projectId: input.projectId,
+    description: input.description || null,
+    startedAt: input.startedAt.toISOString(),
+    endedAt: input.endedAt.toISOString(),
+    tags: normalizeTags(input.tags),
+    source: "manual",
+  });
 }
 
 /** A timer running longer than this is probably forgotten: $TRACK_FORGOTTEN_HOURS, default 10. */
@@ -123,11 +116,11 @@ export function updateEntry(
   if (set.endedAt && !current.endedAt) throw new TrackError("This entry is still running. Stop it first.");
   assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
   const values = set.tags ? { ...set, tags: normalizeTags(set.tags) } : set;
-  return getDb().update(entries).set(values).where(eq(entries.id, id)).returning().get();
+  return updateRow(entries, id, values);
 }
 
 export function deleteEntry(id: string) {
-  getDb().update(entries).set({ deletedAt: new Date().toISOString() }).where(eq(entries.id, id)).run();
+  softDelete(entries, id);
 }
 
 /** Undoes `deleteEntry`. A deleted running timer can't come back while another one runs. */
@@ -138,7 +131,7 @@ export function restoreEntry(id: string): Entry {
   if (!current.deletedAt) return current;
   const running = current.endedAt ? undefined : runningEntry();
   if (running) throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`);
-  return db.update(entries).set({ deletedAt: null }).where(eq(entries.id, id)).returning().get();
+  return updateRow(entries, id, { deletedAt: null }, db);
 }
 
 export function stopEntry(id: string, endedAt: Date): Entry {
@@ -151,7 +144,7 @@ export function stopEntry(id: string, endedAt: Date): Entry {
   if (current.endedAt) throw new TrackError("That timer is already stopped.");
   assertOrdered(current.startedAt, endedAt.toISOString());
   if (endedAt.getTime() > Date.now() + 1000) throw new TrackError("The stop time is in the future.");
-  return getDb().update(entries).set({ endedAt: endedAt.toISOString() }).where(eq(entries.id, id)).returning().get();
+  return updateRow(entries, id, { endedAt: endedAt.toISOString() });
 }
 
 /** Stops an entry; one shorter than `minEntryMs()` is deleted instead (an accidental start). */

@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
 import { TrackError } from "./errors";
 import { internalPrefix, nextProjectNumber } from "./projects";
+import { insertRow, softDelete, updateRow } from "./store";
 
 export const listClients = (): Client[] =>
   getDb().select().from(clients).where(isNull(clients.deletedAt)).orderBy(clients.name).all();
@@ -82,11 +83,7 @@ export function createClient(input: { name: string; code?: string; color?: strin
     const error = validateClientColor(color);
     if (error) throw new TrackError(error);
   } else color = suggestClientColor();
-  return getDb()
-    .insert(clients)
-    .values({ name, code, color, notes: input.notes?.trim() || null })
-    .returning()
-    .get();
+  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null });
 }
 
 /** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
@@ -113,7 +110,7 @@ export function updateClient(id: string, set: Partial<Pick<Client, "name" | "cod
     values.color = color;
   }
   if (typeof set.notes === "string") values.notes = set.notes.trim() || null;
-  return getDb().update(clients).set(values).where(eq(clients.id, id)).returning().get();
+  return updateRow(clients, id, values);
 }
 
 export const clientProjectCount = (id: string): number =>
@@ -128,10 +125,6 @@ export function removeClient(id: string) {
   if (!activeClient(id)) throw new TrackError("That client doesn't exist.");
   const db = getDb();
   const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();
-  for (const p of moving)
-    db.update(projects)
-      .set({ clientId: null, number: nextProjectNumber(null) })
-      .where(eq(projects.id, p.id))
-      .run();
-  db.update(clients).set({ deletedAt: new Date().toISOString() }).where(eq(clients.id, id)).run();
+  for (const p of moving) updateRow(projects, p.id, { clientId: null, number: nextProjectNumber(null) });
+  softDelete(clients, id);
 }

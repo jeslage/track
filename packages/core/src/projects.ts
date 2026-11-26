@@ -1,6 +1,7 @@
 import { type Client, clients, entries, getDb, type Project, projectPaths, projects } from "@track/db";
-import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { normalizeTags, TrackError } from "./errors";
+import { insertRow, softDelete, updateRow, updateWhere } from "./store";
 
 export type ProjectWithClient = Project & { client: Client | null };
 
@@ -141,18 +142,14 @@ export function createProject(input: {
   const name = checkedProjectName(input.name);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId);
-  return getDb()
-    .insert(projects)
-    .values({
-      name,
-      number: nextProjectNumber(input.clientId ?? null),
-      slug: input.slug ?? null,
-      clientId: input.clientId ?? null,
-      tags: normalizeTags(input.tags),
-      plannedMinutes,
-    })
-    .returning()
-    .get();
+  return insertRow(projects, {
+    name,
+    number: nextProjectNumber(input.clientId ?? null),
+    slug: input.slug ?? null,
+    clientId: input.clientId ?? null,
+    tags: normalizeTags(input.tags),
+    plannedMinutes,
+  });
 }
 
 export function updateProject(
@@ -170,7 +167,7 @@ export function updateProject(
     set.clientId !== undefined &&
     set.clientId !== db.select().from(projects).where(eq(projects.id, id)).get()?.clientId;
   const values = moved ? { ...set, number: nextProjectNumber(set.clientId ?? null) } : set;
-  return db.update(projects).set(values).where(eq(projects.id, id)).returning().get();
+  return updateRow(projects, id, values, db);
 }
 
 /** Idempotent. Throws if the link isn't there afterwards (e.g. a stale unique index on `path` swallowed the insert). */
@@ -220,12 +217,9 @@ export function removeProject(id: string, options: { withEntries?: boolean } = {
   const now = new Date().toISOString();
   getDb().transaction((tx) => {
     if (n)
-      tx.update(entries)
-        .set({ deletedAt: now })
-        .where(and(eq(entries.projectId, id), isNull(entries.deletedAt)))
-        .run();
+      updateWhere(entries, and(eq(entries.projectId, id), isNull(entries.deletedAt)) as SQL, { deletedAt: now }, tx);
     tx.delete(projectPaths).where(eq(projectPaths.projectId, id)).run();
-    tx.update(projects).set({ deletedAt: now }).where(eq(projects.id, id)).run();
+    softDelete(projects, id, now, tx);
   });
 }
 
@@ -235,10 +229,10 @@ export function mergeProjects(from: string, into: string) {
   if (!activeProject(from) || !activeProject(into)) throw new TrackError("That project doesn't exist.");
   const db = getDb();
   db.transaction((tx) => {
-    tx.update(entries).set({ projectId: into }).where(eq(entries.projectId, from)).run();
+    updateWhere(entries, eq(entries.projectId, from), { projectId: into }, tx);
     for (const path of pathsOf(from))
       tx.insert(projectPaths).values({ projectId: into, path }).onConflictDoNothing().run();
     tx.delete(projectPaths).where(eq(projectPaths.projectId, from)).run();
-    tx.update(projects).set({ deletedAt: new Date().toISOString() }).where(eq(projects.id, from)).run();
+    softDelete(projects, from, undefined, tx);
   });
 }
