@@ -97,6 +97,8 @@ export const rejectReason = z.enum([
   "forbidden",
   /** The project it is tracked on isn't known to the server. */
   "missing_parent",
+  /** It can't be right: it ends before it starts, or starts in the future. */
+  "invalid",
 ]);
 export type RejectReason = z.infer<typeof rejectReason>;
 

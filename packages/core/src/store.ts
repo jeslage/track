@@ -165,12 +165,41 @@ export function rekey(table: typeof clients | typeof projects, from: string, to:
   );
 }
 
-/** Every row needs pushing again (a client moving to another server). Not an edit: times stay as they are. */
+/**
+ * Every row needs pushing again (a client moving to another server): no number, and no owner either, since the new
+ * server has its own user and organization. Not an edit: times stay as they are.
+ */
 export function markAllDirty(db: Db = getDb()) {
   for (const table of [clients, projects, entries] as const) {
     const t = asEntries(table);
     db.update(t)
-      .set({ serverSeq: null, updatedAt: sql`${t.updatedAt}` })
+      .set({
+        serverSeq: null,
+        orgId: null,
+        ...(table === entries ? { userId: null } : {}),
+        updatedAt: sql`${t.updatedAt}`,
+      })
       .run();
   }
+}
+
+/**
+ * Moves projects to numbers no project has (negative, one each), so a set of renumberings can be applied one row at
+ * a time without two of them briefly sharing a number. Not an edit. Call `setNumber` or `putRow` for each afterwards.
+ */
+export function parkNumbers(ids: string[], db: Db = getDb()) {
+  ids.forEach((id, i) => {
+    db.update(projects)
+      .set({ number: -(i + 1), updatedAt: sql`${projects.updatedAt}` })
+      .where(eq(projects.id, id))
+      .run();
+  });
+}
+
+/** A project's number as the server assigned it, without making it an edit (it stays as dirty as it was). */
+export function setNumber(id: string, number: number, db: Db = getDb()) {
+  db.update(projects)
+    .set({ number, updatedAt: sql`${projects.updatedAt}` })
+    .where(eq(projects.id, id))
+    .run();
 }

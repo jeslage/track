@@ -29,10 +29,7 @@ export function planCatalog(input: {
     const byId = input.serverClients.find((c) => c.id === local.id);
     const live = (c: ClientRow) => c.deletedAt === null;
     const twin =
-      local.deletedAt === null
-        ? (input.serverClients.find((c) => live(c) && same(c.name, local.name)) ??
-          (local.code ? input.serverClients.find((c) => live(c) && c.code && same(c.code, local.code)) : undefined))
-        : undefined;
+      local.deletedAt === null ? input.serverClients.find((c) => live(c) && same(c.name, local.name)) : undefined;
     const action: CatalogAction = byId
       ? { kind: "update", serverId: byId.id }
       : twin
@@ -48,8 +45,9 @@ export function planCatalog(input: {
     const live = (p: ProjectRow) => p.deletedAt === null;
     const twin =
       local.deletedAt === null
-        ? (input.serverProjects.find((p) => live(p) && local.slug && p.slug && same(p.slug, local.slug)) ??
-          input.serverProjects.find((p) => live(p) && p.clientId === clientId && same(p.name, local.name)))
+        ? (input.serverProjects.find(
+            (p) => live(p) && p.clientId === clientId && local.slug && p.slug && same(p.slug, local.slug),
+          ) ?? input.serverProjects.find((p) => live(p) && p.clientId === clientId && same(p.name, local.name)))
         : undefined;
     const action: CatalogAction = byId
       ? { kind: "update", serverId: byId.id }

@@ -97,13 +97,25 @@ export function createSyncHandler(config: ServerConfig, hooks: { onChange?: () =
   };
 }
 
+/** Reads the body, giving up as soon as it is larger than allowed (a lying or missing content-length can't get past this). */
 async function readJson(request: Request): Promise<unknown | Response> {
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_BODY_BYTES) return fail(413, { error: "That request is too large.", code: "bad_request" });
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return fail(413, { error: "That request is too large.", code: "bad_request" });
+  const tooLarge = () => fail(413, { error: "That request is too large.", code: "bad_request" });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return tooLarge();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return tooLarge();
+    }
+    chunks.push(value);
+  }
   try {
-    return JSON.parse(text);
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
   } catch {
     return fail(400, { error: "The body isn't valid JSON.", code: "bad_request" });
   }

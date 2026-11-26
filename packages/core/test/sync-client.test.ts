@@ -190,6 +190,103 @@ test("local clients, projects and entries are uploaded; when the server matches 
   expect(pendingCount()).toBe(0);
 });
 
+test("a page that ends between a project and its entries doesn't fail: the project arrives in a later page", async () => {
+  // The project was edited after its entries were made, so it has the highest number and comes last.
+  const changes: Change[] = [
+    ...[2, 3, 4].map((seq) => ({
+      table: "entry" as const,
+      row: wireEntry({ id: `e${seq}`, projectId: "p", serverSeq: seq, startedAt: at(seq), endedAt: at(seq + 1) }),
+    })),
+    { table: "project", row: wireProject({ id: "p", serverSeq: 7 }) },
+  ];
+  const summary = await syncNow({ transport: fakeServer({ changes }).transport, pageSize: 2 });
+  expect(summary.pulled.applied).toBe(4);
+  expect(db().select().from(entries).all()).toHaveLength(3);
+  expect(syncState().since).toBe(7);
+  // and foreign keys are enforced again afterwards
+  expect(() =>
+    db()
+      .insert(entries)
+      .values({ projectId: "no-such", startedAt: at(0) })
+      .run(),
+  ).toThrow();
+});
+
+test("a server that really leaves an entry without its project is reported, not silently accepted", async () => {
+  const changes: Change[] = [
+    { table: "entry", row: wireEntry({ id: "orphan", projectId: "never-sent", serverSeq: 2 }) },
+  ];
+  await expect(syncNow({ transport: fakeServer({ changes }).transport })).rejects.toThrow("inconsistent");
+});
+
+test("the server renumbering several of our projects into each other's old numbers doesn't collide", async () => {
+  db().insert(clients).values({ id: "c", name: "Acme", code: "AC", serverSeq: 5 }).run();
+  const mine = [1, 2, 3].map((n) => insertRow(projects, { name: `Mine ${n}`, clientId: "c", number: n }));
+  const { transport } = fakeServer({
+    // the server already has numbers 1 and 2 for this client, so ours become 3, 4 and 5
+    onCatalog: async (rows) => ({
+      clients: [],
+      projects: rows.projects.map((p, i) => ({ localId: p.id, row: { ...p, number: i + 3, serverSeq: 20 + i } })),
+    }),
+  });
+  await syncNow({ transport });
+  const numbers = mine.map((p) => row<ProjectRow>("projects", p.id)?.number);
+  expect(numbers).toEqual([3, 4, 5]);
+  expect(pendingCount()).toBe(0);
+});
+
+test("a project or client edited while its upload was in flight keeps the edit, and is uploaded again", async () => {
+  const c = insertRow(clients, { name: "Client before" });
+  const p = insertRow(projects, { name: "Project before", number: 1 });
+  const { transport, calls } = fakeServer({
+    onCatalog: async (rows) => {
+      if (rows.clients.length) updateRow(clients, c.id, { name: "Client edited meanwhile" });
+      if (rows.projects.length) updateRow(projects, p.id, { name: "Project edited meanwhile" });
+      return {
+        clients: rows.clients.map((x) => ({ localId: x.id, row: { ...x, serverSeq: 10 } })),
+        projects: rows.projects.map((x) => ({ localId: x.id, row: { ...x, number: 7, serverSeq: 11 } })),
+      };
+    },
+  });
+  await syncNow({ transport });
+  const [client, proj] = [row<ClientRow>("clients", c.id), row<ProjectRow>("projects", p.id)];
+  expect([client?.name, client?.serverSeq]).toEqual(["Client edited meanwhile", null]);
+  expect([proj?.name, proj?.serverSeq, proj?.number]).toEqual(["Project edited meanwhile", null, 7]); // the server's number, our edit
+  expect(pendingCount()).toBe(2); // both are pushed by the next sync
+  expect(calls.catalog).toBeGreaterThan(1);
+});
+
+test("pointing a database at another server forgets who owned its rows", async () => {
+  db().insert(projects).values({ id: "p", name: "P", number: 1, serverSeq: 2, orgId: "old-org" }).run();
+  db()
+    .insert(entries)
+    .values({ projectId: "p", startedAt: at(0), endedAt: at(5), serverSeq: 3, userId: "old-user", orgId: "old-org" })
+    .run();
+  resetSync();
+  const e = db().select().from(entries).get();
+  const p = db().select().from(projects).get();
+  expect([e?.userId, e?.orgId, e?.serverSeq, p?.orgId]).toEqual([null, null, null, null]);
+});
+
+test("the lock is refreshed while a sync goes on, so a slow one isn't taken for a crashed one", async () => {
+  db().insert(projects).values({ id: "p", name: "P", number: 1, serverSeq: 2 }).run();
+  insertRow(entries, { projectId: "p", startedAt: at(0), endedAt: at(5) });
+  let t = Date.parse(at(0));
+  const now = () => {
+    t += 20_000; // every look at the clock is 20 seconds later
+    return new Date(t);
+  };
+  let lockDuringPush = "";
+  const { transport } = fakeServer({
+    onPush: async (sent) => {
+      lockDuringPush = getMeta("sync.lock") ?? "";
+      return { results: sent.map((x) => ({ status: "accepted" as const, id: x.id, row: { ...x, serverSeq: 9 } })) };
+    },
+  });
+  await syncNow({ transport, now });
+  expect(Date.parse(lockDuringPush)).toBeGreaterThan(Date.parse(at(0)) + 20_000); // later than when it was first taken
+});
+
 test("a local twin of a client we already have is merged into it", async () => {
   db().insert(clients).values({ id: "server-client", name: "Acme", code: "AC", serverSeq: 5 }).run(); // pulled earlier
   const twin = insertRow(clients, { name: "Acme again" });

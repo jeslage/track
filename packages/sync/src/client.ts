@@ -65,9 +65,8 @@ export type ApplyPull =
 /**
  * What to do with one pulled row, given the local row with that id (if any).
  * - Already have that version or a newer one: skip, so replays and reordering are harmless.
- * - Clients and projects: the server is the authority and always wins.
- * - Entries: a dirty local entry (unpushed edit) is kept if it is newer, since it is pushed next; otherwise the
- *   server's row wins.
+ * - A dirty local row (an unpushed edit) is kept if it is newer, since it is pushed next; otherwise the server's
+ *   row wins. A clean one follows the server.
  * - A pulled running timer clashing with a different local one is settled like the server would: the later start
  *   wins, the other ends there, and whatever changed locally is marked dirty to be pushed.
  */
@@ -83,8 +82,7 @@ export function applyPull(input: {
   if (local) {
     const clean = !isDirty(local);
     if (clean && (remoteSeq === null || remoteSeq <= (local.serverSeq as number))) return { action: "skip" };
-    if (!clean && remote.table === "entry" && Date.parse(local.updatedAt) >= Date.parse(remote.row.updatedAt))
-      return { action: "skip" };
+    if (!clean && Date.parse(local.updatedAt) >= Date.parse(remote.row.updatedAt)) return { action: "skip" };
   }
 
   if (remote.table === "entry" && isRunning(remote.row) && localRunning && localRunning.id !== remote.row.id) {

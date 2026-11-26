@@ -156,6 +156,23 @@ test("bad input is a 400 that says what is wrong", async () => {
   const clientsOnly = await call("/api/v1/sync/push", { method: "POST", body: { protocol: 1, entries: [project()] } });
   expect(clientsOnly.status).toBe(400); // projects don't go through push
 
+  // a body with no content-length that is bigger than allowed is cut off while it is being read
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < 7; i++) controller.enqueue(new Uint8Array(1024 * 1024).fill(32));
+      controller.close();
+    },
+  });
+  const streamed = await handle(
+    new Request("http://localhost/api/v1/sync/push", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}`, [PROTOCOL_HEADER]: String(PROTOCOL_VERSION) },
+      body: stream,
+      duplex: "half",
+    } as RequestInit),
+  );
+  expect(streamed.status).toBe(413);
+
   const huge = await call("/api/v1/sync/push", {
     method: "POST",
     rawBody: JSON.stringify({ pad: "x".repeat(6 * 1024 * 1024) }),

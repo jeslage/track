@@ -226,14 +226,59 @@ test("a catalog matches the same thing under another id to the server's row", ()
   expect(answer.projects[0]).toMatchObject({ localId: p.id, row: { id: serverProject.id, clientId: server.id } });
 });
 
-test("a client with the same code is the same client, and a name taken by a deleted client is not reused", () => {
+test("a client that only shares a code is another client and gets its own code; a deleted name isn't reused", () => {
   const owner = insertRow(clients, { name: "Code owner", code: "CO" });
-  const renamed = pushCatalog(actor, { clients: [wireClient({ name: "Cobalt", code: "co" })], projects: [] });
-  expect(renamed.clients[0].row.id).toBe(owner.id); // codes are unique and make project keys: same code, same client
+  const other = pushCatalog(actor, { clients: [wireClient({ name: "Cobalt", code: "co" })], projects: [] });
+  expect(other.clients[0].row.id).not.toBe(owner.id); // never merged on a code alone
+  expect(other.clients[0].row.name).toBe("Cobalt");
+  expect(other.clients[0].row.code).not.toBe("co");
+  expect(other.clients[0].row.code).toMatch(/^[A-Z][A-Z0-9]{1,7}$/);
 
   insertRow(clients, { name: "Departed", code: "DP", deletedAt: at(5) }); // names stay unique even when deleted
   const reborn = pushCatalog(actor, { clients: [wireClient({ name: "Departed", code: "DQ" })], projects: [] });
   expect(reborn.clients[0].row.name).toBe("Departed (2)");
+});
+
+test("rows written to the server's database outside the API are numbered before anything is pulled", () => {
+  useSyncRole({ kind: "client" }); // e.g. the CLI on the server's own machine
+  const p = project("Written by the CLI");
+  const e = insertRow(entries, { projectId: p.id, startedAt: at(0), endedAt: at(5) });
+  useSyncRole({ kind: "server", userId: "u1", orgId: null });
+  expect([p.serverSeq, e.serverSeq]).toEqual([null, null]);
+
+  const seen: string[] = [];
+  let since = 0;
+  for (;;) {
+    const page = pullChanges(actor, since, 50);
+    seen.push(...page.changes.map((c) => c.row.id));
+    since = page.nextSince;
+    if (!page.hasMore) break;
+  }
+  expect(seen).toContain(p.id);
+  expect(seen).toContain(e.id);
+  expect(stored(e.id)?.userId).toBe("u1"); // and given the server's user, or it wouldn't be this user's
+});
+
+test("an upload can't overwrite a row of another organization that has the same id", () => {
+  insertRow(clients, { id: "shared-id", name: "Theirs", orgId: "another-org" });
+  expect(() => pushCatalog(actor, { clients: [wireClient({ id: "shared-id", name: "Mine" })], projects: [] })).toThrow(
+    "already used",
+  );
+  const theirs = getDb().select().from(clients).where(eq(clients.id, "shared-id")).get();
+  expect([theirs?.name, theirs?.orgId]).toEqual(["Theirs", "another-org"]);
+
+  insertRow(projects, { id: "shared-project", name: "Theirs", orgId: "another-org" });
+  expect(() => pushCatalog(actor, { clients: [], projects: [wireProject({ id: "shared-project" })] })).toThrow(
+    "already used",
+  );
+});
+
+test("an entry that can't be right is rejected", () => {
+  const p = project("Invalid entries");
+  const backwards = pushEntries(actor, [wire({ projectId: p.id, startedAt: at(60), endedAt: at(30) })], NOW);
+  expect(backwards[0]).toMatchObject({ status: "rejected", reason: "invalid" });
+  const future = pushEntries(actor, [wire({ projectId: p.id, startedAt: at(500), endedAt: null })], NOW);
+  expect(future[0]).toMatchObject({ status: "rejected", reason: "invalid" });
 });
 
 test("an uploaded change to a row the server has wins only if it is newer", () => {

@@ -11,10 +11,10 @@ import {
   type RejectReason,
   type Transport,
 } from "@track/sync";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { TrackError } from "./errors";
 import { deleteMeta, getMeta, setMeta } from "./meta";
-import { markAllDirty, putRow, rekey } from "./store";
+import { markAllDirty, parkNumbers, putRow, rekey, setNumber } from "./store";
 
 // The client side of team sync: what `track sync` does to the local database. The rules are pure and live in
 // @track/sync; the server is reached through a `Transport`. State lives in the local `meta` table.
@@ -155,24 +155,39 @@ export async function syncNow(options: {
     };
     const db = getDb();
 
-    // 1. Clients, then projects (read afresh, their client ids may have just changed).
+    const beat = () => setMeta(KEYS.lock, clock().toISOString()); // proves this sync is alive, so it isn't taken for a crashed one
+
+    // 1. Clients, then projects (read afresh, their client ids may have just changed). The server's answer replaces
+    // a local row only if the row wasn't edited meanwhile; ids are always rewritten, an edit is just pushed again.
     for (const batch of chunks(db.select().from(clients).where(isNull(clients.serverSeq)).all(), MAX_CATALOG_ROWS)) {
+      beat();
       const answer = await transport.catalog({ clients: batch, projects: [] });
       db.transaction((tx) => {
         for (const { localId, row } of answer.clients) {
+          const sent = batch.find((c) => c.id === localId);
+          const local = tx.select().from(clients).where(eq(clients.id, localId)).get();
           rekey(clients, localId, row.id, tx);
-          putRow(clients, row, tx);
+          if (!local || local.updatedAt === sent?.updatedAt) putRow(clients, row, tx);
           if (localId !== row.id) summary.catalog.matched++;
         }
       });
       summary.catalog.clients += batch.length;
     }
     for (const batch of chunks(db.select().from(projects).where(isNull(projects.serverSeq)).all(), MAX_CATALOG_ROWS)) {
+      beat();
       const answer = await transport.catalog({ clients: [], projects: batch });
       db.transaction((tx) => {
+        // The server may renumber several of our projects into each other's old numbers: park them all first.
+        parkNumbers(
+          answer.projects.map((a) => a.localId),
+          tx,
+        );
         for (const { localId, row } of answer.projects) {
+          const sent = batch.find((p) => p.id === localId);
+          const local = tx.select().from(projects).where(eq(projects.id, localId)).get();
           rekey(projects, localId, row.id, tx);
-          putRow(projects, row, tx);
+          if (!local || local.updatedAt === sent?.updatedAt) putRow(projects, row, tx);
+          else setNumber(row.id, row.number, tx); // edited meanwhile: keep the edit, take the server's number
           if (localId !== row.id) summary.catalog.matched++;
         }
       });
@@ -186,6 +201,7 @@ export async function syncNow(options: {
     });
     summary.blocked = plan.blocked.length;
     for (const batch of plan.batches) {
+      beat();
       const { results } = await transport.push(batch);
       db.transaction((tx) => {
         for (const result of results) {
@@ -208,21 +224,36 @@ export async function syncNow(options: {
       });
     }
 
-    // 3. Pull until caught up, remembering the cursor after every page.
-    let since = Number(getMeta(KEYS.since) ?? 0);
-    for (;;) {
-      const page = await transport.pull(since, pageSize);
-      const applied = applyPulled(page.changes, clock().toISOString());
-      summary.pulled.applied += applied.applied;
-      summary.pulled.skipped += applied.skipped;
-      if (applied.endedRunning)
-        summary.notes.push("Your running timer was ended here because you started a later one on another device.");
-      if (page.nextSince > since) {
-        since = page.nextSince;
-        setMeta(KEYS.since, String(since));
+    // 3. Pull until caught up, remembering the cursor after every page. A page ends wherever the server's numbering
+    // happens to, so an entry can arrive before its project (the project was edited later and got a higher number):
+    // foreign keys are not enforced while pulling, and checked once everything has arrived.
+    db.run(sql`PRAGMA foreign_keys = OFF`);
+    try {
+      let since = Number(getMeta(KEYS.since) ?? 0);
+      for (;;) {
+        beat();
+        const page = await transport.pull(since, pageSize);
+        const applied = applyPulled(page.changes, clock().toISOString());
+        summary.pulled.applied += applied.applied;
+        summary.pulled.skipped += applied.skipped;
+        if (applied.endedRunning)
+          summary.notes.push("Your running timer was ended here because you started a later one on another device.");
+        if (!page.hasMore) {
+          const orphans = db.all(sql`PRAGMA foreign_key_check`);
+          if (orphans.length)
+            throw new TrackError(
+              "The server's data is inconsistent (something refers to a missing project). Try again.",
+            );
+        }
+        if (page.nextSince > since) {
+          since = page.nextSince;
+          setMeta(KEYS.since, String(since));
+        }
+        if (!page.hasMore) break;
+        if (page.changes.length === 0) throw new TrackError("The server keeps saying there is more but sends nothing.");
       }
-      if (!page.hasMore) break;
-      if (page.changes.length === 0) throw new TrackError("The server keeps saying there is more but sends nothing.");
+    } finally {
+      db.run(sql`PRAGMA foreign_keys = ON`);
     }
 
     setMeta(KEYS.last, clock().toISOString());

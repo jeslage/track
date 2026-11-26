@@ -36,6 +36,12 @@ describe("who may push what", () => {
     });
   });
 
+  test("an entry that ends before it starts, or starts in the future, is invalid", () => {
+    expect(push(entry({ startedAt: at(60), endedAt: at(30) }))).toEqual({ kind: "reject", reason: "invalid" });
+    expect(push(entry({ startedAt: at(120 + 60), endedAt: null }))).toEqual({ kind: "reject", reason: "invalid" });
+    expect(push(entry({ startedAt: at(120 + 4), endedAt: null })).kind).toBe("write"); // a few minutes ahead is a clock, not a lie
+  });
+
   test("an entry on a project the server doesn't know is rejected", () => {
     expect(push(entry(), { parentKnown: false })).toEqual({ kind: "reject", reason: "missing_parent" });
   });

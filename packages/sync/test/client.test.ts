@@ -172,14 +172,16 @@ describe("applying a pulled change", () => {
     expect(pull(dirtyOlder, remoteOlder).action).toBe("write");
   });
 
-  test("clients and projects always follow the server", () => {
-    const localProject = project({ id: "p9", serverSeq: null, name: "local edit", updatedAt: at(90) });
-    const remote = project({ id: "p9", serverSeq: 3, name: "server", updatedAt: at(10) });
-    expect(applyPull({ local: localProject, remote: { table: "project", row: remote }, now })).toEqual({
-      action: "write",
-      change: { table: "project", row: remote },
-      extra: [],
-    });
+  test("a clean client or project follows the server; an unpushed edit that is newer is kept, an older one is replaced", () => {
+    const remote = project({ id: "p9", serverSeq: 3, name: "server", updatedAt: at(50) });
+    const change = { table: "project" as const, row: remote };
+    const clean = project({ id: "p9", serverSeq: 2, name: "old", updatedAt: at(10) });
+    expect(applyPull({ local: clean, remote: change, now })).toEqual({ action: "write", change, extra: [] });
+
+    const newerEdit = project({ id: "p9", serverSeq: null, name: "local edit", updatedAt: at(90) });
+    expect(applyPull({ local: newerEdit, remote: change, now }).action).toBe("skip"); // pushed next, not lost
+    const olderEdit = { ...newerEdit, updatedAt: at(20) };
+    expect(applyPull({ local: olderEdit, remote: change, now }).action).toBe("write");
   });
 
   test("a pulled running timer that started later ends the local one (which then needs pushing)", () => {

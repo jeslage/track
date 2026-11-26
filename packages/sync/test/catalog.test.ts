@@ -6,7 +6,7 @@ const plan = (over: Partial<Parameters<typeof planCatalog>[0]>) =>
   planCatalog({ clients: [], projects: [], serverClients: [], serverProjects: [], ...over });
 
 describe("clients", () => {
-  test("the same id is an update, a twin by name or code is a match, anything else is new", () => {
+  test("the same id is an update, a twin by name is a match, anything else is new (a shared code is not enough)", () => {
     const known = client({ id: "c-known", name: "Known" });
     const byName = client({ id: "c-a", name: "  acme  ", code: "ZZ" });
     const byCode = client({ id: "c-b", name: "Other name", code: "mx" });
@@ -17,10 +17,11 @@ describe("clients", () => {
     expect(p.clients.map((c) => c.action)).toEqual([
       { kind: "update", serverId: "c-known" },
       { kind: "match", serverId: "s-acme" },
-      { kind: "match", serverId: "s-max" },
+      { kind: "create", serverId: "c-b" }, // same code as Maxwell, but another client: never merged on a code alone
       { kind: "create", serverId: "c-new" },
     ]);
     expect(p.clientIds.get("c-a")).toBe("s-acme");
+    expect(p.clientIds.get("c-b")).toBe("c-b");
   });
 
   test("a deleted client is never merged into a live one", () => {
@@ -48,7 +49,7 @@ describe("projects", () => {
     const serverClient = client({ id: "s-acme", name: "Acme" });
     const localClient = client({ id: "c-acme", name: "Acme" }); // matched to the server's
     const known = project({ id: "p-known" });
-    const bySlug = project({ id: "p-1", slug: "acme/site", name: "Renamed", clientId: null });
+    const bySlug = project({ id: "p-1", slug: "acme/site", name: "Renamed", clientId: "c-acme" });
     const byName = project({ id: "p-2", name: "Shop", clientId: "c-acme" });
     const fresh = project({ id: "p-3", name: "Brand new", clientId: "c-acme" });
     const serverSite = project({ id: "s-site", slug: "Acme/Site", name: "Site", clientId: "s-acme" });
@@ -78,6 +79,21 @@ describe("projects", () => {
       serverClients: [client({ id: "s-acme", name: "Acme" })],
     });
     expect(p.projects.map((x) => x.clientId)).toEqual(["s-acme", "already-there", null]);
+  });
+
+  test("the same git repo under two clients stays two projects (a slug only matches within the same client)", () => {
+    const sA = client({ id: "s-a", name: "Client A" });
+    const sB = client({ id: "s-b", name: "Client B" });
+    const serverSiteA = project({ id: "s-site-a", name: "SiteA", slug: "org/repo", clientId: "s-a" });
+    const serverSiteB = project({ id: "s-site-b", name: "SiteB", slug: "org/repo", clientId: "s-b" });
+    const localB = project({ id: "p-b", name: "SiteB", slug: "org/repo", clientId: "c-b" });
+    const p = plan({
+      clients: [client({ id: "c-b", name: "Client B" })],
+      projects: [localB],
+      serverClients: [sA, sB],
+      serverProjects: [serverSiteA, serverSiteB],
+    });
+    expect(p.projects[0].action).toEqual({ kind: "match", serverId: "s-site-b" }); // not SiteA
   });
 
   test("same name under another client, or deleted, is not a match", () => {

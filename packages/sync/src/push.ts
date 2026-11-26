@@ -51,6 +51,10 @@ export function resolveEntryPush(input: {
 }): PushDecision {
   const { incoming, stored, actor, parentKnown, otherRunning, now } = input;
   if (foreign(incoming, actor) || (stored && foreign(stored, actor))) return { kind: "reject", reason: "forbidden" };
+  const impossible =
+    (incoming.endedAt !== null && ms(incoming.endedAt) < ms(incoming.startedAt)) ||
+    ms(incoming.startedAt) > ms(now) + FUTURE_TOLERANCE_MS;
+  if (impossible) return { kind: "reject", reason: "invalid" };
   if (!parentKnown) return { kind: "reject", reason: "missing_parent" };
 
   const tooFarAhead = ms(incoming.updatedAt) > ms(now) + FUTURE_TOLERANCE_MS;

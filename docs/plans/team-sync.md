@@ -95,6 +95,12 @@ Keys like `MA-1` need a single counter per client. Rules (decided: **online firs
 - `projectKey()` keeps deriving the key from client code and number, so nothing else changes.
 - Offline project creation can be added later without a protocol break (the `rewritten` response is kept for that).
 
+### Known limits of phase 1 (from an independent review)
+
+Fixed after review: a pull no longer fails when a page ends between a project and its entries (foreign keys are checked once at the end), renumbering several local projects into each other's numbers is applied without collisions, an edit made while a sync runs is kept, clients and projects are matched only by name (and a slug only within the same client), the sync lock is refreshed as the sync goes on, rows written to the server's own database outside the API are numbered before each request, `logout --reset` forgets owners, an upload can't overwrite another organization's id, impossible entries are rejected, and the request body is size-limited while it is read.
+
+Left as they are: two renames that swap names within one upload (the second is dropped; the next sync retries); an entry edit from a device whose clock runs behind loses to an older edit from a correct clock (last write wins by time); a far-future `startedAt` within the 5-minute tolerance can still win a timer clash.
+
 ## Auth
 
 - **Library:** Better Auth (decided), SQLite-backed, in the dashboard app. Use its `organization` plugin for orgs, members, invites and roles, and its access-control helper (`createAccessControl`) for custom roles and permissions. Its device-authorization plugin is the likely base for `track login`; confirm in a short spike at the start of phase 2. Its tables (user, session, organization, member, invitation) replace the hand-rolled `users`, `orgs`, `memberships` and `invites` tables listed above.

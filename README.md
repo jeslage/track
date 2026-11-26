@@ -134,6 +134,8 @@ After `login`, every command that changes something (`start`, `stop`, `edit`, `p
 - **Edits to one entry on two devices:** the newer edit wins. A delete beats an older edit.
 - **Two timers at once:** if you start a timer on two devices while offline, the later start wins and the other is ended when it started. The device whose timer was ended says so on its next sync.
 - **A time from the future** (a wrong clock) is treated as "now" by the server, so it can't win every later edit.
+- **A clock that runs behind** loses: edits are compared by time, so a device whose clock is wrong by hours can have an edit to an entry discarded in favor of an older one from a correct clock. Keep clocks on automatic time.
+- **Pending edits are never overwritten** by a sync: if you edit a project, client or entry while a sync is running, your edit stays and goes out next time.
 - **Switching servers:** a database is linked to one server. To move it, `track logout --reset`, then `track login` to the new one; everything is uploaded again.
 - **Back up** the volume (or `track.db`); it is the whole database. A copy made while the server runs is safe with `sqlite3 track.db ".backup copy.db"`.
 

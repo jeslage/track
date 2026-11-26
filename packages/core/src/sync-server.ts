@@ -16,17 +16,25 @@ import {
 } from "@track/sync";
 import { and, asc, eq, gt, isNull, ne, type SQL } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { suggestClientCode } from "./clients";
+import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
 import { nextProjectNumber } from "./projects";
-import { putRow, syncRole } from "./store";
+import { claimLocalRows, putRow, syncRole } from "./store";
 
 // What a sync server does with the database. The rules themselves are pure and live in @track/sync; this is the
 // part that reads and writes. All of it needs `useSyncRole({ kind: "server", ... })`, because every row it stores
 // has to be numbered.
 
+/**
+ * Every entry point starts here. Rows written to this database by something other than the API (the CLI on the
+ * server's own machine, say) have no number and would never be pulled, so they are numbered first (a cheap no-op
+ * when there are none).
+ */
 function assertServer() {
   if (syncRole().kind !== "server")
     throw new Error("Not a sync server: call useSyncRole({ kind: 'server', ... }) first.");
+  claimLocalRows();
 }
 
 /** Stable id of this database as a server, created on first use. A client remembers it to notice a different server. */
@@ -147,6 +155,15 @@ function freeName(name: string, taken: Set<string>): string {
   for (let n = 2; ; n++) if (!taken.has(`${name} (${n})`)) return `${name} (${n})`;
 }
 
+/**
+ * Rows are stored by id, so a create must not land on a row that exists but wasn't visible to this actor (another
+ * organization's): that would overwrite it. Unreachable with one organization; this keeps it that way.
+ */
+function assertIdFree(db: Db, table: typeof clients | typeof projects, id: string) {
+  if (db.select({ id: table.id }).from(table).where(eq(table.id, id)).get())
+    throw new TrackError("That id is already used by something this account can't see.");
+}
+
 const numberFree = (db: Db, clientId: string | null, number: number, exceptId: string) =>
   db
     .select({ id: projects.id })
@@ -192,6 +209,7 @@ export function pushCatalog(actor: SyncActor, rows: { clients: ClientRow[]; proj
             : nextProjectNumber(clientId);
         return { localId: local.id, row: putRow(projects, { ...local, ...owner, clientId, number }, tx) };
       }
+      assertIdFree(tx, projects, action.serverId);
       const number =
         local.number > 0 && numberFree(tx, clientId, local.number, local.id)
           ? local.number
@@ -223,6 +241,12 @@ function applyClient(
   }
   const name = freeName(local.name, names);
   names.add(name);
-  // A live client with the same code would have matched, so the code is free here.
-  return putRow(clients, { ...local, ...owner, id: action.serverId, name }, tx);
+  assertIdFree(tx, clients, action.serverId);
+  // A live client may already use this code (another client that happens to share it): then it gets a free one.
+  const codeTaken =
+    local.deletedAt === null &&
+    local.code !== null &&
+    serverClients.some((c) => c.deletedAt === null && c.code?.toUpperCase() === local.code?.toUpperCase());
+  const code = codeTaken ? suggestClientCode(name) : local.code;
+  return putRow(clients, { ...local, ...owner, id: action.serverId, name, code }, tx);
 }
