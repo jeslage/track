@@ -1,0 +1,17 @@
+# Track dashboard + its SQLite database (a volume) on a server, e.g. via Dokploy.
+# The dashboard has NO login: protect it (Dokploy basic auth, Tailscale, VPN) before exposing it.
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    environment:
+      TRACK_DB: /data/track.db
+      # Browser and server must share a time zone (the dashboard works in local time).
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - track-data:/data
+    expose:
+      - "3000"
+
+volumes:
+  track-data:
