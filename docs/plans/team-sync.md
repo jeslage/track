@@ -1,6 +1,6 @@
 # Plan: team server, auth and sync
 
-Status: draft. Nothing here is built yet.
+Status: draft. Groundwork done: writes go through `store.ts`, mutations take an actor, shared rules live in `@track/core/pure`, and the schema migration (0003) is in. Sync, auth and orgs are not built yet.
 
 ## Goal
 
@@ -38,19 +38,20 @@ New server-side tables (only used by the server database; the local database has
 - `project_members` (project_id, user_id, created_at, plus the usual stamps): who may track on a project.
 - `api_tokens` only if Better Auth's device flow doesn't cover per-device, revocable tokens with `last_used_at` (check in the phase 2 spike).
 
-New columns on synced tables (`clients`, `projects`, `entries`):
+New columns on synced tables (`clients`, `projects`, `entries`), **done in migration 0003**:
 
 - `org_id` (text, null in local-only mode)
 - `entries.user_id` (text, null in local-only mode)
-- `server_seq` (integer, null until the server has seen the row)
+- `server_seq` (integer, null until the server has seen the row), each with an index for the pull query.
 
-Index changes that today assume one user:
+Index changes that assumed one user, **done in 0003** (no table rebuild needed, they were plain indexes):
 
-- `clients.name` is globally `unique()` → unique per `(org_id, name)`.
-- `entries_one_running` allows one running entry in the whole database → one per `(user_id)`.
+- `clients.name` was globally unique → unique per `(org_id, name)`.
+- `entries_one_running` allowed one running entry in the whole database → one per `user_id`.
 - `projects_client_number` unique `(client_id, number)` stays, but see "Project numbers" below.
+- NULL org or user counts as one value in these indexes (a `CASE WHEN … IS NULL THEN ''` key), so a local-only install keeps exactly the old rules. SQLite treats NULLs in a unique index as distinct, and drizzle-kit breaks index expressions that contain a comma (`coalesce(a, '')`), hence the CASE form.
 
-`server_seq` comes from a single counter table (`seq`), incremented in the same transaction as every write to a synced row. Soft deletes (`deleted_at`) double as tombstones, so they sync as ordinary updates.
+`server_seq` comes from a single-row counter table, `sync_seq` (seeded at 0 by the migration), incremented in the same transaction as every write to a synced row. The schema is the same in every database; a local-only install just never uses `sync_seq`, and `store.ts` is where the stamping gets added. Soft deletes (`deleted_at`) double as tombstones, so they sync as ordinary updates.
 
 All of this goes through the normal flow: edit `schema.ts`, `bun run db:generate`, commit `drizzle/` and the generated file. Local databases get the new nullable columns via the existing `PRAGMA user_version` migration, with the backup copy first.
 

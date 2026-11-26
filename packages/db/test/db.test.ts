@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { getDb } from "../src/open";
-import { entries, projects } from "../src/schema";
+import { clients, entries, projects } from "../src/schema";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 
@@ -37,7 +38,6 @@ test("migrating a v1 database numbers projects per client and gives clients code
 
   process.env.TRACK_DB = path;
   const db = getDb();
-  const { clients } = await import("../src/schema");
   expect(
     db
       .select()
@@ -68,4 +68,67 @@ test("getDataVersion changes when another connection commits", async () => {
   other.run("INSERT INTO projects (id, name, created_at, updated_at) VALUES ('x', 'X', 't', 't')");
   other.close();
   expect(getDataVersion()).not.toBe(before);
+});
+
+const tempDb = () => join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
+
+test("migrating a v3 database keeps its rows, leaves the new sync columns empty and seeds the change counter", async () => {
+  const { Database } = await import("bun:sqlite");
+  const { existsSync } = await import("node:fs");
+  const { migrations } = await import("../src/migrations.generated");
+  const { syncSeq } = await import("../src/schema");
+  const path = tempDb();
+  const old = new Database(path, { create: true });
+  for (const m of migrations.slice(0, 3)) for (const s of m.statements) old.run(s);
+  old.run("PRAGMA user_version = 3");
+  const ts = "2026-01-01T00:00:00Z";
+  old.run(`INSERT INTO clients (id, name, code, created_at, updated_at) VALUES ('c1', 'Acme', 'AC', '${ts}', '${ts}')`);
+  old.run(
+    `INSERT INTO projects (id, client_id, name, number, created_at, updated_at) VALUES ('p1', 'c1', 'Site', 1, '${ts}', '${ts}')`,
+  );
+  old.run(
+    `INSERT INTO entries (id, project_id, started_at, created_at, updated_at) VALUES ('e1', 'p1', '${ts}', '${ts}', '${ts}')`,
+  );
+  old.close();
+
+  process.env.TRACK_DB = path;
+  const db = getDb();
+  expect(existsSync(`${path}.bak-v3`)).toBe(true); // the backup copy is made before migrating
+
+  const [client] = db.select().from(clients).all();
+  const [project] = db.select().from(projects).all();
+  const [entry] = db.select().from(entries).all();
+  expect([client.name, project.name, entry.id]).toEqual(["Acme", "Site", "e1"]);
+  expect([client.orgId, client.serverSeq, project.orgId, project.serverSeq]).toEqual([null, null, null, null]);
+  expect([entry.orgId, entry.userId, entry.serverSeq]).toEqual([null, null, null]);
+  expect(entry.endedAt).toBeNull(); // the running timer survives
+  expect(db.select().from(syncSeq).all()).toEqual([{ id: 1, value: 0 }]);
+});
+
+test("client names are unique per organization; without one they stay unique, as before", () => {
+  process.env.TRACK_DB = tempDb();
+  const db = getDb();
+  const add = (name: string, orgId?: string) => db.insert(clients).values({ name, orgId }).run();
+  add("Acme");
+  expect(() => add("Acme")).toThrow(); // local-only: still one namespace
+  add("Acme", "org-a");
+  add("Acme", "org-b"); // the same name in other organizations is fine
+  expect(() => add("Acme", "org-a")).toThrow();
+});
+
+test("one running entry per user, and one for a local-only install", () => {
+  process.env.TRACK_DB = tempDb();
+  const db = getDb();
+  const p = db.insert(projects).values({ name: "A" }).returning().get();
+  const start = (userId?: string) =>
+    db.insert(entries).values({ projectId: p.id, startedAt: new Date().toISOString(), userId }).run();
+  start("u1");
+  start("u2"); // another user may run a timer at the same time
+  expect(() => start("u1")).toThrow();
+  start(); // a local-only entry has no user, and is its own namespace
+  expect(() => start()).toThrow();
+
+  // a stopped or deleted timer no longer counts
+  db.update(entries).set({ endedAt: new Date().toISOString() }).where(eq(entries.userId, "u1")).run();
+  start("u1");
 });
