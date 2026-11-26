@@ -37,6 +37,7 @@
         "@tanstack/react-table": "8",
         "@track/core": "workspace:*",
         "@track/db": "workspace:*",
+        "@track/server": "workspace:*",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "date-fns": "^4.4.0",

@@ -43,3 +43,15 @@ test("survives read errors and shares one timer between subscribers", async () =
   offB();
   expect(w.running).toBe(false);
 });
+
+test("notify tells subscribers now, for writes this process made itself", () => {
+  const w = createWatcher(() => 1, 10_000);
+  let calls = 0;
+  const off = w.subscribe(() => calls++);
+  w.notify();
+  w.notify();
+  expect(calls).toBe(2);
+  off();
+  w.notify();
+  expect(calls).toBe(2); // nobody is listening any more
+});

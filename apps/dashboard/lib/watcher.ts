@@ -35,6 +35,10 @@ export function createWatcher(read: () => number, intervalMs = 300) {
         }
       };
     },
+    /** Tells subscribers now. For writes made by this very process, which its own `data_version` never reflects. */
+    notify() {
+      for (const cb of [...subscribers]) cb();
+    },
     /** Number of active subscribers (for tests). */
     get size() {
       return subscribers.size;
