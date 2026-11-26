@@ -9,6 +9,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
+import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -42,7 +43,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { archiveProjectAction, deleteProjectAction } from "@/lib/actions/projects";
-import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@/lib/schemas";
 
 /** `tracked` is the formatted total time (e.g. "12h 30m"), shown when deleting a project with entries. */
 /** `Select` can't hold an empty value, so "move nowhere" travels as this and becomes "" in state. */

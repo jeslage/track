@@ -1,5 +1,5 @@
+import { parsePlanned } from "@track/core/pure";
 import { z } from "zod";
-import { PLANNED_PATTERN } from "@/lib/hours";
 
 // Shared by the forms (client) and the pages / route handlers (server).
 // Empty string means "not set" for form fields, so every field is a plain string.
@@ -146,12 +146,12 @@ export const projectForm = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   client: z.string(),
   tags: z.string().trim().max(200, "Keep it under 200 characters"),
-  /** Planned time ("40", "7.5", "7:30", "5d", "2d 4h"); empty = no budget. */
+  /** Planned time ("40", "7.5", "7:30", "5d", "2d 4h"); empty = no budget. The shape is core's grammar. */
   planned: z
     .string()
     .trim()
-    .regex(PLANNED_PATTERN, "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h")
-    .max(16, "Too long"),
+    .max(16, "Too long")
+    .refine((v) => !v || parsePlanned(v, 8) !== undefined, "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h"),
 });
 export type ProjectForm = z.infer<typeof projectForm>;
 export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });
@@ -159,13 +159,6 @@ export type UpdateProjectInput = z.infer<typeof updateProjectInput>;
 
 export const archiveProjectInput = z.object({ id: z.string().min(1), archived: z.boolean() });
 export type ArchiveProjectInput = z.infer<typeof archiveProjectInput>;
-
-/**
- * What to type to delete a project together with its entries. Same as core's `DELETE_PROJECT_PHRASE` (a test keeps
- * them equal); repeated here because this file is bundled into client forms and must not import core.
- */
-export const DELETE_PROJECT_PHRASE = "delete project";
-export const isDeleteProjectPhrase = (typed: string) => typed.trim().toLowerCase() === DELETE_PROJECT_PHRASE;
 
 /**
  * Delete a project. `mergeInto` (a project id, or empty) moves its entries there first; without it the entries are

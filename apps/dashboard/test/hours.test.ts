@@ -1,14 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { parseHours } from "@track/core";
-import { hoursInput, PLANNED_PATTERN, plannedHint, plannedMinutes, usageLevel } from "../lib/hours";
+import { hoursInput, plannedHint, usageLevel } from "../lib/hours";
 import { projectForm } from "../lib/schemas";
 
 describe("planned hours", () => {
-  test("pattern accepts hours, decimals, clock form and empty", () => {
-    for (const ok of ["", "40", "7.5", "7,5", "7:30", "40d", "5 days", "1,5d", "2d 4h", "2d 7:30"])
-      expect(PLANNED_PATTERN.test(ok)).toBe(true);
-    for (const bad of ["abc", "-2", "7:75", "1h30", "d", "2d x"]) expect(PLANNED_PATTERN.test(bad)).toBe(false);
-  });
   test("hoursInput", () => {
     expect(hoursInput(450)).toBe("7:30");
     expect(hoursInput(6)).toBe("0:06");
@@ -27,10 +21,6 @@ describe("planned hours", () => {
     expect(plannedHint("", 8)).toBeNull();
     expect(plannedHint("abc", 8)).toBeNull();
   });
-  test("plannedMinutes mirrors core's parseHours", () => {
-    for (const input of ["40", "7.5", "7:30", "7h30", "40d", "5 days", "2d 4h", "2d 7:30", "2d 3d", "abc"])
-      expect(plannedMinutes(input, 8)).toBe(parseHours(input, 8));
-  });
   test("usageLevel", () => {
     expect(usageLevel(0.79)).toBe("ok");
     expect(usageLevel(0.8)).toBe("warn");
@@ -42,6 +32,11 @@ describe("planned hours", () => {
     expect(projectForm.safeParse({ ...base, planned: "12.5" }).success).toBe(true);
     expect(projectForm.safeParse({ ...base, planned: "40d" }).success).toBe(true);
     expect(projectForm.safeParse({ ...base, planned: "" }).success).toBe(true);
+    // The form uses core's grammar, so it accepts exactly what the server and the CLI accept.
+    for (const ok of ["40", "7.5", "7,5", "7:30", "40d", "5 days", "1,5d", "2d 4h", "2d 7:30", "7h30", "90m"])
+      expect(projectForm.safeParse({ ...base, planned: ok }).success).toBe(true);
+    for (const bad of ["abc", "-2", "7:75", "d", "2d x"])
+      expect(projectForm.safeParse({ ...base, planned: bad }).success).toBe(false);
     const r = projectForm.safeParse({ ...base, planned: "lots" });
     expect(r.success).toBe(false);
     expect(r.error?.issues[0].path).toEqual(["planned"]);

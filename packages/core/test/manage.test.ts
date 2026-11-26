@@ -4,17 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
+const { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } = await import("../src/pure");
 const { addClient, createClient, listClients, removeClient, updateClient } = await import("../src/clients");
-const {
-  createProject,
-  DELETE_PROJECT_PHRASE,
-  getProject,
-  isDeleteProjectPhrase,
-  mergeProjects,
-  projectKey,
-  removeProject,
-  updateProject,
-} = await import("../src/projects");
+const { createProject, getProject, mergeProjects, projectKey, removeProject, updateProject } = await import(
+  "../src/projects"
+);
 const { addEntry, deleteEntry, getEntry, runningEntry, startEntry, stopEntry } = await import("../src/entries");
 const { entryCount, linkPath, projectsForPath } = await import("../src/projects");
 const { TrackError } = await import("../src/errors");

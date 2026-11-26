@@ -204,13 +204,6 @@ export const entryCount = (projectId: string): number =>
     .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
     .all().length;
 
-/** What a user types to confirm deleting a project together with its entries (`removeProject` with `withEntries`). */
-export const DELETE_PROJECT_PHRASE = "delete project";
-
-/** Whether `typed` is the confirmation phrase (ignores case and surrounding spaces). */
-export const isDeleteProjectPhrase = (typed: string | undefined | null) =>
-  (typed ?? "").trim().toLowerCase() === DELETE_PROJECT_PHRASE;
-
 /**
  * Removes a project. One with entries is refused (archive or merge it) unless `withEntries` is set, which deletes
  * its entries along with it. All soft deletes; entries deleted earlier keep their original deletion time.

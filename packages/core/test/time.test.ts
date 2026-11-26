@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { formatDuration, formatHours, parseAt, parseDuration, parseHours, plannedUsage } from "../src/time";
+import { formatDuration, formatHours, parseDuration } from "../src/pure";
+import { parseAt, parseHours, plannedUsage } from "../src/time";
 
 test("parseDuration", () => {
   expect(parseDuration("1h30")).toBe(90 * 60_000);
@@ -51,4 +52,23 @@ test("plannedUsage", () => {
   expect(plannedUsage(0, 60)).toBe(0);
   expect(plannedUsage(1000, null)).toBeNull();
   expect(plannedUsage(1000, 0)).toBeNull();
+});
+
+test("parsePlannedTime keeps what was typed apart: days, the rest, and the total", async () => {
+  const { parsePlanned, parsePlannedTime } = await import("../src/pure");
+  expect(parsePlannedTime("2d 4h", 8)).toEqual({ days: 2, extraMinutes: 240, totalMinutes: 2 * 8 * 60 + 240 });
+  expect(parsePlannedTime("1,5 days", 7.5)).toEqual({ days: 1.5, extraMinutes: 0, totalMinutes: 675 });
+  expect(parsePlannedTime("7:30", 8)).toEqual({ days: null, extraMinutes: 450, totalMinutes: 450 });
+  expect(parsePlannedTime("2d x", 8)).toBeUndefined();
+  expect(parsePlanned("", 8)).toBeUndefined();
+  expect(parsePlanned("40d", 8)).toBe(parseHours("40d", 8));
+  expect(parsePlanned("40d", 6)).toBe(40 * 6 * 60); // the day length is a parameter, not env
+});
+
+test("pure.ts imports nothing, so browser bundles can use it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const text = readFileSync(join(import.meta.dir, "../src/pure.ts"), "utf8");
+  expect(text).not.toMatch(/^\s*(import|export)\b[^\n]*\bfrom\b/m);
+  expect(text).not.toMatch(/process\.env|Bun\.|node:/);
 });
