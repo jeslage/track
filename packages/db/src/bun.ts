@@ -9,6 +9,8 @@ export function useBunSqlite() {
     const sqlite = new Database(path, { create: true });
     sqlite.run("PRAGMA journal_mode = WAL");
     sqlite.run("PRAGMA foreign_keys = ON");
+    // Several processes share the file (the CLI, a background sync, the dashboard): wait for a lock instead of failing.
+    sqlite.run("PRAGMA busy_timeout = 5000");
     return {
       db: drizzle(sqlite, { schema }),
       raw: {

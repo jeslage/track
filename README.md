@@ -1,12 +1,12 @@
 # track
 
-A personal time-tracking tool. Track your time per project from the terminal, look at it in a dashboard, and keep an eye on the running timer from the macOS menu bar.
+A personal time-tracking tool. Track your time per project from the terminal, look at it in a dashboard, and keep an eye on the running timer from the macOS menu bar. Optionally sync several devices through a small server you host yourself.
 
 - **CLI** (`track`): start, stop and switch timers. The project is detected from the current directory.
 - **Dashboard**: a local web app with charts, entries, reports (CSV export), project budgets and client and project management.
 - **Menu bar app** (macOS): shows the running timer and lets you start, switch and stop.
 
-Everything works on one local SQLite database. There is no account and no server.
+Everything works on a local SQLite database. There is no account and no server unless you want [sync](#sync-across-devices).
 
 ## Installation
 
@@ -52,21 +52,6 @@ bun run dev:dashboard    # http://localhost:3000
 
 It reads the same database as the CLI and updates live when the CLI changes something.
 
-### Host the dashboard on a server (Docker / Dokploy)
-
-`docker-compose.yml` runs the dashboard with its SQLite database on a volume (`/data/track.db`).
-
-```sh
-docker compose up -d --build     # on any Docker host, then proxy port 3000
-```
-
-In Dokploy: create a Compose service from this repo, add a domain pointing at service `dashboard`, port `3000`, and set `TZ` if you are not in `Europe/Berlin`.
-
-Two things to know:
-
-- **No login.** The dashboard has no authentication and can edit and delete data. Put it behind Dokploy's basic auth, Tailscale or a VPN, never on the open internet.
-- **It is a separate database.** SQLite is a file, not a server, so the local CLI and menu bar app cannot write to the one on the server. The server dashboard only sees what is created there (it can add and edit entries itself). To use the CLI against it, run `track` on the server, e.g. `docker compose exec dashboard ...`, or copy `track.db` over by hand.
-
 ### Updating
 
 ```sh
@@ -88,6 +73,7 @@ track log --week
 track edit                     # fix an entry
 track project list | add | edit | link | unlink | merge | remove
 track client list | add | edit | remove
+track login <url> | sync | whoami | logout   # sync across devices, see below
 ```
 
 Useful flags:
@@ -110,6 +96,47 @@ Every project has a key like `MA-1` (client code plus a number per client). It w
 - Projects can have a budget (`project add|edit --planned 40`, also `7.5` or `7:30`); the dashboard shows how much is used.
 - Clients get a color, used in the terminal, dashboard and menu bar.
 
+## Sync across devices
+
+Your timers live in a local database on each machine and work offline. If you track on more than one machine, or want a copy on a server, run a track server and log in to it: every device then keeps the same clients, projects and entries.
+
+Today a server belongs to **one person** (several devices). Accounts, organizations and roles for teams are planned, see [docs/plans/team-sync.md](docs/plans/team-sync.md).
+
+### Run the server (Docker, Dokploy)
+
+`docker-compose.yml` runs the sync API with its database on a volume (`/data/track.db`). It needs a secret token that your devices use to log in:
+
+```sh
+openssl rand -hex 32                                    # the token; keep it
+TRACK_SERVER_TOKEN=<the token> docker compose up -d --build
+```
+
+In Dokploy: create a Compose service from this repo, set the environment variable `TRACK_SERVER_TOKEN` (and `TZ`, `TRACK_SERVER_USER` if you like), and add a domain that points at service `sync`, port `3000`. Your proxy provides HTTPS. Then check it: `curl https://your-domain/api/v1/me` must answer `401`.
+
+The `sync` service is the API only and safe to put on a domain, since every request needs the token. The **dashboard** is a second service that is off by default (`COMPOSE_PROFILES=dashboard`): it shows the synced data in a browser, but it has **no login yet**. Keep it private (VPN, Tailscale, an SSH tunnel), never on a public domain.
+
+Without Docker, `bun packages/server/src/serve.ts` runs the same API (set `TRACK_SERVER_TOKEN`, `TRACK_DB`, `PORT`). Or run the dashboard with `TRACK_SERVER_TOKEN` set and it serves the API too.
+
+### Connect a device
+
+```sh
+track login https://your-domain      # asks for the token, then uploads and downloads everything
+track whoami                         # which server, last sync, how much is waiting
+track sync                           # sync now (also: --json)
+track logout                         # stop syncing; --reset also forgets the server
+```
+
+After `login`, every command that changes something (`start`, `stop`, `edit`, `project add`, …) syncs in the background, without waiting and without printing anything. Turn that off with `TRACK_AUTO_SYNC=0` and run `track sync` yourself. Offline is fine: changes wait and go out with the next sync.
+
+### What to expect
+
+- **Existing data is uploaded on the first sync.** The server numbers projects, so a project may get a different number than it had (`MA-1` can become `MA-3` if the server already has an `MA-1`). Projects and clients that already exist on the server (same name, code or git remote) are matched, not duplicated.
+- **Edits to one entry on two devices:** the newer edit wins. A delete beats an older edit.
+- **Two timers at once:** if you start a timer on two devices while offline, the later start wins and the other is ended when it started. The device whose timer was ended says so on its next sync.
+- **A time from the future** (a wrong clock) is treated as "now" by the server, so it can't win every later edit.
+- **Switching servers:** a database is linked to one server. To move it, `track logout --reset`, then `track login` to the new one; everything is uploaded again.
+- **Back up** the volume (or `track.db`); it is the whole database. A copy made while the server runs is safe with `sqlite3 track.db ".backup copy.db"`.
+
 ## Configuration
 
 All optional, set as environment variables.
@@ -122,10 +149,16 @@ All optional, set as environment variables.
 | `TRACK_INTERNAL_PREFIX` | `INT` | Key prefix for projects without a client |
 | `TRACK_BIN` | auto | Path to the `track` binary (menu bar app) |
 | `NO_COLOR` | unset | Disable colored output |
+| `TRACK_CONFIG` | `~/.config/track/server.json` | Where `track login` keeps the server address and token (readable only by you) |
+| `TRACK_AUTO_SYNC` | on | `0` turns off the background sync after commands |
+| `TRACK_SERVER_TOKEN` | unset | **Server:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
+| `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |
+| `TRACK_SERVER_ORG` | none | **Server:** organization id, reserved for teams |
+| `PORT` | `3100` | **Headless server:** the port (`0` picks a free one) |
 
 ## Integrations
 
-`track status --json` is the stable interface for other tools (the menu bar app uses it). `project list --json` and `start|switch|stop --json` are machine-readable too. Shapes only ever get new fields, never renamed or removed ones. See [AGENTS.md](AGENTS.md).
+`track status --json` is the stable interface for other tools (the menu bar app uses it); it includes `sync: { linked, lastSyncedAt, pending }`. `project list --json` and `start|switch|stop --json` are machine-readable too. Shapes only ever get new fields, never renamed or removed ones. See [AGENTS.md](AGENTS.md).
 
 ## Development
 

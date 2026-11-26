@@ -132,3 +132,35 @@ test("one running entry per user, and one for a local-only install", () => {
   db.update(entries).set({ endedAt: new Date().toISOString() }).where(eq(entries.userId, "u1")).run();
   start("u1");
 });
+
+test("a write waits for another process's lock instead of failing", async () => {
+  const path = tempDb();
+  process.env.TRACK_DB = path;
+  getDb(); // creates and migrates the file
+  const holder = Bun.spawn(
+    [
+      "bun",
+      "-e",
+      `import { Database } from "bun:sqlite";
+       const db = new Database(process.argv[1]);
+       db.run("BEGIN IMMEDIATE");
+       console.log("locked");
+       await Bun.sleep(800);
+       db.run("COMMIT");`,
+      path,
+    ],
+    { stdout: "pipe", stderr: "inherit" },
+  );
+  await holder.stdout.getReader().read(); // it holds the write lock now
+  const started = Date.now();
+  getDb().insert(clients).values({ name: "Waited" }).run(); // would throw "database is locked" without a busy timeout
+  expect(Date.now() - started).toBeGreaterThan(300);
+  expect(
+    getDb()
+      .select()
+      .from(clients)
+      .all()
+      .map((c) => c.name),
+  ).toContain("Waited");
+  await holder.exited;
+});

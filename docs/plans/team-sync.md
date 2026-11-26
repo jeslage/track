@@ -1,6 +1,6 @@
 # Plan: team server, auth and sync
 
-Status: draft. Groundwork done: writes go through `store.ts`, mutations take an actor, shared rules live in `@track/core/pure`, and the schema migration (0003) is in. Sync, auth and orgs are not built yet.
+Status: **phase 1 is built** (one user, several devices, synced through a token-protected server). Phases 2 to 4 (real auth, organizations and roles, open source release) are not started.
 
 ## Goal
 
@@ -61,7 +61,8 @@ Endpoints (Next route handlers in `apps/dashboard/app/api/sync/`), all under a v
 
 - `GET /sync/pull?since=<seq>&limit=<n>` returns changed rows the caller may see (org clients and projects, the caller's entries), ordered by `server_seq`, plus `nextSince` and `hasMore`.
 - `POST /sync/push` takes **entries only** (clients and projects are changed online) and returns, per entry, `accepted`, `rewritten` (the server's row differs: older than its own, or a timer clash ended it; with notes) or `rejected` (`forbidden`, `missing_parent`), each with the authoritative row to adopt. Max 200 per request.
-- `GET /me` returns the user, org, role and server protocol version (used by `track login` and as a handshake).
+- `POST /sync/catalog` uploads clients and projects (see "Phase 1 relaxations" below): the server matches them to what it has (same id, else same name, code or git slug), assigns project numbers, and answers with its own row for each, which the client adopts, rewriting its ids if the server matched or renumbered one.
+- `GET /me` returns the user, org, protocol version and the server's id (used by `track login` and as a handshake). Every request carries a bearer token and an `x-track-protocol` header.
 
 Client state, kept in the local `meta` table: server URL, `last_pull_seq`, token reference. A row is **dirty exactly when its `server_seq` is NULL**: a local write through `store.ts` sets it to NULL (to do), a row the server numbered is clean. A push answer or a pull overwrites a local row only if it wasn't edited meanwhile (`applyPushResult`). Pushes need the project to be known to the server first (`planPush` holds such entries back).
 
@@ -75,6 +76,13 @@ Sync order on the client: push first, apply the server's rewrites, then pull. A 
 - **Deletes**: soft delete wins over an older edit; a newer edit after a delete restores the row (matches `restoreEntry`).
 - **Running timer**: a user has at most one running entry. If a push would create a second one, the server accepts the one that started later, and ends the other at the later one's start time (a flagged, editable result), rather than rejecting the push and leaving the CLI stuck.
 - **Foreign keys**: if a pushed entry references a project the server doesn't have, the push is rejected for that row with `missing_parent`. The client pushes in dependency order (clients, projects, entries) to avoid this.
+
+### Phase 1 relaxations
+
+Phase 1 is deliberately more lenient than the online-first rule below, so that existing local data and a single person's several devices work without an account system:
+
+- **Clients and projects created or edited locally are uploaded by `track sync`** (the catalog endpoint), not refused offline. Rows with the same id are merged by the newer `updatedAt` (a delete wins a tie); an unknown row is matched by name, code or slug to one the server has, else created. A client with a deleted twin of the same name gets a numbered name. The server keeps project numbers unique per client: an uploaded project keeps its number if it is free, otherwise gets the next one, so a key can change on the first sync.
+- This goes away when roles exist (phase 3): then creating and editing clients and projects is a server call that needs the permission, and the catalog endpoint only serves adopting an existing local database.
 
 ### Project numbers
 
@@ -132,13 +140,13 @@ Built-in roles for v1, as a starting point:
 
 Each phase ships on its own and leaves the tool working.
 
-**Phase 1: sync foundation (single user)**
-- Schema: `server_seq`, `org_id`, `user_id` columns, `seq` counter, index changes, migration.
+**Phase 1: sync foundation (single user): done**
+- ~~Schema: `server_seq`, `org_id`, `user_id` columns, `seq` counter, index changes, migration.~~ Done (migration 0003).
 - ~~`@track/sync` with protocol types and conflict rules, covered by tests (including replays and out-of-order pushes).~~ Done, with an in-memory server and two devices in `packages/sync/test/simulation.test.ts`.
-- `/api/v1/sync/*` and `/me` behind a single static token (env) for now.
-- `track login --token`, `track sync`, `status --json` gets `sync: { lastSyncedAt, pending }` (additive).
-- Docker image and compose (done in the repo) become the documented sync server.
-- Exit criterion: two machines, one user, stay consistent through offline edits, including deletes and the running timer.
+- ~~`/api/v1/sync/*` and `/me` behind a single static token (env) for now.~~ Done: `@track/server` (`TRACK_SERVER_TOKEN`, `TRACK_SERVER_USER`), mounted in the dashboard at `/api/v1` and as the headless `packages/server/src/serve.ts`. A server's writes are all numbered (`useSyncRole`), and `claimLocalRows` turns an existing database into one.
+- ~~`track login --token`, `track sync`, `status --json` gets `sync: { lastSyncedAt, pending }` (additive).~~ Done, plus `logout [--reset]`, `whoami`, and a detached background `track sync --quiet` after commands that change data (`TRACK_AUTO_SYNC=0` turns it off). The token lives in a `0600` file (`~/.config/track/server.json`), not the keychain; the keychain is still an option for phase 2.
+- ~~Docker image and compose (done in the repo) become the documented sync server.~~ Done: the default compose service is the API only; the dashboard (no login yet) is an opt-in profile. Tested in Docker, including a restart on the volume.
+- Exit criterion: two machines, one user, stay consistent through offline edits, including deletes and the running timer. **Met**, by `apps/cli/test/sync.test.ts` (real server process, two devices through the real CLI) and `packages/sync/test/simulation.test.ts`.
 
 **Phase 2: real auth**
 - Auth library, user registration (first user = owner), sessions, device login flow (own `api_tokens` table only if Better Auth's flow doesn't cover per-device, revocable tokens).
