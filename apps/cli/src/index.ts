@@ -18,6 +18,10 @@ const main = defineCommand({
     project: () => import("./commands/project").then((m) => m.default),
     client: () => import("./commands/client").then((m) => m.default),
     log: () => import("./commands/log").then((m) => m.default),
+    login: () => import("./commands/login").then((m) => m.default),
+    logout: () => import("./commands/logout").then((m) => m.default),
+    whoami: () => import("./commands/whoami").then((m) => m.default),
+    sync: () => import("./commands/sync").then((m) => m.default),
   },
   // `track` alone shows the status
   async run({ rawArgs }) {
@@ -26,4 +30,7 @@ const main = defineCommand({
   },
 });
 
-runMain(main);
+await runMain(main);
+// Only reached when the command succeeded (a failing one exits before this).
+const { syncInBackground } = await import("./lib/autosync");
+syncInBackground();

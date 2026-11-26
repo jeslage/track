@@ -326,6 +326,28 @@ test("a pulled timer that clashes with the running local one is settled the way 
   expect([ended?.endedAt, ended?.serverSeq]).toEqual([at(60), null]); // and the other is ended here, to be pushed
 });
 
+test("syncing tells you when a later timer on another device ended the one running here", async () => {
+  db().insert(projects).values({ id: "p", name: "P", number: 1, serverSeq: 2 }).run();
+  const mine = insertRow(entries, { projectId: "p", startedAt: at(10), description: "mine" });
+  expect(mine.serverSeq).toBeNull();
+  const changes: Change[] = [
+    {
+      table: "entry",
+      row: wireEntry({ id: "theirs", projectId: "p", startedAt: at(60), endedAt: null, serverSeq: 9 }),
+    },
+  ];
+  const summary = await syncNow({
+    transport: fakeServer({
+      changes,
+      onPush: async (sent) => ({
+        results: sent.map((x) => ({ status: "accepted" as const, id: x.id, row: { ...x, serverSeq: 8 } })),
+      }),
+    }).transport,
+  });
+  expect(summary.notes.join(" ")).toContain("ended here");
+  expect(row<EntryRow>("entries", mine.id)?.endedAt).toBe(at(60));
+});
+
 test("status reports the sync state", async () => {
   expect(statusSnapshot().sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0 });
   await syncNow({ transport: fakeServer().transport });

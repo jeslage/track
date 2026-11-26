@@ -20,6 +20,7 @@
         "@clack/prompts": "^1.9.0",
         "@track/core": "workspace:*",
         "@track/db": "workspace:*",
+        "@track/sync": "workspace:*",
         "citty": "^0.2.2",
         "picocolors": "^1.1.1",
       },

@@ -69,7 +69,13 @@ function acquireLock(now: Date): boolean {
 export function applyPulled(changes: Change[], now: string) {
   let applied = 0;
   let skipped = 0;
+  let endedRunning = false;
   getDb().transaction((tx) => {
+    const runningBefore = tx
+      .select()
+      .from(entries)
+      .where(and(isNull(entries.endedAt), isNull(entries.deletedAt)))
+      .get();
     for (const remote of changes) {
       const table = remote.table === "client" ? clients : remote.table === "project" ? projects : entries;
       const local = tx.select().from(table).where(eq(table.id, remote.row.id)).get();
@@ -92,8 +98,13 @@ export function applyPulled(changes: Change[], now: string) {
       else putRow(entries, result.change.row, tx);
       applied++;
     }
+    // The timer that was running here got ended by what arrived (a later one started on another device).
+    if (runningBefore) {
+      const after = tx.select().from(entries).where(eq(entries.id, runningBefore.id)).get();
+      endedRunning = after !== undefined && after.endedAt !== null && after.deletedAt === null;
+    }
   });
-  return { applied, skipped };
+  return { applied, skipped, endedRunning };
 }
 
 export type SyncSummary = {
@@ -188,7 +199,9 @@ export async function syncNow(options: {
             if (result.status === "rewritten") {
               summary.pushed.rewritten++;
               if (result.notes.includes("ended_by_newer_timer"))
-                summary.notes.push("A timer was ended because another one started later on another device.");
+                summary.notes.push(
+                  "The timer you pushed was ended because another one had started later on another device.",
+                );
             } else summary.pushed.accepted++;
           }
         }
@@ -202,6 +215,8 @@ export async function syncNow(options: {
       const applied = applyPulled(page.changes, clock().toISOString());
       summary.pulled.applied += applied.applied;
       summary.pulled.skipped += applied.skipped;
+      if (applied.endedRunning)
+        summary.notes.push("Your running timer was ended here because you started a later one on another device.");
       if (page.nextSince > since) {
         since = page.nextSince;
         setMeta(KEYS.since, String(since));

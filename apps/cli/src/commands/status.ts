@@ -11,6 +11,7 @@ import {
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { clientDot, paintClient } from "../lib/color";
+import { ago } from "../lib/sync";
 
 export default defineCommand({
   meta: { name: "status", description: "What is being tracked right now, plus today's total" },
@@ -45,5 +46,7 @@ export default defineCommand({
     } else {
       console.log(`${pc.dim("○")} Not tracking · today ${formatDuration(total)}`);
     }
+    if (!args.json && !args.short && snapshot.sync.linked)
+      console.log(pc.dim(`  synced ${ago(snapshot.sync.lastSyncedAt, now)} · ${snapshot.sync.pending} waiting`));
   },
 });

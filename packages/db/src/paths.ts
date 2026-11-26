@@ -9,3 +9,10 @@ export function dbPath(): string {
   const data = process.env.XDG_DATA_HOME || join(home(), ".local", "share");
   return join(data, "track", "track.db");
 }
+
+/** Where `track login` keeps the server address and token: $TRACK_CONFIG, else $XDG_CONFIG_HOME/track/server.json, else ~/.config/track/server.json */
+export function serverConfigPath(): string {
+  if (process.env.TRACK_CONFIG) return process.env.TRACK_CONFIG;
+  const config = process.env.XDG_CONFIG_HOME || join(home(), ".config");
+  return join(config, "track", "server.json");
+}
