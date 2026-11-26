@@ -1,5 +1,6 @@
 import { type Client, clients, getDb, projects } from "@track/db";
 import { and, eq, isNull } from "drizzle-orm";
+import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
 import { TrackError } from "./errors";
 import { internalPrefix, nextProjectNumber } from "./projects";
@@ -69,7 +70,11 @@ function checkedClientName(name: string, exceptClientId?: string): string {
  * Adds a client, or throws if the name, code or color is taken or invalid. Without a code one is suggested from
  * the name, without a color the next free palette color is used.
  */
-export function createClient(input: { name: string; code?: string; color?: string; notes?: string }): Client {
+export function createClient(
+  input: { name: string; code?: string; color?: string; notes?: string },
+  actor?: Actor,
+): Client {
+  assertCan(actor, "client:manage");
   const name = checkedClientName(input.name);
   let code: string;
   if (input.code?.trim()) {
@@ -87,12 +92,17 @@ export function createClient(input: { name: string; code?: string; color?: strin
 }
 
 /** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
-export function addClient(name: string, code?: string, color?: string): Client {
-  return findClient(name) ?? createClient({ name, code, color });
+export function addClient(name: string, code?: string, color?: string, actor?: Actor): Client {
+  return findClient(name) ?? createClient({ name, code, color }, actor);
 }
 
 /** Changes a client; the name, code and color are checked like in `createClient`. Renaming the code changes project keys. */
-export function updateClient(id: string, set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>): Client {
+export function updateClient(
+  id: string,
+  set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>,
+  actor?: Actor,
+): Client {
+  assertCan(actor, "client:manage");
   const current = activeClient(id);
   if (!current) throw new TrackError("That client doesn't exist.");
   const values: typeof set = { ...set };
@@ -121,7 +131,8 @@ export const clientProjectCount = (id: string): number =>
     .all().length;
 
 /** Soft delete; projects of the client stay, become client-less and get new INT numbers. */
-export function removeClient(id: string) {
+export function removeClient(id: string, actor?: Actor) {
+  assertCan(actor, "client:manage");
   if (!activeClient(id)) throw new TrackError("That client doesn't exist.");
   const db = getDb();
   const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();

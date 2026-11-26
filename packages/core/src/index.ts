@@ -1,3 +1,4 @@
+export * from "./actor";
 export * from "./clients";
 export * from "./colors";
 export * from "./detect";

@@ -1,5 +1,6 @@
 import { type Entry, entries, getDb } from "@track/db";
 import { and, desc, eq, gte, isNull, like, lt } from "drizzle-orm";
+import { type Actor, assertCan } from "./actor";
 import { normalizeTags, TrackError } from "./errors";
 import { getProject, type ProjectWithClient, projectLabel } from "./projects";
 import { insertRow, softDelete, updateRow } from "./store";
@@ -30,13 +31,17 @@ function assertOrdered(startedAt: string, endedAt: string | null) {
   if (endedAt && new Date(endedAt) < new Date(startedAt)) throw new TrackError("The end is before the start.");
 }
 
-export function startEntry(input: {
-  projectId: string;
-  description?: string;
-  startedAt: Date;
-  branch?: string;
-  tags?: string[];
-}): Entry {
+export function startEntry(
+  input: {
+    projectId: string;
+    description?: string;
+    startedAt: Date;
+    branch?: string;
+    tags?: string[];
+  },
+  actor?: Actor,
+): Entry {
+  assertCan(actor, "entry:track");
   assertTrackable(input.projectId);
   const running = runningEntry();
   if (running) throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`);
@@ -50,13 +55,17 @@ export function startEntry(input: {
 }
 
 /** A finished entry added by hand, e.g. `track add 1h30`. */
-export function addEntry(input: {
-  projectId: string;
-  description?: string;
-  startedAt: Date;
-  endedAt: Date;
-  tags?: string[];
-}): Entry {
+export function addEntry(
+  input: {
+    projectId: string;
+    description?: string;
+    startedAt: Date;
+    endedAt: Date;
+    tags?: string[];
+  },
+  actor?: Actor,
+): Entry {
+  assertCan(actor, "entry:track");
   assertTrackable(input.projectId);
   assertOrdered(input.startedAt.toISOString(), input.endedAt.toISOString());
   if (input.endedAt.getTime() > Date.now() + 1000) throw new TrackError("That would end in the future.");
@@ -105,7 +114,9 @@ export function getEntry(idOrPrefix: string): EntryWithProject | undefined {
 export function updateEntry(
   id: string,
   set: Partial<Pick<Entry, "projectId" | "description" | "startedAt" | "endedAt" | "tags">>,
+  actor?: Actor,
 ): Entry {
+  assertCan(actor, "entry:track");
   const current = getDb()
     .select()
     .from(entries)
@@ -119,12 +130,14 @@ export function updateEntry(
   return updateRow(entries, id, values);
 }
 
-export function deleteEntry(id: string) {
+export function deleteEntry(id: string, actor?: Actor) {
+  assertCan(actor, "entry:track");
   softDelete(entries, id);
 }
 
 /** Undoes `deleteEntry`. A deleted running timer can't come back while another one runs. */
-export function restoreEntry(id: string): Entry {
+export function restoreEntry(id: string, actor?: Actor): Entry {
+  assertCan(actor, "entry:track");
   const db = getDb();
   const current = db.select().from(entries).where(eq(entries.id, id)).get();
   if (!current) throw new TrackError("That entry doesn't exist.");
@@ -134,7 +147,8 @@ export function restoreEntry(id: string): Entry {
   return updateRow(entries, id, { deletedAt: null }, db);
 }
 
-export function stopEntry(id: string, endedAt: Date): Entry {
+export function stopEntry(id: string, endedAt: Date, actor?: Actor): Entry {
+  assertCan(actor, "entry:track");
   const current = getDb()
     .select()
     .from(entries)
@@ -148,10 +162,11 @@ export function stopEntry(id: string, endedAt: Date): Entry {
 }
 
 /** Stops an entry; one shorter than `minEntryMs()` is deleted instead (an accidental start). */
-export function finishEntry(id: string, endedAt: Date): { entry: Entry; discarded: boolean } {
-  const entry = stopEntry(id, endedAt);
+export function finishEntry(id: string, endedAt: Date, actor?: Actor): { entry: Entry; discarded: boolean } {
+  const who = assertCan(actor, "entry:track");
+  const entry = stopEntry(id, endedAt, who);
   const discarded = durationMs(entry) < minEntryMs();
-  if (discarded) deleteEntry(id);
+  if (discarded) deleteEntry(id, who);
   return { entry, discarded };
 }
 
@@ -159,18 +174,22 @@ export function finishEntry(id: string, endedAt: Date): { entry: Entry; discarde
  * Starts a timer, first stopping the running one (at `stopAt`, default `startedAt`; short ones are discarded).
  * All or nothing: if the new timer is refused (archived project, …) the running one keeps running.
  */
-export function switchEntry(input: {
-  projectId: string;
-  description?: string;
-  startedAt: Date;
-  stopAt?: Date;
-  branch?: string;
-  tags?: string[];
-}): { started: Entry; stopped?: { entry: Entry; discarded: boolean } } {
+export function switchEntry(
+  input: {
+    projectId: string;
+    description?: string;
+    startedAt: Date;
+    stopAt?: Date;
+    branch?: string;
+    tags?: string[];
+  },
+  actor?: Actor,
+): { started: Entry; stopped?: { entry: Entry; discarded: boolean } } {
+  const who = assertCan(actor, "entry:track");
   return getDb().transaction(() => {
     const running = runningEntry();
-    const stopped = running ? finishEntry(running.id, input.stopAt ?? input.startedAt) : undefined;
-    return { started: startEntry(input), stopped };
+    const stopped = running ? finishEntry(running.id, input.stopAt ?? input.startedAt, who) : undefined;
+    return { started: startEntry(input, who), stopped };
   });
 }
 

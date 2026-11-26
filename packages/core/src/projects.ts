@@ -1,5 +1,6 @@
 import { type Client, clients, entries, getDb, type Project, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
+import { type Actor, assertCan } from "./actor";
 import { normalizeTags, TrackError } from "./errors";
 import { insertRow, softDelete, updateRow, updateWhere } from "./store";
 
@@ -132,13 +133,17 @@ export function checkedPlannedMinutes(value: number | null | undefined): number 
   return value;
 }
 
-export function createProject(input: {
-  name: string;
-  slug?: string;
-  clientId?: string;
-  tags?: string[];
-  plannedMinutes?: number | null;
-}): Project {
+export function createProject(
+  input: {
+    name: string;
+    slug?: string;
+    clientId?: string;
+    tags?: string[];
+    plannedMinutes?: number | null;
+  },
+  actor?: Actor,
+): Project {
+  assertCan(actor, "project:create");
   const name = checkedProjectName(input.name);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId);
@@ -155,7 +160,9 @@ export function createProject(input: {
 export function updateProject(
   id: string,
   set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes">>,
+  actor?: Actor,
 ): Project {
+  assertCan(actor, "project:update");
   if (!activeProject(id)) throw new TrackError("That project doesn't exist.");
   if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, id) };
   if (set.clientId) assertClientExists(set.clientId);
@@ -208,7 +215,8 @@ export const isDeleteProjectPhrase = (typed: string | undefined | null) =>
  * Removes a project. One with entries is refused (archive or merge it) unless `withEntries` is set, which deletes
  * its entries along with it. All soft deletes; entries deleted earlier keep their original deletion time.
  */
-export function removeProject(id: string, options: { withEntries?: boolean } = {}) {
+export function removeProject(id: string, options: { withEntries?: boolean } = {}, actor?: Actor) {
+  assertCan(actor, "project:delete");
   const project = activeProject(id);
   if (!project) throw new TrackError("That project doesn't exist.");
   const n = entryCount(id);
@@ -224,7 +232,9 @@ export function removeProject(id: string, options: { withEntries?: boolean } = {
 }
 
 /** Moves entries and directory links of `from` onto `into`, then removes `from`. */
-export function mergeProjects(from: string, into: string) {
+export function mergeProjects(from: string, into: string, actor?: Actor) {
+  assertCan(actor, "project:update");
+  assertCan(actor, "project:delete");
   if (from === into) throw new TrackError("Pick two different projects.");
   if (!activeProject(from) || !activeProject(into)) throw new TrackError("That project doesn't exist.");
   const db = getDb();
