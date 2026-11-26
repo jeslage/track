@@ -83,8 +83,8 @@ export const pullResponse = z.object({
 export type PullResponse = z.infer<typeof pullResponse>;
 
 /**
- * `POST /sync/push`. Entries only: clients and projects are created and edited online, through the server, which
- * assigns project numbers; they reach other devices through pull.
+ * `POST /sync/push`. Entries only. Clients and projects go through `/sync/catalog` instead, because the server
+ * numbers projects and may match them to ones it already has; they reach other devices through pull.
  */
 export const pushRequest = z.object({
   protocol: z.number().int().positive(),
@@ -119,11 +119,35 @@ export type PushResult = z.infer<typeof pushResult>;
 export const pushResponse = z.object({ results: z.array(pushResult) });
 export type PushResponse = z.infer<typeof pushResponse>;
 
-/** `GET /me`: who the token belongs to, and the handshake. */
+/** Most clients plus most projects in one catalog request. */
+export const MAX_CATALOG_ROWS = 500;
+
+/**
+ * `POST /sync/catalog`: upload clients and projects (everything that is dirty, tombstones too). The server matches
+ * them to what it has (same id, else same name or slug), assigns project numbers, and answers with its own row for
+ * each, to adopt. `localId` is the id the client had; when the server matched or renumbered it, `row.id` differs and
+ * the client rewrites its ids.
+ */
+export const catalogRequest = z.object({
+  protocol: z.number().int().positive(),
+  clients: z.array(clientRow).max(MAX_CATALOG_ROWS),
+  projects: z.array(projectRow).max(MAX_CATALOG_ROWS),
+});
+export type CatalogRequest = z.infer<typeof catalogRequest>;
+
+export const catalogResponse = z.object({
+  clients: z.array(z.object({ localId: id, row: clientRow })),
+  projects: z.array(z.object({ localId: id, row: projectRow })),
+});
+export type CatalogResponse = z.infer<typeof catalogResponse>;
+
+/** `GET /me`: who the token belongs to, which server this is, and the handshake. */
 export const meResponse = z.object({
   protocol: z.number().int().positive(),
   userId: id,
   orgId: text,
+  /** Stable id of the server's database, so a client notices it was pointed at a different server. */
+  serverId: id,
 });
 export type MeResponse = z.infer<typeof meResponse>;
 
@@ -134,4 +158,38 @@ export function checkProtocol(
 ): "ok" | "client_too_old" | "server_too_old" {
   if (client === server) return "ok";
   return client < server ? "client_too_old" : "server_too_old";
+}
+
+/** Every request carries the client's protocol version in this header (lower case, as HTTP clients normalize it). */
+export const PROTOCOL_HEADER = "x-track-protocol";
+
+export const apiErrorCode = z.enum([
+  "unauthorized",
+  "bad_request",
+  "client_too_old",
+  "server_too_old",
+  "not_found",
+  "server_error",
+]);
+export type ApiErrorCode = z.infer<typeof apiErrorCode>;
+
+/** The body of every non-2xx answer. */
+export const apiError = z.object({ error: z.string(), code: apiErrorCode.optional() });
+export type ApiError = z.infer<typeof apiError>;
+
+/** What a server answers when the protocol header is missing or from another version; undefined when it is fine. */
+export function protocolError(header: string | null | undefined): { status: number; body: ApiError } | undefined {
+  const version = header === null || header === undefined ? Number.NaN : Number(header);
+  if (!Number.isInteger(version) || version < 1)
+    return {
+      status: 400,
+      body: { error: `Send the protocol version in the ${PROTOCOL_HEADER} header.`, code: "bad_request" },
+    };
+  const verdict = checkProtocol(version);
+  if (verdict === "ok") return undefined;
+  const error =
+    verdict === "client_too_old"
+      ? "This server is newer than your track. Update track."
+      : "Your track is newer than this server. Update the server.";
+  return { status: 426, body: { error, code: verdict } };
 }
