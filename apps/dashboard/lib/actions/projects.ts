@@ -33,7 +33,7 @@ type Saved = { message: string /** The project's key, which changes with its cli
 const plannedOf = (hours: string) => {
   if (!hours) return null;
   const minutes = parseHours(hours);
-  if (minutes === undefined) throw new TrackError("Enter hours, e.g. 40, 7.5 or 7:30.");
+  if (minutes === undefined) throw new TrackError("Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h.");
   return minutes;
 };
 

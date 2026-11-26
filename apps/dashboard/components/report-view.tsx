@@ -9,7 +9,7 @@ import {
   TimerIcon,
   UserIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { formatDuration } from "@track/core";
+import { formatDuration, workdayHours } from "@track/core";
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -23,9 +23,8 @@ import { linkButton } from "@/lib/link-button";
 import type { Period } from "@/lib/period";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
-/** A working day for the Days column (hours / 8). */
-const HOURS_PER_DAY = 8;
-const days = (ms: number) => (ms / (HOURS_PER_DAY * 3_600_000)).toFixed(2);
+/** A working day for the Days column ($TRACK_HOURS_PER_DAY, default 8). */
+const days = (ms: number) => (ms / (workdayHours() * 3_600_000)).toFixed(2);
 
 export const REPORT_DEFAULT_SORT: Sort = { id: "hours", dir: "desc" };
 const REPORT_SORT_IDS = ["project", "client", "entries", "hours", "days", "hm"];
@@ -129,9 +128,11 @@ export async function ReportView({
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Summary</h2>
         {report.projects.length === 0 ? (
-          <EmptyState title="Nothing tracked" description={`No entries in ${period.label}.`} />
+          <>
+            <h2 className="text-lg font-semibold">Summary</h2>
+            <EmptyState title="Nothing tracked" description={`No entries in ${period.label}.`} />
+          </>
         ) : (
           <CellsTable
             tableId="report"
@@ -140,6 +141,7 @@ export async function ReportView({
             rows={rows}
             sort={sort}
             defaultSort={REPORT_DEFAULT_SORT}
+            toolbarStart={<h2 className="text-lg font-semibold">Summary</h2>}
             footerCells={{
               project: <span className="font-semibold">Total</span>,
               entries: report.entries.length,

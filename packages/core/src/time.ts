@@ -5,8 +5,28 @@ export function parseDuration(input: string): number | undefined {
   return Math.round((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60_000);
 }
 
-/** Planned hours from user input: "40", "7.5", "7,5", "7:30", "7h30" → whole minutes. undefined if unparseable. */
-export function parseHours(input: string): number | undefined {
+/** Length of a working day in hours, for planned days and the reports' Days column: $TRACK_HOURS_PER_DAY, default 8. */
+export function workdayHours(): number {
+  const hours = Number(process.env.TRACK_HOURS_PER_DAY);
+  return hours > 0 && hours <= 24 ? hours : 8;
+}
+
+/**
+ * Planned time from user input → whole minutes, undefined if unparseable. Hours: "40", "7.5", "7,5", "7:30", "7h30".
+ * Working days (not 24h): "40d", "5 days", "2d 4h" (a day is `hoursPerDay`, default `workdayHours()`).
+ */
+export function parseHours(input: string, hoursPerDay = workdayHours()): number | undefined {
+  const days = input.trim().match(/^(\d+(?:[.,]\d+)?)\s*d(?:ays?)?(?:\s+(.+)|(?=\d)(.+))?$/i);
+  if (days) {
+    const rest = days[2] ?? days[3];
+    const extra = rest === undefined ? 0 : parseClock(rest);
+    if (extra === undefined) return undefined;
+    return Math.round(Number(days[1].replace(",", ".")) * hoursPerDay * 60) + extra;
+  }
+  return parseClock(input);
+}
+
+function parseClock(input: string): number | undefined {
   const text = input.trim().replace(",", ".");
   const clock = text.match(/^(\d+):([0-5]\d)$/);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);

@@ -1,4 +1,6 @@
 import { clock, formatDuration } from "@track/core";
+import type { ReactNode } from "react";
+import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { EntriesDataTable } from "@/components/entries-data-table";
 import { readColumnVisibility } from "@/lib/column-visibility";
@@ -27,6 +29,8 @@ export async function EntriesTable({
   showClient = false,
   editable = false,
   empty = "Nothing has been tracked yet.",
+  toolbarStart,
+  toolbarEnd,
 }: {
   tableId: string;
   entries: TimerEntry[];
@@ -35,9 +39,18 @@ export async function EntriesTable({
   showClient?: boolean;
   editable?: boolean;
   empty?: string;
+  /** Left of the row above the table (headline, filters, period). */
+  toolbarStart?: ReactNode;
+  /** Right of that row, after the Columns menu (buttons). */
+  toolbarEnd?: ReactNode;
 }) {
   if (entries.length === 0) {
-    return <EmptyState title="No entries" description={empty} />;
+    return (
+      <div className="space-y-4">
+        <TableToolbar start={toolbarStart} end={toolbarEnd} />
+        <EmptyState title="No entries" description={empty} />
+      </div>
+    );
   }
 
   const rows = entries.map((entry) => ({
@@ -56,6 +69,8 @@ export async function EntriesTable({
       showClient={showClient}
       editable={editable}
       initialVisibility={await readColumnVisibility(tableId)}
+      toolbarStart={toolbarStart}
+      toolbarEnd={toolbarEnd}
     />
   );
 }

@@ -146,8 +146,12 @@ export const projectForm = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   client: z.string(),
   tags: z.string().trim().max(200, "Keep it under 200 characters"),
-  /** Planned hours ("40", "7.5", "7:30"); empty = no budget. */
-  planned: z.string().trim().regex(PLANNED_PATTERN, "Enter hours, e.g. 40, 7.5 or 7:30").max(10, "Too long"),
+  /** Planned time ("40", "7.5", "7:30", "5d", "2d 4h"); empty = no budget. */
+  planned: z
+    .string()
+    .trim()
+    .regex(PLANNED_PATTERN, "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h")
+    .max(16, "Too long"),
 });
 export type ProjectForm = z.infer<typeof projectForm>;
 export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });

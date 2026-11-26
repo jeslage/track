@@ -2,6 +2,7 @@ import { FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { AddClientButton, ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
@@ -53,12 +54,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Clients" />
       <div className="space-y-4 p-6">
-        <div className="flex justify-between">
-          <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight">Clients</h1>
-          <AddClientButton />
-        </div>
         {clients.length === 0 ? (
-          <EmptyState title="No clients yet" description="Add your first client to organize projects." />
+          <div className="space-y-4">
+            <TableToolbar
+              start={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
+              end={<AddClientButton />}
+            />
+            <EmptyState title="No clients yet" description="Add your first client to organize projects." />
+          </div>
         ) : (
           <CellsTable
             tableId="clients"
@@ -67,6 +70,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}
+            toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
+            toolbarEnd={<AddClientButton />}
           />
         )}
       </div>

@@ -11,7 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
 import Link from "next/link";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { ClientBadge } from "@/components/client-badge";
 import { DataTable } from "@/components/data-table/data-table";
 import { EntryActions } from "@/components/entry-actions";
@@ -40,7 +40,7 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
       }) => (
         <Link href={`/projects/${e.key}`} className="group inline-flex items-center gap-2">
           <ProjectKey value={e.key} color={e.clientColor} />
-          <span className="underline-offset-4 group-hover:underline">{e.project}</span>
+          <span className="font-medium underline-offset-4 group-hover:underline">{e.project}</span>
         </Link>
       ),
     });
@@ -51,12 +51,12 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
       enableHiding: false,
       meta: { label: "Date", icon: <CalendarBlankIcon />, className: "w-px" },
       enableSorting: true,
-      cell: ({ row }) => row.original.date,
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.date}</span>,
     },
     {
       id: "time",
       meta: { label: "Time", icon: <ClockIcon />, className: "w-px tabular-nums" },
-      cell: ({ row }) => row.original.time,
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.time}</span>,
     },
     {
       id: "duration",
@@ -64,10 +64,10 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
       meta: { label: "Duration", icon: <TimerIcon />, className: "w-px text-right tabular-nums" },
       enableSorting: true,
       cell: ({ row: { original: r } }) => (
-        <>
+        <span className="text-foreground font-semibold">
           {r.entry.running && <PingDot className="mr-2 inline-flex" />}
           {r.duration}
-        </>
+        </span>
       ),
     },
   );
@@ -93,7 +93,7 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
       id: "description",
       meta: { label: "Description", icon: <TextAlignLeftIcon />, className: "max-w-0 truncate" },
       enableSorting: true,
-      cell: ({ row }) => row.original.entry.description ?? "–",
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.description ?? "–"}</span>,
     },
     {
       id: "tags",
@@ -125,6 +125,8 @@ export function EntriesDataTable({
   showClient,
   editable,
   initialVisibility,
+  toolbarStart,
+  toolbarEnd,
 }: {
   tableId: string;
   rows: EntryRow[];
@@ -133,6 +135,8 @@ export function EntriesDataTable({
   showClient: boolean;
   editable: boolean;
   initialVisibility: VisibilityState;
+  toolbarStart?: ReactNode;
+  toolbarEnd?: ReactNode;
 }) {
   const cols = useMemo(() => columns({ showProject, showClient, editable }), [showProject, showClient, editable]);
   return (
@@ -144,6 +148,8 @@ export function EntriesDataTable({
       sort={sort}
       defaultSort={ENTRY_DEFAULT_SORT}
       initialVisibility={initialVisibility}
+      toolbarStart={toolbarStart}
+      toolbarEnd={toolbarEnd}
     />
   );
 }

@@ -28,11 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader title="Time entries" />
       <div className="space-y-8 p-6">
         <section className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="text-lg font-semibold">History</h2>
-            <AddEntryButton />
-          </div>
-          <FilterForm path="/entries" defaults={filters} options={getFilterOptions()} />
+          <h2 className="text-lg font-semibold">History</h2>
           {formError && <p className="text-destructive text-sm">{formError}</p>}
 
           {history.unknown.length > 0 && (
@@ -47,6 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             showClient
             editable
             empty="No entries match."
+            toolbarStart={<FilterForm path="/entries" defaults={filters} options={getFilterOptions()} />}
+            toolbarEnd={<AddEntryButton />}
           />
 
           <Pagination path="/entries" params={activeParams} {...history} />

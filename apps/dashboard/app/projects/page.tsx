@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { AddProjectButton } from "@/components/project-actions";
@@ -78,13 +79,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Projects" />
       <div className="space-y-4 p-6">
-        <div className="flex justify-between">
-          <h1 className="flex items-center gap-3 text-xl font-semibold tracking-tight">Projects</h1>
-          <AddProjectButton />
-        </div>
-
         {projects.length === 0 ? (
-          <EmptyState title="No projects yet" description="Add your first project to start tracking." />
+          <div className="space-y-4">
+            <TableToolbar
+              start={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
+              end={<AddProjectButton />}
+            />
+            <EmptyState title="No projects yet" description="Add your first project to start tracking." />
+          </div>
         ) : (
           <CellsTable
             tableId="projects"
@@ -93,6 +95,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}
+            toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
+            toolbarEnd={<AddProjectButton />}
           />
         )}
       </div>

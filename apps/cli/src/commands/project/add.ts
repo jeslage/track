@@ -11,7 +11,7 @@ export default defineCommand({
     name: { type: "positional", required: false, description: "Project name" },
     client: { type: "string", alias: "c", description: "Client name (created if new)" },
     tag: { type: "string", alias: "t", description: "Default tags (comma separated)" },
-    planned: { type: "string", description: "Planned hours, e.g. 40, 7.5 or 7:30" },
+    planned: { type: "string", description: "Planned time: hours (40, 7.5, 7:30) or working days (5d, 2d 4h)" },
     link: { type: "boolean", default: true, description: "Link the current repo (--no-link for none)" },
     yes: { type: "boolean", alias: "y", description: "No questions" },
   },
@@ -19,7 +19,8 @@ export default defineCommand({
     intro(pc.inverse(" track project add "));
     if (args.name && findProjectByName(args.name)) fail(`Project '${args.name}' already exists.`);
     const planned = args.planned ? parseHours(args.planned) : undefined;
-    if (args.planned && planned === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7.5 or 7:30.`);
+    if (args.planned && planned === undefined)
+      fail(`Can't read planned hours '${args.planned}'. Try 40, 7:30, 5d or 2d 4h.`);
     const found = await detect();
     const project = await setupProject(found, {
       name: args.name,

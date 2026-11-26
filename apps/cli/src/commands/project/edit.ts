@@ -15,7 +15,10 @@ export default defineCommand({
     rename: { type: "string", description: "New name" },
     client: { type: "string", alias: "c", description: "Client name (created if new); '' for none" },
     tag: { type: "string", alias: "t", description: "Replace default tags (comma separated)" },
-    planned: { type: "string", description: "Planned hours, e.g. 40, 7.5 or 7:30; '' clears the budget" },
+    planned: {
+      type: "string",
+      description: "Planned time: hours (40, 7.5, 7:30) or working days (5d, 2d 4h); '' clears the budget",
+    },
     archive: { type: "boolean", description: "Archive (hide from pickers)" },
     unarchive: { type: "boolean", description: "Bring back an archived project" },
   },
@@ -37,7 +40,7 @@ export default defineCommand({
           .filter(Boolean);
       if (args.planned !== undefined) {
         const minutes = args.planned ? parseHours(args.planned) : null;
-        if (minutes === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7.5 or 7:30.`);
+        if (minutes === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7:30, 5d or 2d 4h.`);
         set.plannedMinutes = minutes;
       }
       if (args.archive) set.archived = new Date().toISOString();
@@ -77,13 +80,13 @@ export default defineCommand({
       if (tags.join(",") !== project.tags.join(",")) set.tags = tags;
       const planned = guard(
         await text({
-          message: "Planned hours (empty for none)",
+          message: "Planned time, hours or days (empty for none)",
           initialValue: project.plannedMinutes
             ? project.plannedMinutes
               ? formatHours(project.plannedMinutes)
               : ""
             : "",
-          validate: (v) => (!v || parseHours(v) !== undefined ? undefined : "Try 40, 7.5 or 7:30."),
+          validate: (v) => (!v || parseHours(v) !== undefined ? undefined : "Try 40, 7:30, 5d or 2d 4h."),
         }),
       );
       const plannedMinutes = planned ? (parseHours(planned) ?? null) : null;

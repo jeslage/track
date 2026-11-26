@@ -103,10 +103,11 @@ export default async function Page({
           ]}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <PeriodNav period={period} path={path} extra={{ tab }} />
-          {tab === "entries" && !p.archived && <AddEntryButton project={p.key} />}
-        </div>
+        {tab === "overview" && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PeriodNav period={period} path={path} extra={{ tab }} />
+          </div>
+        )}
 
         {tab === "overview" && (
           <>
@@ -132,6 +133,8 @@ export default async function Page({
               sort={sort}
               editable
               empty={`No entries in ${period.label}.`}
+              toolbarStart={<PeriodNav period={period} path={path} extra={{ tab }} />}
+              toolbarEnd={!p.archived && <AddEntryButton project={p.key} />}
             />
             <Pagination path={path} params={keep} {...entries} />
           </section>

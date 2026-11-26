@@ -60,13 +60,13 @@ export function StopTimerButton({
       variant={variant}
       size={size}
       className={className}
-      aria-label={`StopIcon ${label}`}
-      title={`StopIcon ${label}`}
+      aria-label={`Stop ${label}`}
+      title={`Stop ${label}`}
       disabled={pending}
       onClick={forgotten ? undefined : () => stop("")}
     >
       <StopIcon data-icon={icon ? undefined : "inline-start"} />
-      {!icon && "StopIcon"}
+      {!icon && "Stop"}
     </Button>
   );
   if (!forgotten) return button;

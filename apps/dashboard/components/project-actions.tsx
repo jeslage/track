@@ -121,7 +121,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
             <PencilSimpleIcon /> Edit
           </DropdownMenuItem>
           <DropdownMenuItem onClick={archive}>
-            {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "ArchiveIcon"}
+            {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "Archive"}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"

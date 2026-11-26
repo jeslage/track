@@ -12,7 +12,7 @@ import {
   runningEntry,
   suggestClientColor,
 } from "@track/core";
-import { addDays, addMonths, type Bucket, bucketTotals, hourlyHeatmap, overlapMs, parseDate } from "./buckets";
+import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
 import { ENTRY_DEFAULT_SORT, parseEntrySort, sortEntries } from "./entry-sort";
 import { type Page, paginate } from "./paginate";
 import type { Period } from "./period";
@@ -71,7 +71,6 @@ export type PeriodStats = {
   /** Tracked time per client in the period, largest first; projects without a client are grouped as "No client". */
   clients: { name: string; ms: number; color: string | null }[];
   /** Tracked time per weekday (Mon first) and local hour of day, summed over the period. */
-  heatmap: number[][];
 };
 
 /** Tracked time in a period. Entries are clipped at midnight (and at the period edges); running ones count up to now. */
@@ -125,7 +124,6 @@ export function getPeriodStats(period: Period, now = new Date()): PeriodStats {
     days,
     projects: [...byProject.values()].sort((a, b) => b.ms - a.ms),
     clients: clients.map(({ name, ms, color }) => ({ name, ms, color })),
-    heatmap: hourlyHeatmap(spans, whole, now),
   };
 }
 

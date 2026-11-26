@@ -67,7 +67,9 @@ export function HoursChart({
               dataKey={`s${i}`}
               stackId="day"
               fill={s.color}
-              radius={i === series.length - 1 ? [4, 4, 0, 0] : 0}
+              radius={6}
+              stroke="var(--card)"
+              strokeWidth={2}
             >
               {data.map((d) => (
                 <Cell key={d.label} fillOpacity={d.faded ? 0.45 : 1} />
@@ -86,7 +88,7 @@ export function HoursChart({
         <XAxis dataKey="label" tickLine={false} axisLine={false} />
         <YAxis tickLine={false} axisLine={false} width={32} tickFormatter={(v) => `${v}h`} />
         <ChartTooltip content={<ChartTooltipContent formatter={(v) => fmt(Number(v))} />} />
-        <Bar dataKey="hours" radius={4}>
+        <Bar dataKey="hours" radius={6}>
           {data.map((d) => (
             <Cell key={d.label} fill={color} fillOpacity={d.faded ? 0.45 : 1} />
           ))}
@@ -153,8 +155,30 @@ function Breakdown({ data }: { data: Slice[] }) {
     <div className="flex flex-col items-center gap-4 sm:flex-row">
       <ChartContainer config={config} className="h-56 w-56 shrink-0">
         <PieChart>
-          <ChartTooltip content={<ChartTooltipContent hideLabel nameKey="name" formatter={(v) => fmt(Number(v))} />} />
-          <Pie data={data} dataKey="hours" nameKey="name" innerRadius={55} strokeWidth={2} />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                hideLabel
+                hideIndicator
+                formatter={(v, _name, item) => (
+                  <span className="flex w-full items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.payload?.fill }} />
+                    <span className="text-muted-foreground">{item.payload?.name}</span>
+                    <span className="ml-auto font-mono tabular-nums">{fmt(Number(v))}</span>
+                  </span>
+                )}
+              />
+            }
+          />
+          <Pie
+            data={data}
+            dataKey="hours"
+            nameKey="name"
+            innerRadius={55}
+            paddingAngle={3}
+            cornerRadius={4}
+            strokeWidth={2}
+          />
         </PieChart>
       </ChartContainer>
       <ul className="w-full space-y-1.5 text-sm">

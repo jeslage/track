@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
 import type { ClientChoice, MergeTarget } from "@/lib/data";
-import { hoursInput } from "@/lib/hours";
+import { hoursInput, plannedHint } from "@/lib/hours";
 import { type ProjectForm, projectForm } from "@/lib/schemas";
 
 /** What the edit form needs from a project (`ProjectRow` fits). */
@@ -66,10 +66,13 @@ const NONE = "__none__";
 export function ProjectEditorProvider({
   clients,
   targets,
+  hoursPerDay,
   children,
 }: {
   clients: ClientChoice[];
   targets: MergeTarget[];
+  /** Working day length, to turn planned days into hours. */
+  hoursPerDay: number;
   children: ReactNode;
 }) {
   const [target, setTarget] = useState<(Target & { n: number }) | null>(null);
@@ -85,12 +88,30 @@ export function ProjectEditorProvider({
   return (
     <EditorContext.Provider value={editor}>
       {children}
-      {target && <ProjectDialog key={target.n} target={target} clients={clients} onClose={() => setTarget(null)} />}
+      {target && (
+        <ProjectDialog
+          key={target.n}
+          target={target}
+          clients={clients}
+          hoursPerDay={hoursPerDay}
+          onClose={() => setTarget(null)}
+        />
+      )}
     </EditorContext.Provider>
   );
 }
 
-function ProjectDialog({ target, clients, onClose }: { target: Target; clients: ClientChoice[]; onClose: () => void }) {
+function ProjectDialog({
+  target,
+  clients,
+  hoursPerDay,
+  onClose,
+}: {
+  target: Target;
+  clients: ClientChoice[];
+  hoursPerDay: number;
+  onClose: () => void;
+}) {
   const edit = target.mode === "edit";
   const project = edit ? target.project : null;
   const router = useRouter();
@@ -207,15 +228,18 @@ function ProjectDialog({ target, clients, onClose }: { target: Target; clients: 
             name="planned"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-planned">Planned hours</FieldLabel>
+                <FieldLabel htmlFor="project-planned">Planned time</FieldLabel>
                 <Input
                   id="project-planned"
                   inputMode="decimal"
-                  placeholder="e.g. 40"
+                  placeholder="e.g. 40h or 5d"
                   aria-invalid={fieldState.invalid}
                   {...field}
                 />
-                <FieldDescription>Optional budget. The projects table shows how much of it is used.</FieldDescription>
+                <FieldDescription>
+                  {plannedHint(field.value, hoursPerDay) ??
+                    `Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is ${hoursPerDay}h.`}
+                </FieldDescription>
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
             )}

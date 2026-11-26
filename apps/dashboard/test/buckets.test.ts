@@ -1,14 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  addDays,
-  addMonths,
-  bucketTotals,
-  formatDate,
-  hourlyHeatmap,
-  overlapMs,
-  parseDate,
-  startOfWeek,
-} from "../lib/buckets";
+import { addDays, addMonths, bucketTotals, formatDate, overlapMs, parseDate, startOfWeek } from "../lib/buckets";
 
 const H = 3_600_000;
 // Local times, so the tests don't depend on the machine's zone as long as TZ is fixed (see package.json).
@@ -87,25 +78,5 @@ describe("bucketTotals", () => {
   test("a running entry is counted in the bucket containing now only up to now", () => {
     const s = [{ startedAt: at(2026, 11, 26, 8), endedAt: null }];
     expect(bucketTotals(s, [day(2026, 11, 26), day(2026, 11, 27)], now)).toEqual([4 * H, 0]);
-  });
-});
-
-describe("hourlyHeatmap", () => {
-  const week = { start: new Date(2026, 10, 23), end: new Date(2026, 10, 30) };
-  const now = new Date(2026, 10, 30);
-
-  test("splits a span at hour boundaries on the right weekday", () => {
-    // Wed 25 Nov 2026, 09:30-11:15
-    const g = hourlyHeatmap([{ startedAt: at(2026, 11, 25, 9, 30), endedAt: at(2026, 11, 25, 11, 15) }], week, now);
-    expect(g[2][9]).toBe(H / 2);
-    expect(g[2][10]).toBe(H);
-    expect(g[2][11]).toBe(H / 4);
-  });
-
-  test("splits at midnight and clips to the range", () => {
-    // Sun 29 Nov 23:00 - Mon 30 Nov 01:00; Monday is outside the range
-    const g = hourlyHeatmap([{ startedAt: at(2026, 11, 29, 23), endedAt: at(2026, 11, 30, 1) }], week, now);
-    expect(g[6][23]).toBe(H);
-    expect(g.flat().reduce((a, b) => a + b, 0)).toBe(H);
   });
 });

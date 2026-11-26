@@ -35,6 +35,8 @@ export function CellsTable({
   defaultSort,
   footerCells,
   initialVisibility,
+  toolbarStart,
+  toolbarEnd,
 }: {
   tableId: string;
   columns: ColumnSpec[];
@@ -44,6 +46,8 @@ export function CellsTable({
   footerCells?: Record<string, ReactNode>;
   /** From `readColumnVisibility(tableId)`, so the first paint has the saved columns. */
   initialVisibility?: VisibilityState;
+  toolbarStart?: ReactNode;
+  toolbarEnd?: ReactNode;
 }) {
   const defs = useMemo<ColumnDef<CellRow>[]>(
     () =>
@@ -67,6 +71,8 @@ export function CellsTable({
       defaultSort={defaultSort}
       footerCells={footerCells}
       initialVisibility={initialVisibility}
+      toolbarStart={toolbarStart}
+      toolbarEnd={toolbarEnd}
     />
   );
 }

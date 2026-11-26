@@ -1,3 +1,4 @@
+import { workdayHours } from "@track/core";
 import type { Metadata } from "next";
 import { Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
@@ -32,7 +33,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <TooltipProvider>
             <EntryEditorProvider projects={getTrackableProjects()}>
               <ClientEditorProvider palette={getClientPalette()}>
-                <ProjectEditorProvider clients={getClientChoices()} targets={getMergeTargets()}>
+                <ProjectEditorProvider
+                  clients={getClientChoices()}
+                  targets={getMergeTargets()}
+                  hoursPerDay={workdayHours()}
+                >
                   <SidebarProvider>
                     <AppSidebar>
                       <StartTimer />

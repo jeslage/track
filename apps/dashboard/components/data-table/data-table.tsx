@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import { HeaderLabel, SortHeader } from "@/components/data-table/sort-header";
+import { TableToolbar } from "@/components/data-table/toolbar";
 import { useColumnVisibility } from "@/components/data-table/use-column-visibility";
 import { ViewOptions } from "@/components/data-table/view-options";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -44,6 +45,8 @@ export function DataTable<TData>({
   rowClassName,
   footerCells,
   initialVisibility,
+  toolbarStart,
+  toolbarEnd,
 }: {
   tableId: string;
   columns: ColumnDef<TData>[];
@@ -55,6 +58,10 @@ export function DataTable<TData>({
   /** A totals row: one node per column id; hidden columns drop out with the rest of their column. */
   footerCells?: Record<string, ReactNode>;
   initialVisibility?: VisibilityState;
+  /** Left of the toolbar row (headline, filters). */
+  toolbarStart?: ReactNode;
+  /** Right of the toolbar row, after the Columns menu (buttons). */
+  toolbarEnd?: ReactNode;
 }) {
   const [visibility, setVisibility] = useColumnVisibility(tableId, initialVisibility);
   const table = useReactTable({
@@ -70,12 +77,16 @@ export function DataTable<TData>({
   const hideable = table.getAllLeafColumns().filter((c) => c.getCanHide());
 
   return (
-    <div className="space-y-2">
-      {hideable.length > 0 && (
-        <div className="flex justify-end">
-          <ViewOptions columns={hideable} />
-        </div>
-      )}
+    <div className="space-y-4">
+      <TableToolbar
+        start={toolbarStart}
+        end={
+          <>
+            {hideable.length > 0 && <ViewOptions columns={hideable} />}
+            {toolbarEnd}
+          </>
+        }
+      />
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (

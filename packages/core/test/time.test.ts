@@ -28,6 +28,12 @@ test("parseHours", () => {
   expect(parseHours("7,5")).toBe(450);
   expect(parseHours("7:30")).toBe(450);
   expect(parseHours("7h30")).toBe(450);
+  expect(parseHours("40d", 8)).toBe(40 * 8 * 60);
+  expect(parseHours("5 days", 7.5)).toBe(5 * 450);
+  expect(parseHours("1,5d", 8)).toBe(720);
+  expect(parseHours("2d 4h", 8)).toBe(2 * 480 + 240);
+  expect(parseHours("2d 3d", 8)).toBeUndefined();
+  expect(parseHours("d", 8)).toBeUndefined();
   expect(parseHours("abc")).toBeUndefined();
   expect(parseHours("-2")).toBeUndefined();
 });
