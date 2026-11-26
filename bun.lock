@@ -71,6 +71,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@track/db": "workspace:*",
+        "@track/sync": "workspace:*",
         "drizzle-orm": "^0.45.4",
       },
       "devDependencies": {
