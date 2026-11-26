@@ -1,0 +1,218 @@
+import { clients, entries, getDb, projects } from "@track/db";
+import {
+  applyPull,
+  applyPushResult,
+  type Change,
+  checkProtocol,
+  type EntryRow,
+  MAX_CATALOG_ROWS,
+  PROTOCOL_VERSION,
+  planPush,
+  type RejectReason,
+  type Transport,
+} from "@track/sync";
+import { and, eq, isNull } from "drizzle-orm";
+import { TrackError } from "./errors";
+import { deleteMeta, getMeta, setMeta } from "./meta";
+import { markAllDirty, putRow, rekey } from "./store";
+
+// The client side of team sync: what `track sync` does to the local database. The rules are pure and live in
+// @track/sync; the server is reached through a `Transport`. State lives in the local `meta` table.
+
+const KEYS = { server: "sync.serverId", since: "sync.since", last: "sync.lastAt", lock: "sync.lock" } as const;
+
+export type SyncState = { linked: boolean; serverId: string | null; since: number; lastSyncedAt: string | null };
+
+export const syncState = (): SyncState => ({
+  linked: getMeta(KEYS.server) !== undefined,
+  serverId: getMeta(KEYS.server) ?? null,
+  since: Number(getMeta(KEYS.since) ?? 0),
+  lastSyncedAt: getMeta(KEYS.last) ?? null,
+});
+
+/** Rows waiting to be pushed: those the server hasn't numbered (never synced, or edited since). */
+export function pendingCount(): number {
+  const db = getDb();
+  return [clients, projects, entries].reduce(
+    (sum, table) => sum + db.select({ id: table.id }).from(table).where(isNull(table.serverSeq)).all().length,
+    0,
+  );
+}
+
+/** Forgets the server (a different one is coming): clears the cursor, and every row will be pushed again. */
+export function resetSync() {
+  getDb().transaction((tx) => {
+    for (const key of Object.values(KEYS)) deleteMeta(key);
+    markAllDirty(tx);
+  });
+}
+
+/** Another sync is running (or crashed less than a minute ago). */
+export class SyncBusyError extends TrackError {
+  constructor() {
+    super("A sync is already running.");
+  }
+}
+
+const LOCK_STALE_MS = 60_000;
+
+function acquireLock(now: Date): boolean {
+  return getDb().transaction(() => {
+    const held = getMeta(KEYS.lock);
+    if (held && now.getTime() - Date.parse(held) < LOCK_STALE_MS) return false;
+    setMeta(KEYS.lock, now.toISOString());
+    return true;
+  });
+}
+
+/** Applies a page of pulled rows (see `applyPull`) in one transaction. */
+export function applyPulled(changes: Change[], now: string) {
+  let applied = 0;
+  let skipped = 0;
+  getDb().transaction((tx) => {
+    for (const remote of changes) {
+      const table = remote.table === "client" ? clients : remote.table === "project" ? projects : entries;
+      const local = tx.select().from(table).where(eq(table.id, remote.row.id)).get();
+      const localRunning =
+        remote.table === "entry"
+          ? tx
+              .select()
+              .from(entries)
+              .where(and(isNull(entries.endedAt), isNull(entries.deletedAt)))
+              .get()
+          : undefined;
+      const result = applyPull({ local, remote, localRunning, now });
+      if (result.action === "skip") {
+        skipped++;
+        continue;
+      }
+      for (const extra of result.extra) putRow(entries, extra, tx); // an ended local timer goes first (one running per user)
+      if (result.change.table === "client") putRow(clients, result.change.row, tx);
+      else if (result.change.table === "project") putRow(projects, result.change.row, tx);
+      else putRow(entries, result.change.row, tx);
+      applied++;
+    }
+  });
+  return { applied, skipped };
+}
+
+export type SyncSummary = {
+  /** Clients and projects uploaded, and how many the server matched to ones it already had (their ids changed). */
+  catalog: { clients: number; projects: number; matched: number };
+  pushed: { accepted: number; rewritten: number; rejected: { id: string; reason: RejectReason }[]; keptDirty: number };
+  /** Entries held back because their project isn't on the server. */
+  blocked: number;
+  pulled: { applied: number; skipped: number };
+  /** Things the user should hear about, e.g. a timer that was ended because another one started later. */
+  notes: string[];
+};
+
+const chunks = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+/**
+ * One full sync, in this order: upload clients and projects (the server may match or renumber them), push entries,
+ * then pull everything new. Pull comes last so that what the server decided about our own changes is applied first.
+ * Throws a `TrackError` for anything the user can act on, and `SyncBusyError` if another sync is running.
+ */
+export async function syncNow(options: {
+  transport: Transport;
+  pageSize?: number;
+  now?: () => Date;
+}): Promise<SyncSummary> {
+  const { transport, pageSize = 500 } = options;
+  const clock = options.now ?? (() => new Date());
+  if (!acquireLock(clock())) throw new SyncBusyError();
+  try {
+    const me = await transport.me();
+    const verdict = checkProtocol(PROTOCOL_VERSION, me.protocol);
+    if (verdict === "client_too_old") throw new TrackError("This server is newer than your track. Update track.");
+    if (verdict === "server_too_old") throw new TrackError("Your track is newer than this server. Update the server.");
+    const linked = getMeta(KEYS.server);
+    if (linked && linked !== me.serverId)
+      throw new TrackError(
+        "This database is linked to a different server. Run `track logout --reset` to link it to this one.",
+      );
+    if (!linked) setMeta(KEYS.server, me.serverId);
+
+    const summary: SyncSummary = {
+      catalog: { clients: 0, projects: 0, matched: 0 },
+      pushed: { accepted: 0, rewritten: 0, rejected: [], keptDirty: 0 },
+      blocked: 0,
+      pulled: { applied: 0, skipped: 0 },
+      notes: [],
+    };
+    const db = getDb();
+
+    // 1. Clients, then projects (read afresh, their client ids may have just changed).
+    for (const batch of chunks(db.select().from(clients).where(isNull(clients.serverSeq)).all(), MAX_CATALOG_ROWS)) {
+      const answer = await transport.catalog({ clients: batch, projects: [] });
+      db.transaction((tx) => {
+        for (const { localId, row } of answer.clients) {
+          rekey(clients, localId, row.id, tx);
+          putRow(clients, row, tx);
+          if (localId !== row.id) summary.catalog.matched++;
+        }
+      });
+      summary.catalog.clients += batch.length;
+    }
+    for (const batch of chunks(db.select().from(projects).where(isNull(projects.serverSeq)).all(), MAX_CATALOG_ROWS)) {
+      const answer = await transport.catalog({ clients: [], projects: batch });
+      db.transaction((tx) => {
+        for (const { localId, row } of answer.projects) {
+          rekey(projects, localId, row.id, tx);
+          putRow(projects, row, tx);
+          if (localId !== row.id) summary.catalog.matched++;
+        }
+      });
+      summary.catalog.projects += batch.length;
+    }
+
+    // 2. Entries. Those on a project the server doesn't have are held back, not sent to fail.
+    const plan = planPush({
+      entries: db.select().from(entries).where(isNull(entries.serverSeq)).all(),
+      projects: db.select({ id: projects.id, serverSeq: projects.serverSeq }).from(projects).all(),
+    });
+    summary.blocked = plan.blocked.length;
+    for (const batch of plan.batches) {
+      const { results } = await transport.push(batch);
+      db.transaction((tx) => {
+        for (const result of results) {
+          const sent = batch.find((e) => e.id === result.id) as EntryRow;
+          const local = tx.select().from(entries).where(eq(entries.id, result.id)).get();
+          const applied = applyPushResult({ local, sent, result });
+          if (applied.action === "rejected") summary.pushed.rejected.push({ id: result.id, reason: applied.reason });
+          else if (applied.action === "keep_dirty") summary.pushed.keptDirty++;
+          else {
+            putRow(entries, applied.row, tx);
+            if (result.status === "rewritten") {
+              summary.pushed.rewritten++;
+              if (result.notes.includes("ended_by_newer_timer"))
+                summary.notes.push("A timer was ended because another one started later on another device.");
+            } else summary.pushed.accepted++;
+          }
+        }
+      });
+    }
+
+    // 3. Pull until caught up, remembering the cursor after every page.
+    let since = Number(getMeta(KEYS.since) ?? 0);
+    for (;;) {
+      const page = await transport.pull(since, pageSize);
+      const applied = applyPulled(page.changes, clock().toISOString());
+      summary.pulled.applied += applied.applied;
+      summary.pulled.skipped += applied.skipped;
+      if (page.nextSince > since) {
+        since = page.nextSince;
+        setMeta(KEYS.since, String(since));
+      }
+      if (!page.hasMore) break;
+      if (page.changes.length === 0) throw new TrackError("The server keeps saying there is more but sends nothing.");
+    }
+
+    setMeta(KEYS.last, clock().toISOString());
+    return summary;
+  } finally {
+    deleteMeta(KEYS.lock);
+  }
+}

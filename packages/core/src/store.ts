@@ -139,3 +139,38 @@ export function claimLocalRows(db: Db = getDb()): number {
   });
   return claimed;
 }
+
+/**
+ * Gives a client or project another id (the server matched it to one it already has, or it was renamed there) and
+ * repoints everything that referenced it: a client's projects, a project's entries and directory links. If a row with
+ * the new id exists already, the old row is merged into it and removed instead. Not an edit: no time, no number.
+ */
+export function rekey(table: typeof clients | typeof projects, from: string, to: string, db: Db = getDb()) {
+  if (from === to) return;
+  db.run(sql`PRAGMA defer_foreign_keys = ON`);
+  if (table === clients) {
+    const target = db.select({ id: clients.id }).from(clients).where(eq(clients.id, to)).get();
+    db.run(sql`UPDATE projects SET client_id = ${to} WHERE client_id = ${from}`);
+    db.run(
+      target ? sql`DELETE FROM clients WHERE id = ${from}` : sql`UPDATE clients SET id = ${to} WHERE id = ${from}`,
+    );
+    return;
+  }
+  const target = db.select({ id: projects.id }).from(projects).where(eq(projects.id, to)).get();
+  db.run(sql`UPDATE entries SET project_id = ${to} WHERE project_id = ${from}`);
+  db.run(sql`UPDATE OR IGNORE project_paths SET project_id = ${to} WHERE project_id = ${from}`);
+  db.run(sql`DELETE FROM project_paths WHERE project_id = ${from}`); // links the target already had
+  db.run(
+    target ? sql`DELETE FROM projects WHERE id = ${from}` : sql`UPDATE projects SET id = ${to} WHERE id = ${from}`,
+  );
+}
+
+/** Every row needs pushing again (a client moving to another server). Not an edit: times stay as they are. */
+export function markAllDirty(db: Db = getDb()) {
+  for (const table of [clients, projects, entries] as const) {
+    const t = asEntries(table);
+    db.update(t)
+      .set({ serverSeq: null, updatedAt: sql`${t.updatedAt}` })
+      .run();
+  }
+}

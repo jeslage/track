@@ -3,6 +3,7 @@ import { isNull, max } from "drizzle-orm";
 import { clientColorHex } from "./colors";
 import { durationMs, entriesBetween, isForgotten, runningEntry } from "./entries";
 import { listProjects, type ProjectWithClient, projectKey } from "./projects";
+import { pendingCount, syncState } from "./sync-client";
 import { startOfDay } from "./time";
 
 export type ClientSummary = { name: string; color: string | null };
@@ -19,6 +20,8 @@ export type StatusSnapshot = {
     client: ClientSummary | null;
   } | null;
   todayMs: number;
+  /** Team sync. `pending` counts rows waiting to be pushed, and is 0 while not linked to a server. */
+  sync: { linked: boolean; lastSyncedAt: string | null; pending: number };
 };
 
 export function statusSnapshot(now = new Date()): StatusSnapshot {
@@ -28,7 +31,9 @@ export function statusSnapshot(now = new Date()): StatusSnapshot {
     (sum, e) => sum + durationMs(e, now),
     0,
   );
+  const sync = syncState();
   return {
+    sync: { linked: sync.linked, lastSyncedAt: sync.lastSyncedAt, pending: sync.linked ? pendingCount() : 0 },
     running: running
       ? {
           key: projectKey(running.project),

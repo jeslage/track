@@ -11,5 +11,6 @@ export * from "./pure";
 export * from "./run";
 export * from "./status";
 export { claimLocalRows, type SyncRole, syncRole, useSyncRole } from "./store";
+export * from "./sync-client";
 export * from "./sync-server";
 export * from "./time";
