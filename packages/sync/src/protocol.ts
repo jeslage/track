@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+/**
+ * The wire protocol between a track client (CLI, menu bar app) and a team server. Pure data and validation: no HTTP,
+ * no database. Bump `PROTOCOL_VERSION` only for a breaking change; additive fields stay within a version.
+ */
+export const PROTOCOL_VERSION = 1;
+
+/** Most entries in one push; larger sets go in batches. */
+export const MAX_PUSH_ROWS = 200;
+
+const id = z.string().min(1);
+const iso = z.iso.datetime();
+const nullableIso = iso.nullable();
+const text = z.string().nullable();
+const tags = z.array(z.string());
+
+/** Stamps every synced row has (see `syncStamps` and `stamps` in @track/db). */
+const stamps = {
+  createdAt: iso,
+  updatedAt: iso,
+  deletedAt: nullableIso,
+  orgId: text,
+  serverSeq: z.number().int().nonnegative().nullable(),
+};
+
+// One schema per synced table, field for field the database row; a type test in test/protocol.test.ts keeps them
+// equal, so a new column can't be forgotten here. `project_paths` and `meta` are device-local and never synced.
+export const clientRow = z.object({
+  id,
+  name: z.string().min(1),
+  code: text,
+  color: text,
+  notes: text,
+  ...stamps,
+});
+
+export const projectRow = z.object({
+  id,
+  clientId: text,
+  name: z.string().min(1),
+  number: z.number().int(),
+  slug: text,
+  color: text,
+  tags,
+  archived: text,
+  plannedMinutes: z.number().int().nullable(),
+  ...stamps,
+});
+
+export const entryRow = z.object({
+  id,
+  projectId: id,
+  description: text,
+  startedAt: iso,
+  endedAt: nullableIso,
+  branch: text,
+  tags,
+  source: z.enum(["cli", "manual", "import"]),
+  userId: text,
+  ...stamps,
+});
+
+export type ClientRow = z.infer<typeof clientRow>;
+export type ProjectRow = z.infer<typeof projectRow>;
+export type EntryRow = z.infer<typeof entryRow>;
+
+/** A row of any synced table, tagged with which one. */
+export const change = z.discriminatedUnion("table", [
+  z.object({ table: z.literal("client"), row: clientRow }),
+  z.object({ table: z.literal("project"), row: projectRow }),
+  z.object({ table: z.literal("entry"), row: entryRow }),
+]);
+export type Change = z.infer<typeof change>;
+
+/** `GET /sync/pull?since=<seq>`: what changed after the cursor, oldest first. */
+export const pullResponse = z.object({
+  changes: z.array(change),
+  /** Pass this as `since` next time; it only moves forward. */
+  nextSince: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+});
+export type PullResponse = z.infer<typeof pullResponse>;
+
+/**
+ * `POST /sync/push`. Entries only: clients and projects are created and edited online, through the server, which
+ * assigns project numbers; they reach other devices through pull.
+ */
+export const pushRequest = z.object({
+  protocol: z.number().int().positive(),
+  entries: z.array(entryRow).max(MAX_PUSH_ROWS),
+});
+export type PushRequest = z.infer<typeof pushRequest>;
+
+export const rejectReason = z.enum([
+  /** The entry belongs to someone else or another organization. */
+  "forbidden",
+  /** The project it is tracked on isn't known to the server. */
+  "missing_parent",
+]);
+export type RejectReason = z.infer<typeof rejectReason>;
+
+/** Something the server did that the user should hear about. */
+export const pushNote = z.enum(["ended_by_newer_timer"]);
+export type PushNote = z.infer<typeof pushNote>;
+
+/**
+ * Per pushed entry: `accepted` (stored as sent), `rewritten` (the server's row differs: it was older than what the
+ * server has, or a timer clash ended it) or `rejected`. Accepted and rewritten carry the authoritative row, with its
+ * `serverSeq`, for the client to adopt.
+ */
+export const pushResult = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("accepted"), id, row: entryRow }),
+  z.object({ status: z.literal("rewritten"), id, row: entryRow, notes: z.array(pushNote).default([]) }),
+  z.object({ status: z.literal("rejected"), id, reason: rejectReason }),
+]);
+export type PushResult = z.infer<typeof pushResult>;
+
+export const pushResponse = z.object({ results: z.array(pushResult) });
+export type PushResponse = z.infer<typeof pushResponse>;
+
+/** `GET /me`: who the token belongs to, and the handshake. */
+export const meResponse = z.object({
+  protocol: z.number().int().positive(),
+  userId: id,
+  orgId: text,
+});
+export type MeResponse = z.infer<typeof meResponse>;
+
+/** Equal is fine; otherwise the older side is the one that has to update. */
+export function checkProtocol(
+  client: number,
+  server: number = PROTOCOL_VERSION,
+): "ok" | "client_too_old" | "server_too_old" {
+  if (client === server) return "ok";
+  return client < server ? "client_too_old" : "server_too_old";
+}

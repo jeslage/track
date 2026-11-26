@@ -88,6 +88,17 @@
         "drizzle-kit": "^0.31.11",
       },
     },
+    "packages/sync": {
+      "name": "@track/sync",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@track/db": "workspace:*",
+        "@types/bun": "^1.4.5",
+      },
+    },
   },
   "packages": {
     "@alloc/quick-lru": ["@alloc/quick-lru@5.3.0", "", {}, "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA=="],
@@ -407,6 +418,8 @@
     "@track/db": ["@track/db@workspace:packages/db"],
 
     "@track/menubar": ["@track/menubar@workspace:apps/menubar"],
+
+    "@track/sync": ["@track/sync@workspace:packages/sync"],
 
     "@ts-morph/common": ["@ts-morph/common@0.27.0", "", { "dependencies": { "fast-glob": "^3.3.3", "minimatch": "^10.0.1", "path-browserify": "^1.0.1" } }, "sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ=="],
 

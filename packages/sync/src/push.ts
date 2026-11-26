@@ -1,0 +1,98 @@
+import type { EntryRow, PushNote, RejectReason } from "./protocol";
+import { isRunning, resolveRunning } from "./running";
+
+/** Who is pushing: the authenticated user and their organization (null on a single-user server without one). */
+export type SyncActor = { userId: string; orgId: string | null };
+
+/** What the server does with one pushed entry. The caller stores it (assigning `serverSeq`) and answers. */
+export type PushDecision =
+  | { kind: "reject"; reason: RejectReason }
+  /** The server's row is newer: nothing is written, the client gets `stored` back. */
+  | { kind: "keep"; stored: EntryRow }
+  /** Identical to what the server has (a replay): nothing is written. */
+  | { kind: "noop"; stored: EntryRow }
+  /** Store `row` (its `serverSeq` is for the store to assign), and also store the `also` rows. */
+  | { kind: "write"; row: EntryRow; also: EntryRow[]; notes: PushNote[]; rewritten: boolean };
+
+/** A client clock this far ahead of the server's is treated as the server's now. */
+export const FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+const ms = Date.parse;
+
+/** Same content, ignoring the sequence number (the client may not know it yet). */
+function sameEntry(a: EntryRow, b: EntryRow): boolean {
+  const keys = Object.keys(a) as (keyof EntryRow)[];
+  return keys.every((k) => {
+    if (k === "serverSeq") return true;
+    return k === "tags" ? a.tags.join("\u0000") === b.tags.join("\u0000") : a[k] === b[k];
+  });
+}
+
+const foreign = (row: Pick<EntryRow, "userId" | "orgId">, actor: SyncActor) =>
+  (row.userId !== null && row.userId !== actor.userId) || (row.orgId !== null && row.orgId !== actor.orgId);
+
+/**
+ * The server's rules for one pushed entry, as a pure function of the facts the caller looked up:
+ * - `stored`: the server's row with this id, if any.
+ * - `parentKnown`: the project exists on the server (a deleted project still counts).
+ * - `otherRunning`: the user's running entry on the server, if any (the caller may pass the entry itself).
+ * - `now`: the server's time (ISO), used for clamping and for rows the server changes.
+ *
+ * Entries have one writer, their owner, so the newer `updatedAt` wins (a delete wins a tie). A running timer that
+ * clashes with another one is settled by `resolveRunning`.
+ */
+export function resolveEntryPush(input: {
+  incoming: EntryRow;
+  stored: EntryRow | undefined;
+  actor: SyncActor;
+  parentKnown: boolean;
+  otherRunning: EntryRow | undefined;
+  now: string;
+}): PushDecision {
+  const { incoming, stored, actor, parentKnown, otherRunning, now } = input;
+  if (foreign(incoming, actor) || (stored && foreign(stored, actor))) return { kind: "reject", reason: "forbidden" };
+  if (!parentKnown) return { kind: "reject", reason: "missing_parent" };
+
+  const tooFarAhead = ms(incoming.updatedAt) > ms(now) + FUTURE_TOLERANCE_MS;
+  let row: EntryRow = {
+    ...incoming,
+    userId: actor.userId,
+    orgId: actor.orgId,
+    updatedAt: tooFarAhead ? now : incoming.updatedAt,
+    serverSeq: null,
+  };
+
+  if (stored) {
+    if (sameEntry(stored, row)) return { kind: "noop", stored };
+    const [incomingAt, storedAt] = [ms(row.updatedAt), ms(stored.updatedAt)];
+    if (incomingAt < storedAt) return { kind: "keep", stored };
+    if (incomingAt === storedAt && (stored.deletedAt !== null || row.deletedAt === null))
+      return { kind: "keep", stored };
+  }
+
+  const also: EntryRow[] = [];
+  const notes: PushNote[] = [];
+  if (isRunning(row) && otherRunning && otherRunning.id !== row.id) {
+    const clash = resolveRunning({ incoming: row, existing: otherRunning, now });
+    if (clash.incomingWon) also.push(clash.loser);
+    else {
+      row = clash.loser;
+      notes.push("ended_by_newer_timer");
+    }
+  }
+  return { kind: "write", row, also, notes, rewritten: notes.length > 0 };
+}
+
+/** The status a decision is reported with. */
+export function pushStatus(decision: PushDecision): "accepted" | "rewritten" | "rejected" {
+  switch (decision.kind) {
+    case "reject":
+      return "rejected";
+    case "keep":
+      return "rewritten";
+    case "noop":
+      return "accepted";
+    case "write":
+      return decision.rewritten ? "rewritten" : "accepted";
+  }
+}

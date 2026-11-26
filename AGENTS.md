@@ -26,9 +26,10 @@ apps/dashboard/  @track/dashboard  Next.js (App Router) + Tailwind v4 + shadcn/u
 apps/menubar/    @track/menubar   macOS menu bar app in Swift (SwiftPM); talks to track only through the CLI's --json
 packages/core/   @track/core   logic on top of the db: clients, projects, entries, detect, time. No UI.
 packages/db/     @track/db     drizzle schema, migrations, drizzle-kit config, SQLite driver, db path
+packages/sync/   @track/sync   team sync protocol (zod) and its pure rules: conflicts, pull paging, what to push. No I/O, no db; only zod. See docs/plans/team-sync.md
 ```
 
-- Dependency direction: `apps/* → core → db`. Apps may import `@track/db` for schema types.
+- Dependency direction: `apps/* → core → db`. Apps may import `@track/db` for schema types. `@track/sync` is pure and imports neither core nor db (a type test in its tests imports db types); the server and CLI wire it to the db.
 - Prompts, spinners, printing → the app. Queries and rules → `@track/core`. Tables, migrations, drivers → `@track/db`.
 - A new app goes in `apps/<name>`. It must not carry its own schema or migrations.
 - Internal packages export TypeScript source (no build step); Bun runs and bundles it directly.

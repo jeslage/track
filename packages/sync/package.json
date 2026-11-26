@@ -1,0 +1,20 @@
+{
+  "name": "@track/sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . --noUnusedLocals",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@track/db": "workspace:*",
+    "@types/bun": "^1.4.5"
+  }
+}

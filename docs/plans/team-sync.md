@@ -60,17 +60,18 @@ All of this goes through the normal flow: edit `schema.ts`, `bun run db:generate
 Endpoints (Next route handlers in `apps/dashboard/app/api/sync/`), all under a version prefix `/api/v1`:
 
 - `GET /sync/pull?since=<seq>&limit=<n>` returns changed rows the caller may see (org clients and projects, the caller's entries), ordered by `server_seq`, plus `nextSince` and `hasMore`.
-- `POST /sync/push` takes rows the client changed since its last push and returns, per row, `accepted`, `rejected` (with a reason) or `rewritten` (the server changed something, e.g. the project number) along with the authoritative row.
+- `POST /sync/push` takes **entries only** (clients and projects are changed online) and returns, per entry, `accepted`, `rewritten` (the server's row differs: older than its own, or a timer clash ended it; with notes) or `rejected` (`forbidden`, `missing_parent`), each with the authoritative row to adopt. Max 200 per request.
 - `GET /me` returns the user, org, role and server protocol version (used by `track login` and as a handshake).
 
-Client state, kept in the local `meta` table: server URL, `last_pull_seq`, token reference, and a per-row "dirty" marker (`server_seq IS NULL` or `updated_at > pushed_at`).
+Client state, kept in the local `meta` table: server URL, `last_pull_seq`, token reference. A row is **dirty exactly when its `server_seq` is NULL**: a local write through `store.ts` sets it to NULL (to do), a row the server numbered is clean. A push answer or a pull overwrites a local row only if it wasn't edited meanwhile (`applyPushResult`). Pushes need the project to be known to the server first (`planPush` holds such entries back).
 
 Sync order on the client: push first, apply the server's rewrites, then pull. A sync is idempotent: replaying a push or a pull changes nothing.
 
 ### Conflict rules
 
 - **Entries**: single writer (the owner). The server accepts the pushed row if its `updated_at` is newer than the stored one, otherwise it returns the stored row. This only matters for one user on two devices.
-- **Clients and projects**: per row, last write wins by the server's receive order (`server_seq`), not the client's clock. The server never merges field by field in v1.
+- **Clients and projects**: not pushed in v1, the server is the authority and pull always overwrites them. (If offline creation is ever allowed: last write by receive order, per row, no field merge.)
+- **Clock skew**: an entry's `updatedAt` more than 5 minutes ahead of the server's clock counts as the server's now, so a wrong clock can't win every later edit.
 - **Deletes**: soft delete wins over an older edit; a newer edit after a delete restores the row (matches `restoreEntry`).
 - **Running timer**: a user has at most one running entry. If a push would create a second one, the server accepts the one that started later, and ends the other at the later one's start time (a flagged, editable result), rather than rejecting the push and leaving the CLI stuck.
 - **Foreign keys**: if a pushed entry references a project the server doesn't have, the push is rejected for that row with `missing_parent`. The client pushes in dependency order (clients, projects, entries) to avoid this.
@@ -122,7 +123,7 @@ Built-in roles for v1, as a starting point:
 
 - `@track/db`: schema and migrations (including the new tables and columns). Still the only place with `bun:sqlite`.
 - `@track/core`: gains an `Actor` parameter on mutations and the permission rules. Local-only mode uses a built-in local actor with full rights, so existing behavior is unchanged.
-- `@track/sync` (new, `packages/sync`): the protocol types (zod schemas shared by client and server), the row-diff and apply logic, the conflict rules, and the HTTP client used by the CLI. No UI.
+- `@track/sync` (`packages/sync`, **built**): the protocol (zod schemas shared by client and server, a type test keeps them equal to the db rows), and the pure rules: `resolveEntryPush`, `resolveRunning`, `canSee`, `pagePull`, `planPush`, `applyPushResult`, `applyPull`. Only depends on zod. Still to come in it: the HTTP client used by the CLI.
 - `apps/dashboard`: auth pages, org and member management, `/api/v1/*` route handlers, team views.
 - `apps/cli`: `track login`, `track logout`, `track sync`, `track whoami`, and an automatic sync after `start`, `stop` and `switch` when logged in (non-blocking, with a short timeout, failures only warn).
 - `apps/menubar`: stays CLI-only. It triggers `track sync` and reads `--json`; shapes stay additive.
@@ -133,7 +134,7 @@ Each phase ships on its own and leaves the tool working.
 
 **Phase 1: sync foundation (single user)**
 - Schema: `server_seq`, `org_id`, `user_id` columns, `seq` counter, index changes, migration.
-- `@track/sync` with protocol types and conflict rules, covered by tests (including replays and out-of-order pushes).
+- ~~`@track/sync` with protocol types and conflict rules, covered by tests (including replays and out-of-order pushes).~~ Done, with an in-memory server and two devices in `packages/sync/test/simulation.test.ts`.
 - `/api/v1/sync/*` and `/me` behind a single static token (env) for now.
 - `track login --token`, `track sync`, `status --json` gets `sync: { lastSyncedAt, pending }` (additive).
 - Docker image and compose (done in the repo) become the documented sync server.
