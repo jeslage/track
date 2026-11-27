@@ -1,5 +1,6 @@
 import { CalendarBlankIcon, ChartBarHorizontalIcon, ClockIcon, FolderIcon } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
+import { formatDay } from "@track/core/pure";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrackedOfPlanned } from "@/components/budget-usage";
@@ -20,7 +21,6 @@ import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart, ProjectChart } from "@/components/week-charts";
-import { parseDate } from "@/lib/buckets";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getCapabilities, getClientDetail, getReport, getRunningTimers } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
@@ -48,10 +48,10 @@ export default async function Page({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  const { actor } = await requireSession();
+  const { actor, zone, reportZone } = await requireSession();
   const { slug } = await params;
   const sp = await searchParams;
-  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
+  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
   const tab = parseClientTab(sp);
   const keep = { tab, ...periodKeep, ...sortParams };
 
@@ -65,9 +65,10 @@ export default async function Page({
   const [runningTimer] = getRunningTimers(actor);
   const periodMsByKey = new Map(projects.map((p) => [p.key, p.ms]));
   const reportClient = c.code ?? c.id ?? "";
-  const reportMonth = parseReportMonth(sp);
-  const report = tab === "reports" && c.id ? getReport(actor, { client: reportClient, month: reportMonth }) : undefined;
-  const reportPeriod = resolvePeriod("month", parseDate(`${reportMonth}-01`));
+  const reportMonth = parseReportMonth(reportZone, sp);
+  const report =
+    tab === "reports" && c.id ? getReport(actor, { client: reportClient, month: reportMonth }, reportZone) : undefined;
+  const reportPeriod = resolvePeriod(reportZone, "month", `${reportMonth}-01`);
   const rawParams = firstValues(sp);
   const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
   const projectColumns: ColumnSpec[] = [
@@ -117,7 +118,7 @@ export default async function Page({
       ),
       period: formatDuration(periodMsByKey.get(p.key) ?? 0),
       progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
-      last: p.lastStartedAt ? new Date(p.lastStartedAt).toLocaleDateString("en-GB", DATE) : "never",
+      last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : "never",
       timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
     },
   }));
@@ -129,7 +130,7 @@ export default async function Page({
     { label: "Projects", value: String(c.projects.length) },
     {
       label: "Last tracked",
-      value: lastStartedAt ? new Date(lastStartedAt).toLocaleDateString("en-GB", DATE) : "never",
+      value: lastStartedAt ? formatDay(zone, lastStartedAt, DATE) : "never",
     },
   ];
 
@@ -230,6 +231,7 @@ export default async function Page({
           <section className="space-y-3">
             <EntriesTable
               tableId="client-entries"
+              zone={zone}
               entries={entries.rows}
               sort={sort}
               showProject

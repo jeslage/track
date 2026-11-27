@@ -1,4 +1,5 @@
-import { clock, formatDuration } from "@track/core";
+import { formatDuration } from "@track/core";
+import { formatClock, formatDay, type Zone } from "@track/core/pure";
 import type { ReactNode } from "react";
 import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
@@ -23,6 +24,7 @@ const DATE: Intl.DateTimeFormatOptions = {
  */
 export async function EntriesTable({
   tableId,
+  zone,
   entries,
   sort = ENTRY_DEFAULT_SORT,
   showProject = false,
@@ -33,6 +35,8 @@ export async function EntriesTable({
   toolbarEnd,
 }: {
   tableId: string;
+  /** The zone dates and times are shown in. */
+  zone: Zone;
   entries: TimerEntry[];
   sort?: Sort;
   showProject?: boolean;
@@ -55,8 +59,8 @@ export async function EntriesTable({
 
   const rows = entries.map((entry) => ({
     entry,
-    date: new Date(entry.startedAt).toLocaleDateString("en-GB", DATE),
-    time: `${clock(entry.startedAt)} – ${entry.endedAt ? clock(entry.endedAt) : "now"}`,
+    date: formatDay(zone, entry.startedAt, DATE),
+    time: `${formatClock(zone, entry.startedAt)} – ${entry.endedAt ? formatClock(zone, entry.endedAt) : "now"}`,
     duration: formatDuration(entry.durationMs),
   }));
 

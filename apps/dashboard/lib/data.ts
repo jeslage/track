@@ -15,6 +15,7 @@ import {
   runningEntry,
   suggestClientColor,
   userNames,
+  type Zone,
 } from "@track/core";
 import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
 import { ENTRY_DEFAULT_SORT, parseEntrySort, sortEntries } from "./entry-sort";
@@ -106,7 +107,7 @@ export type PeriodStats = {
  */
 export function getPeriodStats(period: Period, actor: Actor, now = new Date()): PeriodStats {
   // Entries are selected by start time, so look back a day to catch ones that began before the period and run into it.
-  const entries = entriesBetween(addDays(period.from, -1), period.to, actor, { mine: true });
+  const entries = entriesBetween(addDays(period.zone, period.from, -1), period.to, actor, { mine: true });
   const whole: Bucket = { start: period.from, end: period.to };
 
   const spans = entries.map((e) => ({ startedAt: e.startedAt, endedAt: e.endedAt }));
@@ -215,7 +216,7 @@ export function getEntries(
   options: { mine?: boolean } = {},
 ): TimerEntry[] {
   const from = range.from ?? new Date(0);
-  const to = range.to ?? addDays(now, 1);
+  const to = range.to ?? new Date(now.getTime() + 86_400_000);
   const rows = entriesBetween(from, to, actor, options);
   const names = isScoped(actor)
     ? userNames(rows.map((e) => e.userId).filter((id): id is string => id !== null && id !== actor.userId))
@@ -458,8 +459,8 @@ export type HistoryResult = Page<TimerEntry> & {
 
 const sameKey = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** Entries matching the /entries filters (dates are inclusive, in local time), one page. Empty filter fields are ignored. */
-export function getHistory(actor: Actor, q: HistoryQuery, now = new Date()): HistoryResult {
+/** Entries matching the /entries filters (dates are inclusive, in the viewer's zone), one page. Empty filter fields are ignored. */
+export function getHistory(actor: Actor, q: HistoryQuery, zone: Zone, now = new Date()): HistoryResult {
   const unknown: string[] = [];
 
   let clientId: string | undefined;
@@ -478,7 +479,10 @@ export function getHistory(actor: Actor, q: HistoryQuery, now = new Date()): His
 
   const entries = getEntries(
     actor,
-    { from: q.from ? parseDate(q.from) : undefined, to: q.to ? addDays(parseDate(q.to), 1) : undefined },
+    {
+      from: q.from ? parseDate(zone, q.from) : undefined,
+      to: q.to ? addDays(zone, parseDate(zone, q.to), 1) : undefined,
+    },
     now,
   ).filter((e) => (!clientId || e.clientId === clientId) && (!projectId || e.projectId === projectId));
 
@@ -527,7 +531,12 @@ export type Report = {
  * Entries belong to the month they *started* in and are not clipped at month ends, the usual rule for invoices.
  * Running entries count up to now.
  */
-export function getReport(actor: Actor, q: { client: string; month: string }, now = new Date()): Report | undefined {
+export function getReport(
+  actor: Actor,
+  q: { client: string; month: string },
+  zone: Zone,
+  now = new Date(),
+): Report | undefined {
   let client: Report["client"] = null;
   let clientId: string | undefined;
   if (q.client.toLowerCase() !== "all") {
@@ -537,8 +546,8 @@ export function getReport(actor: Actor, q: { client: string; month: string }, no
     clientId = c.id;
   }
 
-  const from = parseDate(`${q.month}-01`);
-  const entries = getEntries(actor, { from, to: addMonths(from, 1) }, now)
+  const from = parseDate(zone, `${q.month}-01`);
+  const entries = getEntries(actor, { from, to: addMonths(zone, from, 1) }, now)
     .filter((e) => !clientId || e.clientId === clientId)
     .reverse();
 

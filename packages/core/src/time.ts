@@ -1,4 +1,32 @@
-import { parseDuration, parsePlanned } from "./pure";
+import { getMeta } from "./meta";
+import {
+  dayKey,
+  dayStartAt,
+  formatClock,
+  parseDuration,
+  parsePlanned,
+  parseZonedInput,
+  resolveZone,
+  type Zone,
+  zonedInstant,
+} from "./pure";
+
+/** `meta` key of the zone this database's person works in (`track config timezone`, the local dashboard's Preferences). */
+export const ZONE_META_KEY = "display.zone";
+
+/**
+ * The zone of this process's person, for the CLI and the local dashboard: `$TRACK_TZ`, else the zone set with
+ * `track config timezone`, else the device's. A bad value is skipped, never an error.
+ */
+export function localZone(): Zone {
+  let stored: string | undefined;
+  try {
+    stored = getMeta(ZONE_META_KEY);
+  } catch {
+    // no database registered (a pure caller): the device's zone
+  }
+  return resolveZone(process.env.TRACK_TZ, stored);
+}
 
 /** Length of a working day in hours, for planned days and the reports' Days column: $TRACK_HOURS_PER_DAY, default 8. */
 export function workdayHours(): number {
@@ -18,7 +46,7 @@ export const plannedUsage = (usedMs: number, plannedMinutes: number | null | und
  * A point in time from user input: "09:30" (on `day`, default today), "15m ago", "2h ago", or an ISO date/time.
  * Returns undefined when it can't be parsed.
  */
-export function parseAt(input: string, now = new Date(), day = now): Date | undefined {
+export function parseAt(input: string, now = new Date(), day = now, zone: Zone = localZone()): Date | undefined {
   const text = input.trim();
   const ago = text.match(/^(.+?)\s+ago$/i);
   if (ago) {
@@ -29,14 +57,18 @@ export function parseAt(input: string, now = new Date(), day = now): Date | unde
   if (clock) {
     const [h, min] = [Number(clock[1]), Number(clock[2])];
     if (h > 23 || min > 59) return undefined;
-    const d = new Date(day);
-    d.setHours(h, min, 0, 0);
-    return d;
+    const [y, m, dd] = dayKey(zone, day).split("-").map(Number);
+    return zonedInstant(zone, y!, m!, dd!, h, min);
   }
+  // A date or date and time without an offset is read on the zone's clock, not the machine's.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return parseZonedInput(zone, `${text}T00:00`);
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(text)) return parseZonedInput(zone, text);
   const d = new Date(text);
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-export const startOfDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/** Midnight of the day `d` falls on in the zone. */
+export const startOfDay = (d = new Date(), zone: Zone = localZone()) => dayStartAt(zone, d);
 
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+/** `HH:mm` of an instant on the zone's clock. */
+export const clock = (iso: string, zone: Zone = localZone()) => formatClock(zone, iso);

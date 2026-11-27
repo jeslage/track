@@ -4,9 +4,10 @@ import type { Actor } from "./actor";
 import { clientColorHex } from "./colors";
 import { durationMs, entriesBetween, isForgotten, runningEntry } from "./entries";
 import { listProjects, type ProjectWithClient, projectKey } from "./projects";
+import { addDays, dayKey, dayStart, type Zone } from "./pure";
 import { entryScope } from "./scope";
 import { pendingCount, syncMode, syncState } from "./sync-client";
-import { startOfDay } from "./time";
+import { localZone } from "./time";
 
 export type ClientSummary = { name: string; color: string | null };
 
@@ -34,10 +35,10 @@ export type StatusSnapshot = {
 };
 
 /** Your own timer and day: a scoped actor never sees anyone else's here. */
-export function statusSnapshot(now = new Date(), actor?: Actor): StatusSnapshot {
+export function statusSnapshot(now = new Date(), actor?: Actor, zone: Zone = localZone()): StatusSnapshot {
   const running = runningEntry(actor);
-  const today = startOfDay(now);
-  const todayMs = entriesBetween(today, new Date(today.getTime() + 36e5 * 25), actor, { mine: true }).reduce(
+  const key = dayKey(zone, now);
+  const todayMs = entriesBetween(dayStart(zone, key), dayStart(zone, addDays(key, 1)), actor, { mine: true }).reduce(
     (sum, e) => sum + durationMs(e, now),
     0,
   );

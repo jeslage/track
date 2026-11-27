@@ -1,9 +1,11 @@
 import { memberName, membershipOf, organizationName } from "@track/auth";
 import { ROLE_LABELS } from "@track/core/pure";
 import { mailEnabled } from "@track/mail";
+import { notFound } from "next/navigation";
 import { PasswordCard } from "@/components/password-card";
 import { ProfileFormCard } from "@/components/profile-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { accountsEnabled } from "@/lib/auth-mode";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,7 @@ export const runtime = "nodejs";
 
 /** Who you are on this server, in cards: your profile, your password, and what the owner set for you. */
 export default async function Page() {
+  if (!accountsEnabled()) notFound();
   const session = await requireSession("/settings/account");
   const membership = session.actor.userId ? membershipOf(session.actor.userId) : undefined;
   const rows: [string, string][] = [

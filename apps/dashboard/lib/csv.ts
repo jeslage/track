@@ -1,4 +1,4 @@
-import { formatDate } from "./buckets";
+import { dayKey, formatClock, type Zone } from "@track/core/pure";
 import type { TimerEntry } from "./data";
 
 type Cell = string | number | null | undefined;
@@ -15,8 +15,6 @@ export function csvCell(value: Cell): string {
 export function toCsv(rows: Cell[][]): string {
   return `﻿${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
-
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /** `1:05` for 65 minutes. Rounds to the minute. */
 export function hoursMinutes(ms: number): string {
@@ -37,16 +35,19 @@ export const CSV_HEADER = [
   "Duration",
 ];
 
-/** The report's entries, one row each. Hours are decimal (2 places); a running entry has an empty End. */
-export function entriesCsv(entries: TimerEntry[]): string {
+/**
+ * The report's entries, one row each; Date, Start and End are on the clock of `zone` (the organization's, so every
+ * export of a month reads the same). Hours are decimal (2 places); a running entry has an empty End.
+ */
+export function entriesCsv(entries: TimerEntry[], zone: Zone): string {
   // A report that has other people's time says whose it is; one that is only yours stays as it always was.
   const withPerson = entries.some((e) => e.person !== null);
   return toCsv([
     withPerson ? [...CSV_HEADER, "Person"] : CSV_HEADER,
     ...entries.map((e) => [
-      formatDate(new Date(e.startedAt)),
-      hhmm(e.startedAt),
-      e.endedAt ? hhmm(e.endedAt) : "",
+      dayKey(zone, e.startedAt),
+      formatClock(zone, e.startedAt),
+      e.endedAt ? formatClock(zone, e.endedAt) : "",
       e.client,
       e.key,
       e.project,

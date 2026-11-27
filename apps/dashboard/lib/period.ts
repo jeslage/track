@@ -1,15 +1,18 @@
+import { dayKey, dayStart, formatDay, weekdayIndex, type Zone } from "@track/core/pure";
 import { addDays, addMonths, type Bucket, formatDate, startOfDay, startOfMonth, startOfWeek } from "./buckets";
 
 export type Range = "week" | "month";
 
 export type Period = {
   range: Range;
+  /** The zone the days are cut in. */
+  zone: Zone;
   /** Inclusive start, exclusive end (local midnight). */
   from: Date;
   to: Date;
   label: string;
   /** One bucket per day, with a short label. */
-  days: (Bucket & { label: string; today: boolean })[];
+  days: (Bucket & { label: string; today: boolean; key: string })[];
   /** `?date=` values for the neighbouring periods; `next` is null when this period contains today. */
   prev: string;
   next: string | null;
@@ -17,40 +20,44 @@ export type Period = {
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** The week (Mon–Sun) or calendar month containing `anchor` (default: today). */
-export function resolvePeriod(range: Range, anchor: Date | undefined, now = new Date()): Period {
-  const at = anchor ?? now;
-  const today = startOfDay(now).getTime();
+/** The week (Mon–Sun) or calendar month containing the day `anchor` (`YYYY-MM-DD`, default: today), in a zone. */
+export function resolvePeriod(zone: Zone, range: Range, anchor: string | undefined, now = new Date()): Period {
+  const at = anchor ? dayStart(zone, anchor) : now;
+  const today = startOfDay(zone, now).getTime();
 
-  const from = range === "week" ? startOfWeek(at) : startOfMonth(at);
-  const to = range === "week" ? addDays(from, 7) : addMonths(from, 1);
+  const from = range === "week" ? startOfWeek(zone, at) : startOfMonth(zone, at);
+  const to = range === "week" ? addDays(zone, from, 7) : addMonths(zone, from, 1);
 
   const days: Period["days"] = [];
-  for (let d = from; d < to; d = addDays(d, 1)) {
+  for (let d = from; d < to; d = addDays(zone, d, 1)) {
+    const key = dayKey(zone, d);
     days.push({
       start: d,
-      end: addDays(d, 1),
-      label: range === "week" ? WEEKDAYS[days.length] : String(d.getDate()),
+      end: addDays(zone, d, 1),
+      key,
+      label: range === "week" ? WEEKDAYS[weekdayIndex(key)] : String(Number(key.slice(8))),
       today: d.getTime() === today,
     });
   }
 
   const includesToday = today >= from.getTime() && today < to.getTime();
+  const last = addDays(zone, to, -1);
+  const short = (d: Date) => formatDay(zone, d, { year: undefined });
   const label =
     range === "week"
-      ? `${short(from)} – ${short(addDays(to, -1))} ${addDays(to, -1).getFullYear()}`
-      : from.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+      ? `${short(from)} – ${short(last)} ${dayKey(zone, last).slice(0, 4)}`
+      : formatDay(zone, from, { day: undefined, month: "long", year: "numeric" });
 
   return {
     range,
+    zone,
     from,
     to,
     label,
     days,
-    prev: formatDate(range === "week" ? addDays(from, -7) : addMonths(from, -1)),
-    next: includesToday ? null : formatDate(to),
+    prev: formatDate(zone, range === "week" ? addDays(zone, from, -7) : addMonths(zone, from, -1)),
+    next: includesToday ? null : formatDate(zone, to),
     includesToday,
   };
 }

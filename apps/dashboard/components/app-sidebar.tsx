@@ -6,7 +6,9 @@ import {
   DevicesIcon,
   FileTextIcon,
   FolderSimpleIcon,
+  GearSixIcon,
   SignOutIcon,
+  SlidersIcon,
   SquaresFourIcon,
   TimerIcon,
   UserIcon,
@@ -85,6 +87,9 @@ function AccountMenu({ account }: { account: { email: string; name: string | nul
             <DropdownMenuItem onClick={() => router.push("/settings/account")}>
               <UserIcon /> Account
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push("/settings/preferences")}>
+              <SlidersIcon /> Preferences
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push("/settings/devices")}>
               <DevicesIcon /> Devices
             </DropdownMenuItem>
@@ -140,12 +145,26 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      {(children || account) && (
-        <SidebarFooter className="gap-2 p-3">
-          {children}
-          {account && <AccountMenu account={account} />}
-        </SidebarFooter>
-      )}
+      <SidebarFooter className="gap-2 p-3">
+        {children}
+        {account ? (
+          <AccountMenu account={account} />
+        ) : (
+          // Without accounts there is no person to show, only the machine's preferences.
+          <SidebarMenu className="border-t pt-2">
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link href="/settings/preferences" />}
+                isActive={pathname.startsWith("/settings")}
+                className={ITEM}
+              >
+                <GearSixIcon />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
+      </SidebarFooter>
     </Sidebar>
   );
 }

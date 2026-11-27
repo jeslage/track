@@ -1,23 +1,27 @@
 import { GlobeIcon, LaptopIcon } from "@phosphor-icons/react/dist/ssr";
 import { cookieOnlyHeaders } from "@track/auth";
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { RevokeDeviceButton } from "@/components/revoke-device-button";
 import { RevokeOthersButton } from "@/components/revoke-others-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { authMode } from "@/lib/auth-mode";
+import { accountsEnabled, authMode } from "@/lib/auth-mode";
 import { describeUserAgent } from "@/lib/devices";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const when = (d: Date) => d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+/** A moment on the viewer's clock, e.g. "27 Nov 2026, 16:41". */
+const when = (zone: string, d: Date) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(d);
 
 /** The owner's logins: this browser and every machine that ran `track login`, each of which can be ended. */
 export default async function Page() {
+  if (!accountsEnabled()) notFound();
   const session = await requireSession("/settings/devices");
   const sessions = await authMode().auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
   // Only what the page needs. Never the token: it is a working login.
@@ -64,7 +68,8 @@ export default async function Page() {
                     {d.current && <Badge variant="secondary">This browser</Badge>}
                   </div>
                   <div className="text-muted-foreground text-sm">
-                    Logged in {when(d.createdAt)} · last active {when(d.updatedAt)} · valid until {when(d.expiresAt)}
+                    Logged in {when(session.zone, d.createdAt)} · last active {when(session.zone, d.updatedAt)} · valid
+                    until {when(session.zone, d.expiresAt)}
                   </div>
                 </div>
                 {d.current ? <SignOutButton /> : <RevokeDeviceButton id={d.id} name={d.name} />}

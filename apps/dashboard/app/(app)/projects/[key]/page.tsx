@@ -1,4 +1,5 @@
 import { formatDuration } from "@track/core";
+import { formatDay } from "@track/core/pure";
 import { notFound } from "next/navigation";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
@@ -40,10 +41,10 @@ export default async function Page({
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  const { actor } = await requireSession();
+  const { actor, zone } = await requireSession();
   const { key } = await params;
   const sp = await searchParams;
-  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
+  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
   const requested = parseProjectTab(sp);
   const detail = getProjectDetail(actor, decodeURIComponent(key), period, page, new Date(), sort);
   if (!detail) notFound();
@@ -64,7 +65,7 @@ export default async function Page({
     { label: period.label, value: formatDuration(totalMs) },
     {
       label: "Last tracked",
-      value: p.lastStartedAt ? new Date(p.lastStartedAt).toLocaleDateString("en-GB", DATE) : "never",
+      value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : "never",
     },
   ];
 
@@ -142,6 +143,7 @@ export default async function Page({
           <section className="space-y-3">
             <EntriesTable
               tableId="project-entries"
+              zone={zone}
               entries={entries.rows}
               sort={sort}
               editable

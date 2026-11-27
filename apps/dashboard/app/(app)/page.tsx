@@ -5,7 +5,6 @@ import { PeriodNav } from "@/components/period-nav";
 import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
-import { parseDate } from "@/lib/buckets";
 import { getPeriodStats } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, periodParams } from "@/lib/schemas";
@@ -19,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // Bad params fall back to the current week instead of failing.
   const parsed = periodParams.safeParse(firstValues(await searchParams));
   const { range, date } = parsed.success ? parsed.data : { range: "week" as const, date: undefined };
-  const period = resolvePeriod(range, date ? parseDate(date) : undefined);
+  const period = resolvePeriod(session.zone, range, date);
   const stats = getPeriodStats(period, session.actor);
 
   const daysTracked = stats.days.filter((d) => d.ms > 0).length;

@@ -96,4 +96,8 @@ export const migrations: { name: string; statements: string[] }[] = [
       'CREATE UNIQUE INDEX `projects_org_internal_number` ON `projects` (case when "org_id" is null then \'\' else "org_id" end,`number`) WHERE "projects"."client_id" IS NULL AND "projects"."number" > 0;',
     ],
   },
+  {
+    name: "0007_colossal_speedball",
+    statements: ["ALTER TABLE `organization` ADD `timezone` text;", "ALTER TABLE `user` ADD `timezone` text;"],
+  },
 ];

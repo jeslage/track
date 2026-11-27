@@ -69,9 +69,12 @@ export default defineCommand({
     if (description !== undefined && description !== (entry.description ?? "")) set.description = description || null;
     if (projectId && projectId !== entry.projectId) set.projectId = projectId;
     if (tags && tags.join(",") !== entry.tags.join(",")) set.tags = tags;
-    const start = startText ? parse(startText, "start") : new Date(entry.startedAt);
+    // A prompt answer that is still the clock time shown is "unchanged": reading it back would lose the seconds, and
+    // in the repeated hour when clocks go back it would pick the first of the two.
+    const start =
+      startText && startText !== clock(entry.startedAt) ? parse(startText, "start") : new Date(entry.startedAt);
     if (start.toISOString() !== entry.startedAt) set.startedAt = start.toISOString();
-    if (endText) {
+    if (endText && !(entry.endedAt && endText === clock(entry.endedAt))) {
       if (!entry.endedAt) fail("This entry is still running. Stop it first with: track stop");
       const end = parse(endText, "end");
       if (end.toISOString() !== entry.endedAt) set.endedAt = end.toISOString();

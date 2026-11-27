@@ -1,6 +1,6 @@
 # Plan: team server, auth and sync
 
-Status: **phases 1, 2 and 3 are built** (one user with several devices, then accounts, then a team with roles on one server). Phase 4 (open source release) and time zones are not started.
+Status: **phases 1, 2 and 3 are built** (one user with several devices, then accounts, then a team with roles on one server). Time zones are built too (see [time-zones.md](time-zones.md)). Phase 4 (open source release) is not started.
 
 ## Goal
 

@@ -153,6 +153,8 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).default(false).notNull(),
   image: text("image"),
+  /** The zone this person's times are shown in (IANA name); null follows their browser. Ours, not Better Auth's. */
+  timezone: text("timezone"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .$onUpdate(() => new Date())
@@ -246,6 +248,8 @@ export const organization = sqliteTable("organization", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   logo: text("logo"),
+  /** The zone team reports and exports cut days and months in (IANA name). Ours, not Better Auth's. */
+  timezone: text("timezone"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   metadata: text("metadata"),
 });

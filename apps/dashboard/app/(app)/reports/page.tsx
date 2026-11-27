@@ -1,7 +1,7 @@
+import { dayKey } from "@track/core/pure";
 import { PageHeader } from "@/components/page-header";
 import { ReportForm } from "@/components/report-form";
 import { parseReportSort, ReportView } from "@/components/report-view";
-import { formatDate, parseDate } from "@/lib/buckets";
 import { getFilterOptions, getReport } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, reportParams } from "@/lib/schemas";
@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  const { actor } = await requireSession();
+  const { actor, reportZone } = await requireSession();
   const raw = firstValues(await searchParams);
-  const defaults = { client: "all", month: formatDate(new Date()).slice(0, 7) };
+  const defaults = { client: "all", month: dayKey(reportZone, new Date()).slice(0, 7) };
 
   // No params: the default report. Bad params: the default report plus the reason.
   const parsed = reportParams.safeParse(raw);
@@ -22,10 +22,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const errors = !parsed.success && supplied ? parsed.error.issues.map((i) => i.message) : [];
 
   const options = getFilterOptions(actor);
-  const report = getReport(actor, query);
+  const report = getReport(actor, query, reportZone);
   if (!report) errors.push(`Unknown client "${query.client}"`);
 
-  const period = resolvePeriod("month", parseDate(`${query.month}-01`));
+  const period = resolvePeriod(reportZone, "month", `${query.month}-01`);
   const link = (month: string) => `/reports?${new URLSearchParams({ client: query.client, month })}`;
   const exportHref = `/reports/export?${new URLSearchParams(query)}`;
 

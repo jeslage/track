@@ -4,11 +4,14 @@ import {
   assertCan,
   can,
   isRole,
+  isZone,
   permissionsForRole,
   type Role,
   reachesEverything,
   redeliver,
+  systemZone,
   TrackError,
+  type Zone,
 } from "@track/core";
 import {
   account,
@@ -44,9 +47,14 @@ export function ensureOrganization(ownerUserId: string, db: Db = getDb()): strin
     if (!org)
       org = tx
         .insert(organization)
-        .values({ id: randomUUID(), name: "track", slug: "track", createdAt: new Date() })
+        .values({ id: randomUUID(), name: "track", slug: "track", timezone: systemZone(), createdAt: new Date() })
         .returning()
         .get();
+    // An organization from before time zones keeps cutting its reports where it always did: in the server's zone.
+    if (!org.timezone) {
+      tx.update(organization).set({ timezone: systemZone() }).where(eq(organization.id, org.id)).run();
+      org = { ...org, timezone: systemZone() };
+    }
     const existing = tx
       .select()
       .from(member)
@@ -320,4 +328,36 @@ export function reserveInvitationMail(actor: Actor, db: Db = getDb()) {
 /** The address of an account. */
 export function emailOf(userId: string, db: Db = getDb()): string | undefined {
   return db.select({ email: user.email }).from(user).where(eq(user.id, userId)).get()?.email;
+}
+
+/** The zone team reports and exports cut days and months in; the server's zone until someone sets one. */
+export function organizationZone(db: Db = getDb()): Zone {
+  const stored = db
+    .select({ zone: organization.timezone })
+    .from(organization)
+    .orderBy(asc(organization.createdAt))
+    .get();
+  return isZone(stored?.zone) ? stored.zone : systemZone();
+}
+
+/** Sets the organization's reporting zone. Moves entries between report months, so it takes `org:update`. */
+export function setOrganizationZone(zone: string, actor: Actor, db: Db = getDb()) {
+  assertCan(actor, "org:update");
+  if (!isZone(zone)) throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`);
+  const org = db.select({ id: organization.id }).from(organization).orderBy(asc(organization.createdAt)).get();
+  if (!org) throw new TrackError("There is no organization yet.");
+  db.update(organization).set({ timezone: zone }).where(eq(organization.id, org.id)).run();
+}
+
+/** The zone a person chose to see their times in, or undefined when they follow their browser. */
+export function userZone(userId: string, db: Db = getDb()): Zone | undefined {
+  const stored = db.select({ zone: user.timezone }).from(user).where(eq(user.id, userId)).get()?.zone;
+  return isZone(stored) ? stored : undefined;
+}
+
+/** A person's own display zone; null goes back to following the browser. Nobody else's. */
+export function setUserZone(userId: string, zone: string | null, db: Db = getDb()) {
+  if (zone !== null && !isZone(zone))
+    throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`);
+  db.update(user).set({ timezone: zone }).where(eq(user.id, userId)).run();
 }

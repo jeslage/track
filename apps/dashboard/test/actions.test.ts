@@ -20,13 +20,21 @@ core.requireExplicitActors();
 
 // Who is signed in is decided by lib/session.ts (cookies, the auth database); here a test says who it is. It starts as
 // the local user, which is what a dashboard without accounts always is.
-type TestSession = { actor: import("@track/core").Actor; email: string | null; token: string | null } | null;
-const signedIn: { session: TestSession } = { session: { actor: core.LOCAL_ACTOR, email: null, token: null } };
+type TestSession = {
+  actor: import("@track/core").Actor;
+  email: string | null;
+  zone: string;
+  reportZone: string;
+  token: string | null;
+} | null;
+const ZONE = "Europe/Berlin";
+const localSession = { actor: core.LOCAL_ACTOR, email: null, zone: ZONE, reportZone: ZONE, token: null };
+const signedIn: { session: TestSession } = { session: localSession };
 mock.module("@/lib/session", () => ({
   currentSession: async () => signedIn.session,
   requireSession: async () => signedIn.session,
 }));
-const { toLocalInput } = await import("@/lib/local-time");
+const { toZonedInput, zonedInstant } = await import("@track/core/pure");
 const timer = await import("@/lib/actions/timer");
 const entriesActions = await import("@/lib/actions/entries");
 const clientsActions = await import("@/lib/actions/clients");
@@ -171,8 +179,8 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
     {
       projectId: project.id,
       description: "",
-      startedAt: new Date(2026, 0, 6, 9, 0, 37),
-      endedAt: new Date(2026, 0, 6, 10, 0, 12),
+      startedAt: zonedInstant(ZONE, 2026, 1, 6, 9, 0, 37),
+      endedAt: zonedInstant(ZONE, 2026, 1, 6, 10, 0, 12),
     },
     core.LOCAL_ACTOR,
   );
@@ -181,8 +189,8 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
     project: key,
     description: "",
     tags: "",
-    start: toLocalInput(withSeconds.startedAt),
-    end: toLocalInput(withSeconds.endedAt as string),
+    start: toZonedInput(ZONE, withSeconds.startedAt),
+    end: toZonedInput(ZONE, withSeconds.endedAt as string),
   };
   expect(ok(await entriesActions.editEntryAction(form)).message).toBe("Nothing changed");
   expect(core.getEntry(withSeconds.id)?.startedAt).toBe(withSeconds.startedAt);
@@ -209,8 +217,8 @@ test("deleting a project: entries need the typed phrase, a merge target needs no
   const entry = core.addEntry(
     {
       projectId: doomed.project.id,
-      startedAt: new Date(2026, 0, 7, 9, 0),
-      endedAt: new Date(2026, 0, 7, 10, 0),
+      startedAt: zonedInstant(ZONE, 2026, 1, 7, 9, 0),
+      endedAt: zonedInstant(ZONE, 2026, 1, 7, 10, 0),
     },
     core.LOCAL_ACTOR,
   );
@@ -232,8 +240,8 @@ test("deleting a project: entries need the typed phrase, a merge target needs no
   core.addEntry(
     {
       projectId: withEntries.project.id,
-      startedAt: new Date(2026, 0, 8, 9, 0),
-      endedAt: new Date(2026, 0, 8, 10, 0),
+      startedAt: zonedInstant(ZONE, 2026, 1, 8, 9, 0),
+      endedAt: zonedInstant(ZONE, 2026, 1, 8, 10, 0),
     },
     core.LOCAL_ACTOR,
   );
@@ -267,7 +275,7 @@ test("without a session no action runs, nothing is written and nothing is refres
     expect(core.listClients()).toHaveLength(before);
     expect(revalidated).toEqual([]);
   } finally {
-    signedIn.session = { actor: core.LOCAL_ACTOR, email: null, token: null };
+    signedIn.session = localSession;
   }
 });
 
@@ -280,7 +288,7 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
     assigned: "all" as const,
     led: new Set<string>(),
   };
-  signedIn.session = { actor: tracker, email: "u1@example.com", token: "t" };
+  signedIn.session = { actor: tracker, email: "u1@example.com", zone: ZONE, reportZone: ZONE, token: "t" };
   try {
     const leftover = core.runningEntry();
     if (leftover) core.finishEntry(leftover.id, new Date(), core.LOCAL_ACTOR);
@@ -293,8 +301,51 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
     ).toContain("create projects");
     expect(core.findClient("Refused")).toBeUndefined();
   } finally {
-    signedIn.session = { actor: core.LOCAL_ACTOR, email: null, token: null };
+    signedIn.session = localSession;
     const running = core.runningEntry();
     if (running) core.finishEntry(running.id, new Date(), core.LOCAL_ACTOR);
+  }
+});
+
+test("a time typed in the form is read on the signed-in person's clock, whatever the server's zone is", async () => {
+  const { key } = await makeProject("Zone project");
+  const startedAts: Record<string, string> = {};
+  for (const zone of ["Asia/Tokyo", "America/New_York", "Europe/Berlin"]) {
+    signedIn.session = { ...localSession, zone, reportZone: zone };
+    ok(
+      await entriesActions.addEntryAction({
+        project: key,
+        description: zone,
+        tags: "",
+        start: "2026-07-01T09:00",
+        end: "2026-07-01T10:00",
+      }),
+    );
+    startedAts[zone] = core.entriesBetween(new Date(0), new Date("2027-01-01")).find((e) => e.description === zone)
+      ?.startedAt as string;
+  }
+  signedIn.session = localSession;
+  // 09:00 in Tokyo (+9), New York (-4, summer) and Berlin (+2)
+  expect(startedAts["Asia/Tokyo"]).toBe("2026-07-01T00:00:00.000Z");
+  expect(startedAts["America/New_York"]).toBe("2026-07-01T13:00:00.000Z");
+  expect(startedAts["Europe/Berlin"]).toBe("2026-07-01T07:00:00.000Z");
+});
+
+test("preferences: a machine without accounts keeps its zone in meta, and a bad zone is refused", async () => {
+  const preferences = await import("@/lib/actions/preferences");
+  const saved = process.env.TRACK_TZ;
+  process.env.TRACK_TZ = "";
+  try {
+    expect(ok(await preferences.setDisplayZoneAction({ zone: "Asia/Tokyo" })).message).toContain("Asia/Tokyo");
+    expect(core.localZone()).toBe("Asia/Tokyo"); // the CLI reads the same setting
+    expect(failed(await preferences.setDisplayZoneAction({ zone: "Mars/Olympus" })).error).toBeTruthy();
+    expect(core.localZone()).toBe("Asia/Tokyo");
+    ok(await preferences.setDisplayZoneAction({ zone: "" }));
+    expect(core.localZone()).toBe(core.systemZone());
+    // Reports follow your own zone without accounts, so there is nothing to set.
+    expect(failed(await preferences.setOrganizationZoneAction({ zone: "Europe/Berlin" })).error).toMatch(/no accounts/);
+  } finally {
+    process.env.TRACK_TZ = saved ?? "";
+    core.deleteMeta(core.ZONE_META_KEY);
   }
 });

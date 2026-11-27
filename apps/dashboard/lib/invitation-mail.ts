@@ -1,7 +1,8 @@
 import "server-only";
 import "./db";
-import { type Invitation, memberName, organizationName, reserveInvitationMail } from "@track/auth";
+import { type Invitation, memberName, organizationName, organizationZone, reserveInvitationMail } from "@track/auth";
 import { type Actor, ROLE_LABELS, type Role, TrackError } from "@track/core";
+import { formatDay } from "@track/core/pure";
 import { MailError, sendInvitationMail } from "@track/mail";
 import { getMailer } from "@/lib/mailer";
 
@@ -28,7 +29,7 @@ export async function mailInvitation(invitation: Invitation, actor: Actor): Prom
         organization: organizationName(),
         role: ROLE_LABELS[(invitation.role ?? "member") as Role].toLowerCase(),
         link,
-        expiresOn: invitation.expiresAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+        expiresOn: formatDay(organizationZone(), invitation.expiresAt, { month: "long" }),
       },
       mailer,
     );

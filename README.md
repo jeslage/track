@@ -197,6 +197,7 @@ All optional, set as environment variables.
 | `TRACK_CONFIG` | `~/.config/track/server.json` | Where `track login` keeps the server address and token (readable only by you) |
 | `TRACK_AUTO_SYNC` | on | `0` turns off all automatic syncing (online mode and the background sync) |
 | `TRACK_SYNC_MODE` | stored setting, else `online` | `online` or `local`, over `track config sync` |
+| `TRACK_TZ` | stored setting, else the computer's | Time zone for "today", `log` and the times you type, e.g. `Europe/Berlin`; over `track config timezone` |
 | `BETTER_AUTH_SECRET` | unset | **Server with accounts:** at least 32 random characters. Turns accounts on |
 | `BETTER_AUTH_URL` | unset | **Server with accounts:** the public address, e.g. `https://track.example.com` |
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
@@ -209,6 +210,8 @@ All optional, set as environment variables.
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |
 | `TRACK_SERVER_ORG` | none | **Server:** organization id, reserved for teams |
 | `PORT` | `3100` | **Headless server:** the port (`0` picks a free one) |
+
+Times are stored in UTC and shown in a time zone. In the terminal that is the computer's, or the one you set with `track config timezone Europe/Berlin` (`system` goes back). In the dashboard it is yours (Settings > Preferences, automatic follows the browser). On a team server the owner or an admin also sets the organization's zone there: reports and CSV exports cut days and months in it, so everyone sees the same monthly totals.
 
 ## Integrations
 

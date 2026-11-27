@@ -6,8 +6,15 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatDate, parseDate } from "@/lib/buckets";
 import { cn } from "@/lib/utils";
+
+// The calendar works on plain days, so these are the browser's own calendar dates: no zone, no instants.
+const parseDate = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const formatDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const show = (s: string) =>
   parseDate(s).toLocaleDateString("en-GB", {

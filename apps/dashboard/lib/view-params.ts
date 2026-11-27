@@ -1,14 +1,15 @@
-import { formatDate, parseDate } from "./buckets";
+import { dayKey, type Zone } from "@track/core/pure";
+import { formatDate } from "./buckets";
 import { parseEntrySort, sortKeep } from "./entry-sort";
 import { resolvePeriod } from "./period";
 import { clientTabParam, firstValues, month, pageParams, periodParams, projectTabParam } from "./schemas";
 
 /** `?range=&date=&page=` of a detail page. Bad values fall back to the current week and page 1. */
-export function parsePeriodPage(searchParams: Record<string, string | string[]>) {
+export function parsePeriodPage(zone: Zone, searchParams: Record<string, string | string[]>) {
   const raw = firstValues(searchParams);
   const p = periodParams.safeParse(raw);
   const { range, date } = p.success ? p.data : { range: "week" as const, date: undefined };
-  const period = resolvePeriod(range, date ? parseDate(date) : undefined);
+  const period = resolvePeriod(zone, range, date);
   const page = pageParams.safeParse(raw);
   const sort = parseEntrySort(raw);
   return {
@@ -18,7 +19,7 @@ export function parsePeriodPage(searchParams: Record<string, string | string[]>)
     /** `{sort, dir}` for pagination links (empty for the default order); kept apart from `params`, which tab links use. */
     sortParams: sortKeep(sort),
     /** The params pagination links must keep. */
-    params: { range: period.range, date: formatDate(period.from) },
+    params: { range: period.range, date: formatDate(zone, period.from) },
   };
 }
 
@@ -33,7 +34,7 @@ export function parseProjectTab(searchParams: Record<string, string | string[]>)
 }
 
 /** `?month=YYYY-MM` of the client Reports tab; bad or missing values are the current month. */
-export function parseReportMonth(searchParams: Record<string, string | string[]>) {
+export function parseReportMonth(zone: Zone, searchParams: Record<string, string | string[]>) {
   const m = month.safeParse(firstValues(searchParams).month);
-  return m.success ? m.data : formatDate(new Date()).slice(0, 7);
+  return m.success ? m.data : dayKey(zone, new Date()).slice(0, 7);
 }

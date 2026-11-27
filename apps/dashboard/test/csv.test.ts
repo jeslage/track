@@ -58,15 +58,15 @@ describe("entriesCsv", () => {
     tags: ["dev", "ui"],
     own: true,
     person: null,
-    startedAt: new Date(2026, 10, 24, 9, 0).toISOString(),
-    endedAt: new Date(2026, 10, 24, 10, 30).toISOString(),
+    startedAt: "2026-11-24T08:00:00.000Z",
+    endedAt: "2026-11-24T09:30:00.000Z",
     durationMs: 90 * 60_000,
     running: false,
     ...over,
   });
 
   test("header plus one row per entry, with awkward text escaped", () => {
-    const lines = entriesCsv([entry({})])
+    const lines = entriesCsv([entry({})], "Europe/Berlin")
       .replace("﻿", "")
       .trimEnd()
       .split("\r\n");
@@ -77,11 +77,21 @@ describe("entriesCsv", () => {
   });
 
   test("a running entry has an empty end", () => {
-    const line = entriesCsv([entry({ endedAt: null, running: true })]).split("\r\n")[1];
+    const line = entriesCsv([entry({ endedAt: null, running: true })], "Europe/Berlin").split("\r\n")[1];
     expect(line.startsWith("2026-11-24,09:00,,")).toBe(true);
   });
 
+  test("dates and times are on the clock of the zone it is given, not the machine's", () => {
+    const line = (zone: string) => entriesCsv([entry({})], zone).split("\r\n")[1];
+    expect(line("America/New_York").startsWith("2026-11-24,03:00,04:30,")).toBe(true);
+    expect(line("Asia/Tokyo").startsWith("2026-11-24,17:00,18:30,")).toBe(true);
+    // 23:30 on 24 November in New York is the 25th in Berlin
+    const late = entry({ startedAt: "2026-11-25T04:30:00.000Z", endedAt: "2026-11-25T05:00:00.000Z" });
+    expect(entriesCsv([late], "America/New_York").split("\r\n")[1].startsWith("2026-11-24,23:30,00:00,")).toBe(true);
+    expect(entriesCsv([late], "Europe/Berlin").split("\r\n")[1].startsWith("2026-11-25,05:30,06:00,")).toBe(true);
+  });
+
   test("no entries gives only the header", () => {
-    expect(entriesCsv([]).trimEnd().split("\r\n")).toHaveLength(1);
+    expect(entriesCsv([], "Europe/Berlin").trimEnd().split("\r\n")).toHaveLength(1);
   });
 });

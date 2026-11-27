@@ -5,7 +5,16 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
-const { getDb, invitation, member, projectMembers, projects, session, user } = await import("@track/db");
+const {
+  getDb,
+  invitation,
+  member,
+  organization: organizationTable,
+  projectMembers,
+  projects,
+  session,
+  user,
+} = await import("@track/db");
 const core = await import("@track/core");
 const { eq } = await import("drizzle-orm");
 const org = await import("../src");
@@ -209,4 +218,40 @@ test("an admin sees, cancels and replaces only their own invitations, not the ow
 test("an invitation can only be for an address the mail layer reads the same way", () => {
   for (const email of ["victim(x)@x.com", "a@b.io,c@d.io", "Ann <a@b.io>", "a@b"])
     expect(() => invite(email)).toThrow(/valid email/);
+});
+
+test("the organization's reporting zone starts as the server's, and owners and admins may change it", async () => {
+  expect(org.organizationZone()).toBe(core.systemZone());
+  org.setOrganizationZone("America/New_York", ownerActor);
+  expect(org.organizationZone()).toBe("America/New_York");
+
+  const admin = (await signUp("zone-admin@example.com", invite("zone-admin@example.com", "admin").id)).user;
+  org.setOrganizationZone("Europe/Berlin", org.actorFor(admin.id) as Actor);
+  expect(org.organizationZone()).toBe("Europe/Berlin");
+
+  const member = (await signUp("zone-member@example.com", invite("zone-member@example.com", "member").id)).user;
+  expect(() => org.setOrganizationZone("Asia/Tokyo", org.actorFor(member.id) as Actor)).toThrow(
+    /change the organization/,
+  );
+  expect(org.organizationZone()).toBe("Europe/Berlin");
+  expect(() => org.setOrganizationZone("Mars/Olympus", ownerActor)).toThrow(/isn't a time zone/);
+});
+
+test("an organization from before time zones is given the server's zone, and a bad stored one is ignored", () => {
+  const db = getDb();
+  db.update(organizationTable).set({ timezone: null }).run();
+  org.ensureOrganization(owner.id);
+  expect(org.organizationZone()).toBe(core.systemZone());
+  db.update(organizationTable).set({ timezone: "Mars/Olympus" }).run();
+  expect(org.organizationZone()).toBe(core.systemZone());
+  org.setOrganizationZone("Europe/Berlin", ownerActor);
+});
+
+test("a person sets their own display zone, and null goes back to the browser's", () => {
+  expect(org.userZone(owner.id)).toBeUndefined();
+  org.setUserZone(owner.id, "Asia/Tokyo");
+  expect(org.userZone(owner.id)).toBe("Asia/Tokyo");
+  expect(() => org.setUserZone(owner.id, "nope")).toThrow(/isn't a time zone/);
+  org.setUserZone(owner.id, null);
+  expect(org.userZone(owner.id)).toBeUndefined();
 });

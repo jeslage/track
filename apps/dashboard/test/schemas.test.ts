@@ -21,6 +21,11 @@ describe("periodParams", () => {
     expect(periodParams.safeParse({ date: "24-11-2026" }).success).toBe(false);
     expect(periodParams.safeParse({ date: "2026-02-30" }).success).toBe(false);
   });
+  test("rejects years below 100, which Date.UTC would read as 19xx", () => {
+    expect(periodParams.safeParse({ date: "0050-01-01" }).success).toBe(false);
+    expect(periodParams.safeParse({ date: "0001-01-01" }).success).toBe(false);
+    expect(historyParams.safeParse({ from: "0050-01-01" }).success).toBe(false);
+  });
 });
 
 describe("historyFilters / historyParams", () => {

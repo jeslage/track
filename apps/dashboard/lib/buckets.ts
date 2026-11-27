@@ -1,41 +1,56 @@
-// Pure date/bucketing logic, no db access: everything is local calendar time.
+// Pure date/bucketing logic, no db access. A "day" only exists in a time zone, so every function takes the zone first
+// and works on instants: a day starts at the zone's midnight, which makes some days 23 or 25 hours long.
+
+import {
+  addDays as addDayKeys,
+  addMonths as addMonthKeys,
+  dayKey,
+  dayStart,
+  isDayKey,
+  startOfMonth as startOfMonthKey,
+  startOfWeek as startOfWeekKey,
+  type Zone,
+} from "@track/core/pure";
 
 export type Span = { startedAt: string; endedAt: string | null };
 export type Bucket = { start: Date; end: Date };
 
-/** Local calendar arithmetic (DST-safe, unlike adding 24h of milliseconds). */
-export function addDays(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+/** Calendar arithmetic: midnight of the day `n` days after the one `d` falls on (DST-safe). */
+export function addDays(zone: Zone, d: Date, n: number): Date {
+  return dayStart(zone, addDayKeys(dayKey(zone, d), n));
 }
 
-export function startOfDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/** Midnight of the day `d` falls on. */
+export function startOfDay(zone: Zone, d: Date): Date {
+  return dayStart(zone, dayKey(zone, d));
 }
 
-/** Monday 00:00 (local) of the week containing `d`. */
-export function startOfWeek(d: Date): Date {
-  return addDays(startOfDay(d), -((d.getDay() + 6) % 7));
+/** Monday 00:00 of the week containing `d`. */
+export function startOfWeek(zone: Zone, d: Date): Date {
+  return dayStart(zone, startOfWeekKey(dayKey(zone, d)));
 }
 
-export function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
+export function startOfMonth(zone: Zone, d: Date): Date {
+  return dayStart(zone, startOfMonthKey(dayKey(zone, d)));
 }
 
-export function addMonths(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth() + n, 1);
+/** The first of the month, `n` months after the one `d` falls on. */
+export function addMonths(zone: Zone, d: Date, n: number): Date {
+  return dayStart(zone, addMonthKeys(dayKey(zone, d), n));
 }
 
-/** `YYYY-MM-DD` of the local date. */
-export function formatDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** `YYYY-MM-DD` of the day `d` falls on. */
+export function formatDate(zone: Zone, d: Date): string {
+  return dayKey(zone, d);
 }
 
-/** Local midnight of a `YYYY-MM-DD` string (the string must be a valid date). */
-export function parseDate(s: string): Date {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
+/** Midnight of a `YYYY-MM-DD` string (the string must be a valid date). */
+export function parseDate(zone: Zone, s: string): Date {
+  return dayStart(zone, s);
 }
+
+/** Whether `s` is a real `YYYY-MM-DD` day. */
+export const validDate = isDayKey;
 
 /** Milliseconds of `span` inside `bucket`; a running span counts up to `now`. */
 export function overlapMs(span: Span, bucket: Bucket, now: Date): number {

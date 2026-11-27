@@ -1,18 +1,19 @@
-import { INVITABLE_ROLES, parsePlanned } from "@track/core/pure";
+import { INVITABLE_ROLES, isDayKey, isZone, parsePlanned, parseZonedInput } from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
 // Empty string means "not set" for form fields, so every field is a plain string.
 
 /** `YYYY-MM-DD`, a real calendar date. */
-const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD");
+// `isDayKey` too: zod accepts years 0001-0099, which the zone helpers (like `Date.UTC`) would read as 19xx.
+const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD").refine(isDayKey, "Use a valid date, YYYY-MM-DD");
 const optionalDate = z.union([z.literal(""), isoDate]);
 
-/** A `datetime-local` value, local time: `YYYY-MM-DDTHH:mm`. */
+/** A `datetime-local` value, on the viewer's clock (the action reads it in their zone): `YYYY-MM-DDTHH:mm`. */
 const localDateTime = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use a date and time")
-  .refine((v) => !Number.isNaN(new Date(v).getTime()), "Use a real date and time");
+  .refine((v) => parseZonedInput("UTC", v) !== undefined, "Use a real date and time");
 const optionalDateTime = z.union([z.literal(""), localDateTime]);
 
 /** `YYYY-MM`. */
@@ -91,7 +92,7 @@ export const switchTimerInput = startTimerInput.extend({ at: optionalDateTime })
 export type SwitchTimerInput = z.infer<typeof switchTimerInput>;
 
 const requiredDateTime = (message: string) => z.string().min(1, message).pipe(localDateTime);
-const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || new Date(v.end) >= new Date(v.start);
+const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || v.end >= v.start; // wall times in one zone sort as text
 const endIssue = { message: "Must not be before the start", path: ["end"] };
 
 const entryBase = z.object({
@@ -245,6 +246,14 @@ export const profileForm = z.object({
     .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "Use at least one letter or digit"),
 });
 export type ProfileForm = z.infer<typeof profileForm>;
+
+// Time zones (Settings > Preferences).
+
+/** A zone name; empty means "automatic" (the browser's or the device's) where that is allowed. */
+export const zoneInput = z.object({
+  zone: z.union([z.literal(""), z.string().refine(isZone, "Choose a time zone from the list")]),
+});
+export type ZoneInput = z.infer<typeof zoneInput>;
 
 // Forgot and reset password (mail).
 

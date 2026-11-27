@@ -1,10 +1,11 @@
 import "server-only";
-import { actorFor, cookieOnlyHeaders } from "@track/auth";
-import { type Actor, LOCAL_ACTOR } from "@track/core";
-import { headers } from "next/headers";
+import { actorFor, cookieOnlyHeaders, organizationZone, userZone } from "@track/auth";
+import { type Actor, LOCAL_ACTOR, localZone, resolveZone, type Zone } from "@track/core";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { accountsEnabled, authMode } from "@/lib/auth-mode";
+import { ZONE_COOKIE } from "@/lib/zone-cookie";
 
 export type Session = {
   actor: Actor;
@@ -12,6 +13,10 @@ export type Session = {
   email: string | null;
   /** The account's display name, when there is one. */
   name?: string | null;
+  /** The zone this person's times and days are shown in. */
+  zone: Zone;
+  /** The zone team reports and exports cut days and months in (the organization's). */
+  reportZone: Zone;
   /** Identifies this browser's login among the owner's devices. */
   token: string | null;
 };
@@ -21,11 +26,25 @@ export type Session = {
  * before. With accounts the answer comes from the session cookie, looked up in the database on every call.
  */
 export const currentSession = cache(async (): Promise<Session | null> => {
-  if (!accountsEnabled()) return { actor: LOCAL_ACTOR, email: null, token: null };
+  if (!accountsEnabled()) {
+    // One person on their own machine: their zone is the machine's (or what they set), for reports too.
+    const zone = localZone();
+    return { actor: LOCAL_ACTOR, email: null, zone, reportZone: zone, token: null };
+  }
   const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(await headers()) });
   // Signed in but no longer a member (removed): the same as signed out.
   const actor = found ? actorFor(found.user.id) : undefined;
-  return found && actor ? { actor, email: found.user.email, name: found.user.name, token: found.session.token } : null;
+  if (!found || !actor) return null;
+  // Their own choice, else the browser's (a cookie the app sets), else the server's.
+  const zone = userZone(found.user.id) ?? resolveZone((await cookies()).get(ZONE_COOKIE)?.value);
+  return {
+    actor,
+    email: found.user.email,
+    name: found.user.name,
+    zone,
+    reportZone: organizationZone(),
+    token: found.session.token,
+  };
 });
 
 /** The session, or a redirect to the login page (back here afterwards). The check every page makes first. */
