@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
-import { deviceCodeForm, setupForm, signInForm } from "../lib/schemas";
+import { deviceCodeForm, forgotForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
 
 describe("safeNext", () => {
   test("keeps paths on this site and drops everything else", () => {
@@ -85,5 +85,22 @@ describe("cleanDeviceCode", () => {
     expect(cleanDeviceCode(" ABCD 1234 ")).toBe("ABCD1234");
     expect(cleanDeviceCode("ab\ncd1234")).toBe("ABCD1234");
     expect(cleanDeviceCode("!?")).toBe("");
+  });
+});
+
+describe("forgot and reset password forms", () => {
+  test("the email is trimmed and lower-cased, and has to look like one", () => {
+    expect(forgotForm.parse({ email: "  Ann@Example.COM " }).email).toBe("ann@example.com");
+    expect(forgotForm.safeParse({ email: "nope" }).success).toBe(false);
+  });
+
+  test("a new password needs 8 to 128 characters, typed twice the same", () => {
+    expect(resetPasswordForm.safeParse({ password: "long enough", confirm: "long enough" }).success).toBe(true);
+    const short = resetPasswordForm.safeParse({ password: "short", confirm: "short" });
+    expect(short.success).toBe(false);
+    const differ = resetPasswordForm.safeParse({ password: "long enough", confirm: "long enough!" });
+    expect(differ.success).toBe(false);
+    expect(differ.error?.issues[0]?.path).toEqual(["confirm"]);
+    expect(resetPasswordForm.safeParse({ password: "x".repeat(129), confirm: "x".repeat(129) }).success).toBe(false);
   });
 });

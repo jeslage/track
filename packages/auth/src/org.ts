@@ -10,8 +10,19 @@ import {
   redeliver,
   TrackError,
 } from "@track/core";
-import { account, type Db, getDb, invitation, member, organization, projectMembers, session, user } from "@track/db";
-import { and, asc, eq, gt } from "drizzle-orm";
+import {
+  account,
+  type Db,
+  getDb,
+  invitation,
+  member,
+  organization,
+  projectMembers,
+  session,
+  user,
+  verification,
+} from "@track/db";
+import { and, asc, eq, gt, lt } from "drizzle-orm";
 
 /**
  * The organization of a server and its members, written by us rather than through Better Auth's organization plugin:
@@ -111,7 +122,9 @@ export function createInvitation(input: { email: string; role: Role }, actor: Ac
   const membership = actor.userId ? membershipOf(actor.userId, db) : undefined;
   if (!membership) throw new TrackError("Only members can invite people.");
   const email = normalizeEmail(input.email);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TrackError("Enter a valid email address.");
+  // the same characters the mail layer accepts, so the address invited is the address mailed
+  if (!/^[^\s@<>"',;()\\]+@[^\s@<>"',;()\\]+\.[^\s@<>"',;()\\]+$/.test(email))
+    throw new TrackError("Enter a valid email address.");
   return db.transaction((tx) => {
     if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get())
       throw new TrackError("There is already an account with that email.");
@@ -240,4 +253,66 @@ export function changeRole(userId: string, role: Role, actor: Actor, db: Db = ge
   db.update(member).set({ role }).where(eq(member.userId, userId)).run();
   // Becoming an admin reaches every project, which a pull cursor that is past them would never deliver.
   if (reachesEverything(role) && !reachesEverything(target.role)) redeliver(userId, "all", db);
+}
+
+/** The organization's name, for the mail an invitation sends. */
+export function organizationName(db: Db = getDb()): string {
+  return (
+    db.select({ name: organization.name }).from(organization).orderBy(asc(organization.createdAt)).get()?.name ??
+    "track"
+  );
+}
+
+/** What to call a person: their name, else their email. */
+export function memberName(userId: string, db: Db = getDb()): string {
+  const row = db.select({ name: user.name, email: user.email }).from(user).where(eq(user.id, userId)).get();
+  return row ? row.name || row.email : "Someone";
+}
+
+/** The invitation to send again: open, and yours (or anyone's if you manage members). */
+export function invitationToResend(id: string, actor: Actor, db: Db = getDb()): Invitation {
+  assertCan(actor, "member:invite");
+  const found = pendingInvitation(id, db);
+  if (!found || (found.inviterId !== actor.userId && !can(actor, "member:manage")))
+    throw new TrackError("That invitation isn't open any more.");
+  return found;
+}
+
+/** Most invitation mails one person can send an hour: a hijacked admin account can't be used to spam. */
+export const INVITATION_MAILS_PER_HOUR = 20;
+
+/**
+ * Counts one invitation mail against the sender's hour, or throws when they have used it up. The count lives in the
+ * `verification` table (Better Auth's own scratch table, cleaned of expired rows here), so it survives a restart and is
+ * shared by every process on the database.
+ */
+export function reserveInvitationMail(actor: Actor, db: Db = getDb()) {
+  assertCan(actor, "member:invite");
+  if (actor.userId === null) return;
+  const identifier = `invite-mail:${actor.userId}`;
+  const now = new Date();
+  db.transaction((tx) => {
+    tx.delete(verification)
+      .where(and(eq(verification.identifier, identifier), lt(verification.expiresAt, now)))
+      .run();
+    const used = tx
+      .select({ id: verification.id })
+      .from(verification)
+      .where(eq(verification.identifier, identifier))
+      .all().length;
+    if (used >= INVITATION_MAILS_PER_HOUR)
+      throw new TrackError(
+        `You've sent ${INVITATION_MAILS_PER_HOUR} invitation mails in the last hour. Copy the link and send it yourself, or wait a little.`,
+      );
+    tx.insert(verification)
+      .values({
+        id: randomUUID(),
+        identifier,
+        value: "",
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  });
 }

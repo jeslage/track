@@ -18,6 +18,7 @@
     "@track/auth": "workspace:*",
     "@track/core": "workspace:*",
     "@track/db": "workspace:*",
+    "@track/mail": "workspace:*",
     "@track/server": "workspace:*",
     "better-auth": "1.7.28",
     "class-variance-authority": "^0.7.1",

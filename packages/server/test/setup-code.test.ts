@@ -75,3 +75,20 @@ test("once there is an owner no code is made or needed any more", () => {
   });
   expect(again?.setupCode).toBeUndefined();
 });
+
+test("a reachable server without a trusted address header warns that the rate limits are shared; one with it, or on localhost, doesn't", () => {
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (m: string) => void warned.push(m);
+  try {
+    quiet(() => {
+      startAuthMode({ secret: SECRET, baseUrl: "https://track.example.com" }, []);
+      startAuthMode({ secret: SECRET, baseUrl: "https://track.example.com", ipHeader: "x-forwarded-for" }, []);
+      startAuthMode({ secret: SECRET, baseUrl: "http://localhost:3001" }, []);
+    });
+  } finally {
+    console.warn = warn;
+  }
+  expect(warned.length).toBe(1);
+  expect(warned[0]).toContain("TRACK_TRUSTED_IP_HEADER");
+});

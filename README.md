@@ -108,7 +108,7 @@ A server is for **one person** (several devices) or, with accounts, for a **team
 - **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
 - **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; this is what the Docker setup below uses. The dashboard's pages have no login in this mode, so keep them private.
 
-Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) is shared by everyone: it can't be walked around, but anyone can use it up.
+Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) and the password-reset limits are shared by everyone: they can't be walked around, but anyone can use them up (a server others can reach says so in its log at startup).
 
 ```sh
 cd apps/dashboard && bun --bun next build
@@ -119,7 +119,7 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example
 
 ### Teams
 
-With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and sends the link that is shown (nothing is emailed; the link works once, for that email address, for 7 days). There is no password reset: a person who forgets their password is removed and invited again (the time they tracked stays).
+With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and gets a link that works once, for that email address, for 7 days. With [mail](#mail) set up the server emails it to them (and the Members page can send it again); without it, copy the link and send it yourself. A person who forgets their password uses **Forgot password?** on the sign-in page (needs [mail](#mail)): they get a link that works once and for an hour, and choosing a new password signs them out everywhere, the terminal included. Without mail the person who runs the server can make the same link by hand: `bun run server:reset-password ann@example.com` (in the server's environment: `TRACK_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`; in development `bun --env-file=apps/dashboard/.env.local packages/server/src/reset-password.ts ann@example.com`) prints the link to send them. That is also the way back for an owner who lost their password.
 
 | Role | May |
 | --- | --- |
@@ -129,6 +129,10 @@ With accounts, the first account is the **owner** and the server has one organiz
 | Member | track time on the projects they are assigned to; sees only their own entries |
 
 Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once. `track` follows the role the server last reported (`track whoami` shows it): a member can't create clients or projects from the terminal (it says so), and nobody can track on a project they were taken off, though the history stays. A database belongs to one account: `track login` as someone else needs `track logout --reset` first.
+
+### Mail
+
+Set `TRACK_SMTP_URL` (e.g. `smtps://user:password@smtp.example.com:465`, or `smtp://host:587` to upgrade with STARTTLS) and `TRACK_MAIL_FROM` (e.g. `track <track@example.com>`) on the server with accounts, and it sends mail; with neither set it sends none and everything works as before. A typo (one without the other, or something that isn't an address) stops the server at startup, so mail never turns itself off quietly. Two kinds of mail go out. **Invitations:** creating one on the Members page mails the link to that address (and Resend sends it again); the link is still shown to copy if the mail fails or you'd rather send it yourself; one person can send 20 invitation mails an hour. **Password reset:** the sign-in page gets a *Forgot password?* link; the mailed link works once and for an hour, it asks for a new password, and it ends every login of that person (browsers and `track login` devices). Asking always gets the same answer whether or not the address has an account, and an address gets at most one reset mail every two minutes. The links in mails always use `BETTER_AUTH_URL`. Whether the mail arrives (a sender your provider allows, SPF and DKIM) is up to your SMTP provider. For trying it out locally, see Mailpit under [Development](#development).
 
 ### Run the token server in Docker (Dokploy)
 
@@ -194,6 +198,8 @@ All optional, set as environment variables.
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
 | `TRACK_TRUSTED_ORIGINS` | unset | **Server with accounts:** more addresses allowed to call the login endpoints, comma separated |
 | `TRACK_SETUP_CODE` | random | **Server with accounts:** the code the first account needs on a server others can reach (otherwise a random one is printed in the log) |
+| `TRACK_SMTP_URL` | unset | **Server with accounts:** the SMTP server for mail, e.g. `smtps://user:pass@smtp.example.com:465` (needs `TRACK_MAIL_FROM` too; mail is off without both) |
+| `TRACK_MAIL_FROM` | unset | **Server with accounts:** the sender, e.g. `track <track@example.com>` |
 | `TRACK_NO_BROWSER` | unset | `1`: `track login` only prints the address, it doesn't open a browser |
 | `TRACK_SERVER_TOKEN` | unset | **Server, simple mode:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |
@@ -222,7 +228,11 @@ bun run test             # tests in every package
 bun run typecheck
 bun run lint             # bun run format fixes
 bun run db:generate      # after editing packages/db/src/schema.ts
+bun run dev:mail         # Mailpit in Docker: catches mail at http://localhost:8125 (SMTP on localhost:1125)
+bun run mail:preview     # the email templates in a browser, http://localhost:3030
 ```
+
+For mail while developing, start Mailpit and put `TRACK_SMTP_URL=smtp://localhost:1125` and `TRACK_MAIL_FROM=track <track@localhost>` in `apps/dashboard/.env.local`. The ports are not Mailpit's usual 1025 and 8025 on purpose (DDEV and MailHog hold those); `MAILPIT_SMTP_PORT` and `MAILPIT_UI_PORT` move them. It listens on localhost only.
 
 Tests use a temporary database and never touch your real one. Architecture notes and conventions for contributors and coding agents are in [AGENTS.md](AGENTS.md). Commits follow Conventional Commits; formatting is Biome.
 

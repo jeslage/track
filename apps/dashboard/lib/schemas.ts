@@ -227,3 +227,16 @@ export const assignInput = z.object({
 export type AssignInput = z.infer<typeof assignInput>;
 export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
 export type UnassignInput = z.infer<typeof unassignInput>;
+
+// Forgot and reset password (mail).
+
+export const forgotForm = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email address") });
+export type ForgotForm = z.infer<typeof forgotForm>;
+
+export const resetPasswordForm = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { message: "The two passwords differ", path: ["confirm"] });
+export type ResetPasswordForm = z.infer<typeof resetPasswordForm>;

@@ -1,10 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { account, type Db, deviceCode, getDb, session, user, verification } from "@track/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, gt, like } from "drizzle-orm";
 import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
 
 export type AuthOptions = {
@@ -23,6 +23,11 @@ export type AuthOptions = {
    * first can't make themselves its owner. Leave it out where nobody else can reach the server (localhost).
    */
   setupCode?: string;
+  /**
+   * Sends the mail with a password-reset link. Without it "forgot password" is off (the endpoint refuses), and the only
+   * way back for somebody who lost their password is being removed and invited again.
+   */
+  sendResetPassword?: (input: { to: string; name: string; url: string }) => Promise<void>;
   /** How often a CLI may poll while waiting for approval. Tests shorten it. */
   deviceInterval?: `${number}s`;
   /** More plugins, e.g. Next's `nextCookies()`, which has to come last. */
@@ -31,6 +36,10 @@ export type AuthOptions = {
 };
 
 const DAY = 60 * 60 * 24;
+
+/** How long a reset link works, and how soon another one may be mailed to the same person. */
+export const RESET_LINK_SECONDS = 60 * 60;
+const RESET_MAIL_GAP_MS = 2 * 60_000;
 
 /** What a device's bearer token may do on /api/auth: end its own login, and ask who it is. Everything else is the browser's. */
 const BEARER_PATHS = new Set(["/sign-out", "/get-session"]);
@@ -71,13 +80,86 @@ export function createAuth(options: AuthOptions) {
     // The adapter awaits our synchronous drizzle driver, which works; transactions stay off (its default), because
     // it would hand an async function to the sync driver's transaction.
     database: drizzleAdapter(db, { provider: "sqlite", schema: { user, session, account, verification, deviceCode } }),
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
+      // A reset ends every login of the person, the browsers and the CLI devices: they forgot the password, or
+      // somebody else had it, and either way the old logins shouldn't outlive it.
+      revokeSessionsOnPasswordReset: true,
+      ...(options.sendResetPassword && {
+        sendResetPassword: async ({ user: who, url, token }) => {
+          // At most one mail every two minutes per person, so nobody can mail-bomb an address by asking over and over.
+          // The mark is written only for a mail that goes out, in the same transaction that checks it: a request that
+          // is held back doesn't renew the wait (or anyone could keep a person from ever getting a mail), and two
+          // requests at once can't both be held back, or both go out.
+          const mark = `reset-mail:${who.id}`;
+          const mayMail = db.transaction((tx) => {
+            const recent = tx
+              .select({ id: verification.id })
+              .from(verification)
+              .where(
+                and(
+                  eq(verification.identifier, mark),
+                  gt(verification.createdAt, new Date(Date.now() - RESET_MAIL_GAP_MS)),
+                ),
+              )
+              .get();
+            if (recent) {
+              // nobody is going to get this token: don't leave a working link lying around
+              tx.delete(verification)
+                .where(eq(verification.identifier, `reset-password:${token}`))
+                .run();
+              return false;
+            }
+            tx.delete(verification).where(eq(verification.identifier, mark)).run();
+            const now = new Date();
+            tx.insert(verification)
+              .values({
+                id: randomUUID(),
+                identifier: mark,
+                value: who.id,
+                expiresAt: new Date(now.getTime() + RESET_MAIL_GAP_MS),
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+            return true;
+          });
+          if (!mayMail) return;
+          // Not awaited: a known address would otherwise answer slower than an unknown one, which tells which
+          // addresses have accounts. A failure is logged without the address's local part or the link, and lets
+          // them ask again at once.
+          options.sendResetPassword?.({ to: who.email, name: who.name || who.email, url }).catch((e: unknown) => {
+            db.delete(verification).where(eq(verification.identifier, mark)).run();
+            console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, e instanceof Error ? e.message : e);
+          });
+        },
+      }),
+      // After a reset nothing the old password (or whoever had it) set up may survive: the logins are gone already
+      // (`revokeSessionsOnPasswordReset`); also a `track login` approved but not yet collected, which would otherwise
+      // still turn into a fresh login, and the person's other unused reset links.
+      onPasswordReset: async ({ user: who }) => {
+        db.transaction((tx) => {
+          tx.delete(deviceCode).where(eq(deviceCode.userId, who.id)).run();
+          tx.delete(verification)
+            .where(and(like(verification.identifier, "reset-password:%"), eq(verification.value, who.id)))
+            .run();
+        });
+      },
+    },
     session: { expiresIn: 180 * DAY, updateAge: DAY }, // a CLI isn't logged out weekly; revoke it from the devices page
     rateLimit: {
       enabled: true, // also outside production
       window: 60,
       max: 100,
-      customRules: { "/sign-in/email": { window: 60, max: 5 }, "/sign-up/email": { window: 60, max: 5 } },
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 5 },
+        // Generous on purpose: without a trusted address header everyone shares these buckets, and a mail is already held
+        // to one per person every two minutes, and a token can't be guessed.
+        "/request-password-reset": { window: 60, max: 20 },
+        "/reset-password": { window: 60, max: 30 },
+      },
     },
     // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would
     // otherwise believe x-forwarded-for, which anyone can send, and the rate limit could be walked around by changing it.
