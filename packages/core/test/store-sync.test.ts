@@ -7,7 +7,7 @@ process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { clients, entries, getDb, projects, syncSeq } = await import("@track/db");
 const { eq } = await import("drizzle-orm");
 const { insertRow, putRow, softDelete, updateRow, updateWhere } = await import("../src/store");
-const { claimLocalRows, useSyncRole } = await import("../src/index");
+const { adoptEntries, claimLocalRows, useSyncRole } = await import("../src/index");
 
 afterEach(() => useSyncRole({ kind: "client" }));
 
@@ -135,4 +135,34 @@ test("two writes to a row in the same millisecond still get different times, so 
   expect(seen.size).toBe(21); // every write a new, later time
   const times = [...seen].sort();
   expect(times[times.length - 1] > times[0]).toBe(true);
+});
+
+test("the first account takes over entries of no user and of the server's old user, and nobody else's", () => {
+  useSyncRole({ kind: "server", userId: "owner", orgId: null });
+  const p = newProject("Adoption");
+  const none = newEntry(p.id, { userId: null });
+  const old = newEntry(p.id, { userId: "owner" });
+  const other = newEntry(p.id, { userId: "someone-else" });
+  const already = newEntry(p.id, { userId: "new-owner" });
+  const seqBefore = [none, old, other, already].map((e) => e.serverSeq);
+
+  // (the database is shared with the tests above, which left entries of the server's own user)
+  const eligible = db()
+    .select()
+    .from(entries)
+    .all()
+    .filter((e) => e.userId === null || e.userId === "owner").length;
+  expect(eligible).toBeGreaterThanOrEqual(2);
+  expect(adoptEntries("new-owner", [null, "owner"])).toBe(eligible);
+  const owners = [none, old, other, already].map((e) => db().select().from(entries).where(eq(entries.id, e.id)).get());
+  expect(owners.map((e) => e?.userId)).toEqual(["new-owner", "new-owner", "someone-else", "new-owner"]);
+  // the ones that changed hands are renumbered, so a device pulls them again; the others are untouched
+  expect([owners[0]?.serverSeq, owners[1]?.serverSeq].every((s, i) => (s as number) > (seqBefore[i] as number))).toBe(
+    true,
+  );
+  expect([owners[2]?.serverSeq, owners[3]?.serverSeq]).toEqual([seqBefore[2], seqBefore[3]]);
+  expect(adoptEntries("new-owner", [null, "owner"])).toBe(0); // done once
+
+  useSyncRole({ kind: "client" });
+  expect(adoptEntries("new-owner", [null])).toBe(0); // only a server does this
 });

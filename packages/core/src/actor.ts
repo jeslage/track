@@ -29,6 +29,13 @@ export const LOCAL_ACTOR: Actor = {
   permissions: new Set(Object.keys(PERMISSIONS) as Permission[]),
 };
 
+/** A signed-in owner of a server: all rights, and their own user id (an account, not "the local user"). */
+export const ownerActor = (userId: string, orgId: string | null = null): Actor => ({
+  userId,
+  orgId,
+  permissions: LOCAL_ACTOR.permissions,
+});
+
 let strict = false;
 
 /**

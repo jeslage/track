@@ -1,5 +1,5 @@
 import { clients, type Db, entries, getDb, projects, syncSeq } from "@track/db";
-import { eq, isNull, type SQL, sql } from "drizzle-orm";
+import { eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 
 /**
  * The one place that writes to the synced tables (clients, projects, entries); a test keeps it that way. Every write
@@ -205,4 +205,23 @@ export function setNumber(id: string, number: number, db: Db = getDb()) {
     .set({ number, updatedAt: sql`${projects.updatedAt}` })
     .where(eq(projects.id, id))
     .run();
+}
+
+/**
+ * The first account on a server takes over what the server already had: entries of no user, or of the user name the
+ * server was set up with, now belong to `owner`. Each is renumbered, so devices pull them again under the new owner.
+ * Returns how many entries changed hands. Server role only.
+ */
+export function adoptEntries(owner: string, formerOwners: (string | null)[], db: Db = getDb()): number {
+  if (role.kind !== "server") return 0;
+  const named = formerOwners.filter((id): id is string => id !== null && id !== owner);
+  const mine = [
+    ...(formerOwners.includes(null) ? [isNull(entries.userId)] : []),
+    ...(named.length ? [inArray(entries.userId, named)] : []),
+  ];
+  if (!mine.length) return 0;
+  const where = or(...mine) as SQL;
+  const before = db.select({ id: entries.id }).from(entries).where(where).all().length;
+  updateWhere(entries, where, { userId: owner }, db);
+  return before;
 }

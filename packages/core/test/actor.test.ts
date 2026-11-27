@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { clients, entries, getDb, projects } = await import("@track/db");
-const { LOCAL_ACTOR, PERMISSIONS, can, requireExplicitActors } = await import("../src/actor");
+const { LOCAL_ACTOR, ownerActor, PERMISSIONS, can, requireExplicitActors } = await import("../src/actor");
 const { addClient, createClient, removeClient, updateClient } = await import("../src/clients");
 const { addEntry, deleteEntry, finishEntry, restoreEntry, startEntry, stopEntry, switchEntry, updateEntry } =
   await import("../src/entries");
@@ -110,4 +110,10 @@ test("in server mode a missing actor is a bug, and an explicit one is threaded t
   } finally {
     requireExplicitActors(false);
   }
+});
+
+test("an owner actor has every right, and an account of its own", () => {
+  const owner = ownerActor("user-1");
+  expect([owner.userId, owner.orgId]).toEqual(["user-1", null]);
+  for (const permission of Object.keys(PERMISSIONS) as Permission[]) expect(can(owner, permission)).toBe(true);
 });

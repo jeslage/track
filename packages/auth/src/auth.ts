@@ -1,0 +1,85 @@
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { account, type Db, deviceCode, getDb, session, user, verification } from "@track/db";
+import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { bearer, deviceAuthorization } from "better-auth/plugins";
+import { asc, count } from "drizzle-orm";
+
+export type AuthOptions = {
+  /** At least 32 random characters (`openssl rand -hex 32`). */
+  secret: string;
+  /** The public address of the server, e.g. https://track.example.com. Cookies, redirects and origin checks use it. */
+  baseUrl: string;
+  /** More origins allowed to call the auth endpoints, besides `baseUrl`. */
+  trustedOrigins?: string[];
+  /** The one header your reverse proxy sets to the client's address (e.g. `x-forwarded-for`), for rate limiting. */
+  ipHeader?: string;
+  /** Called once, with the user's id, when the owner account has been created. */
+  onOwnerCreated?: (userId: string) => void | Promise<void>;
+  /** How often a CLI may poll while waiting for approval. Tests shorten it. */
+  deviceInterval?: `${number}s`;
+  /** More plugins, e.g. Next's `nextCookies()`, which has to come last. */
+  plugins?: Parameters<typeof betterAuth>[0]["plugins"];
+  db?: Db;
+};
+
+const DAY = 60 * 60 * 24;
+
+/** How many accounts exist. */
+export function userCount(db: Db = getDb()): number {
+  return db.select({ n: count() }).from(user).get()?.n ?? 0;
+}
+
+/** The first account ever created: the owner. Undefined while nobody has signed up. */
+export function ownerId(db: Db = getDb()): string | undefined {
+  return db.select({ id: user.id }).from(user).orderBy(asc(user.createdAt), asc(user.id)).limit(1).get()?.id;
+}
+
+/**
+ * Accounts for a track server (Better Auth): one owner who signs in with email and password, and the CLI, which logs
+ * in through the device flow (the owner approves a code in the browser) and gets a long-lived bearer token. Each such
+ * login is a row in `session` with the machine's `User-Agent`, so it can be listed and revoked.
+ *
+ * Sign-up is open exactly once: the first account is the owner, after that nobody can register (more people come
+ * with invitations, later).
+ */
+export function createAuth(options: AuthOptions) {
+  const db = options.db ?? getDb();
+  return betterAuth({
+    secret: options.secret,
+    baseURL: options.baseUrl,
+    trustedOrigins: options.trustedOrigins,
+    // The adapter awaits our synchronous drizzle driver, which works; transactions stay off (its default), because
+    // it would hand an async function to the sync driver's transaction.
+    database: drizzleAdapter(db, { provider: "sqlite", schema: { user, session, account, verification, deviceCode } }),
+    emailAndPassword: { enabled: true },
+    session: { expiresIn: 180 * DAY, updateAge: DAY }, // a CLI isn't logged out weekly; revoke it from the devices page
+    rateLimit: {
+      enabled: true, // also outside production
+      window: 60,
+      max: 100,
+      customRules: { "/sign-in/email": { window: 60, max: 5 }, "/sign-up/email": { window: 60, max: 5 } },
+    },
+    advanced: { ipAddress: options.ipHeader ? { ipAddressHeaders: [options.ipHeader] } : undefined },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async () => {
+            if (userCount(db) > 0)
+              throw new APIError("FORBIDDEN", { message: "Sign-up is closed: this server has an owner." });
+          },
+          after: async (created) => {
+            await options.onOwnerCreated?.(created.id);
+          },
+        },
+      },
+    },
+    plugins: [
+      bearer(),
+      deviceAuthorization({ verificationUri: "/device", interval: options.deviceInterval ?? "5s" }),
+      ...(options.plugins ?? []),
+    ],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
