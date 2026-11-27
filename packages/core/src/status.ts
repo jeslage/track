@@ -5,7 +5,7 @@ import { clientColorHex } from "./colors";
 import { durationMs, entriesBetween, isForgotten, runningEntry } from "./entries";
 import { listProjects, type ProjectWithClient, projectKey } from "./projects";
 import { entryScope } from "./scope";
-import { pendingCount, syncState } from "./sync-client";
+import { pendingCount, syncMode, syncState } from "./sync-client";
 import { startOfDay } from "./time";
 
 export type ClientSummary = { name: string; color: string | null };
@@ -23,7 +23,14 @@ export type StatusSnapshot = {
   } | null;
   todayMs: number;
   /** Team sync. `pending` counts rows waiting to be pushed, and is 0 while not linked to a server. */
-  sync: { linked: boolean; lastSyncedAt: string | null; pending: number; authFailed: boolean };
+  sync: {
+    linked: boolean;
+    lastSyncedAt: string | null;
+    pending: number;
+    authFailed: boolean;
+    /** `online` (commands sync as they go) or `local` (background sync only). */
+    mode: "online" | "local";
+  };
 };
 
 /** Your own timer and day: a scoped actor never sees anyone else's here. */
@@ -41,6 +48,7 @@ export function statusSnapshot(now = new Date(), actor?: Actor): StatusSnapshot 
       lastSyncedAt: sync.lastSyncedAt,
       pending: sync.linked ? pendingCount() : 0,
       authFailed: sync.authFailed !== null,
+      mode: syncMode(),
     },
     running: running
       ? {

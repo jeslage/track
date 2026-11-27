@@ -25,6 +25,11 @@ const main = defineCommand({
     logout: () => import("./commands/logout").then((m) => m.default),
     whoami: () => import("./commands/whoami").then((m) => m.default),
     sync: () => import("./commands/sync").then((m) => m.default),
+    config: () => import("./commands/config").then((m) => m.default),
+  },
+  // Online mode: bring this machine up to date before the command reads or changes anything.
+  async setup() {
+    await (await import("./lib/online")).syncBefore(process.argv.slice(2));
   },
   // `track` alone shows the status
   async run({ rawArgs }) {
@@ -35,5 +40,5 @@ const main = defineCommand({
 
 await runMain(main);
 // Only reached when the command succeeded (a failing one exits before this).
-const { syncInBackground } = await import("./lib/autosync");
-syncInBackground();
+const { syncAfter } = await import("./lib/online");
+if (!(await syncAfter(process.argv.slice(2)))) (await import("./lib/autosync")).syncInBackground();

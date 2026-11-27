@@ -175,6 +175,6 @@ test("logging out forgets the token, and --reset forgets the server too", async 
 
   expect((await A("logout", "--reset")).code).toBe(0);
   const { sync } = (await A("status", "--json")).json;
-  expect(sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0, authFailed: false });
+  expect(sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0, authFailed: false, mode: "online" });
   expect((await A("whoami", "--json")).json.loggedIn).toBe(false);
 });

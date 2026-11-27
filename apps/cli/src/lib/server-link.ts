@@ -59,4 +59,5 @@ export function removeLink(): boolean {
   return true;
 }
 
-export const transportFor = (link: ServerLink): Transport => createHttpTransport({ url: link.url, token: link.token });
+export const transportFor = (link: ServerLink, timeoutMs?: number): Transport =>
+  createHttpTransport({ url: link.url, token: link.token, timeoutMs });

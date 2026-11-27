@@ -447,7 +447,13 @@ test("syncing tells you when a later timer on another device ended the one runni
 });
 
 test("status reports the sync state", async () => {
-  expect(statusSnapshot().sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0, authFailed: false });
+  expect(statusSnapshot().sync).toEqual({
+    linked: false,
+    lastSyncedAt: null,
+    pending: 0,
+    authFailed: false,
+    mode: "online",
+  });
   await syncNow({ transport: fakeServer().transport });
   insertRow(projects, { name: "Not yet pushed" });
   const { sync } = statusSnapshot();

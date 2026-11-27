@@ -156,7 +156,12 @@ track logout                         # stop syncing and end this device's login;
 
 With accounts, `track login` prints a code and the address to open (it opens that page in your browser where it can). **Type the code your terminal shows** into the page (a plain page of its own, just the code field): the login is approved as soon as the last character is in, and the terminal carries on by itself. The code is never filled in from a link, so nobody can send you a link that approves their machine. To refuse a login, just don't enter its code; it expires. An `http://` address (other than this machine) gets a warning: the login would travel unencrypted. Each login is a device named after the machine, valid for about 180 days and renewed while you use it. End one any time under **Devices** in the dashboard (the machine then says its login was revoked, in `track status` and `track whoami`, and stops trying until you log in again). `--token` still works for token servers.
 
-After `login`, every command that changes something (`start`, `stop`, `edit`, `project add`, …) syncs in the background, without waiting and without printing anything. Turn that off with `TRACK_AUTO_SYNC=0` and run `track sync` yourself. Offline is fine: changes wait and go out with the next sync.
+After `login` the CLI (and so the menu bar app, which asks it) keeps in step with the server on its own, so a timer you start in the dashboard is there on every machine and the other way round. There are two modes, chosen per machine with `track config sync online|local`:
+
+- **`online`** (the default): a command first pulls what changed elsewhere (a read that follows a sync within 5 seconds skips it, so a shell prompt calling `track status --short` stays fast), and a command that changes something sends it before it returns. The menu bar refreshes through `track status`, so a dashboard change reaches it within its 15 second refresh. If the server can't be reached the command works on the local copy, says so once on stderr (never in `--json` output) and stays local for 30 seconds; the change goes out with the next sync.
+- **`local`**: commands only touch the local database, and a background sync (without waiting or printing) follows each change.
+
+`TRACK_SYNC_MODE=online|local` overrides the setting, and `TRACK_AUTO_SYNC=0` turns all automatic syncing off (run `track sync` yourself). Not logged in, everything is local.
 
 ### What to expect
 
@@ -182,7 +187,8 @@ All optional, set as environment variables.
 | `TRACK_BIN` | auto | Path to the `track` binary (menu bar app) |
 | `NO_COLOR` | unset | Disable colored output |
 | `TRACK_CONFIG` | `~/.config/track/server.json` | Where `track login` keeps the server address and token (readable only by you) |
-| `TRACK_AUTO_SYNC` | on | `0` turns off the background sync after commands |
+| `TRACK_AUTO_SYNC` | on | `0` turns off all automatic syncing (online mode and the background sync) |
+| `TRACK_SYNC_MODE` | stored setting, else `online` | `online` or `local`, over `track config sync` |
 | `BETTER_AUTH_SECRET` | unset | **Server with accounts:** at least 32 random characters. Turns accounts on |
 | `BETTER_AUTH_URL` | unset | **Server with accounts:** the public address, e.g. `https://track.example.com` |
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
