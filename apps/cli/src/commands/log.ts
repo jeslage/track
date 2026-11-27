@@ -1,11 +1,23 @@
-import { clock, durationMs, entriesBetween, formatDuration, projectKey, projectLabel, startOfDay } from "@track/core";
+import {
+  addDays,
+  clock,
+  dayKey,
+  dayStart,
+  durationMs,
+  entriesBetween,
+  formatDuration,
+  isDayKey,
+  localZone,
+  projectKey,
+  projectLabel,
+  startOfMonth,
+  startOfWeek,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { paintClient } from "../lib/color";
 import { shortId } from "../lib/pickers";
 import { fail, printTable } from "../lib/ui";
-
-const DAY = 864e5;
 
 export default defineCommand({
   meta: { name: "log", description: "List tracked entries (today by default)" },
@@ -18,14 +30,17 @@ export default defineCommand({
   },
   run({ args }) {
     const now = new Date();
-    const today = startOfDay(now);
-    let from = today;
-    let to = new Date(today.getTime() + DAY);
-    if (args.week) from = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY);
-    if (args.month) from = new Date(now.getFullYear(), now.getMonth(), 1);
-    if (args.from) from = new Date(`${args.from}T00:00`);
-    if (args.to) to = new Date(new Date(`${args.to}T00:00`).getTime() + DAY);
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) fail("Dates must look like 2026-11-24.");
+    const zone = localZone();
+    const today = dayKey(zone, now);
+    for (const value of [args.from, args.to]) if (value && !isDayKey(value)) fail("Dates must look like 2026-11-24.");
+    let first = today;
+    let last = today;
+    if (args.week) first = startOfWeek(today);
+    if (args.month) first = startOfMonth(today);
+    if (args.from) first = args.from;
+    if (args.to) last = args.to;
+    const from = dayStart(zone, first);
+    const to = dayStart(zone, addDays(last, 1));
 
     const project = args.project?.toLowerCase();
     const list = entriesBetween(from, to)
@@ -41,7 +56,7 @@ export default defineCommand({
 
     const rows = list.map((e) => [
       pc.dim(shortId(e.id)),
-      new Date(e.startedAt).toLocaleDateString("en-CA"),
+      dayKey(zone, e.startedAt),
       `${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : pc.green("now")}`,
       formatDuration(durationMs(e, now)),
       projectLabel(e.project),

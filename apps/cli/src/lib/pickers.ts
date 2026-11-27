@@ -1,6 +1,7 @@
 import { autocomplete, select } from "@clack/prompts";
 import {
   clock,
+  dayKey,
   durationMs,
   type EntryWithProject,
   entriesBetween,
@@ -10,6 +11,7 @@ import {
   getEntry,
   listClients,
   listProjects,
+  localZone,
   type ProjectWithClient,
   projectLabel,
 } from "@track/core";
@@ -86,7 +88,7 @@ export async function pickEntry(idArg?: string, message = "Which entry?"): Promi
       message,
       options: list.map((e) => ({
         value: e.id,
-        label: `${new Date(e.startedAt).toLocaleDateString("en-CA")} ${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : "now"}  ${formatDuration(durationMs(e, now))}`,
+        label: `${dayKey(localZone(), e.startedAt)} ${clock(e.startedAt)}–${e.endedAt ? clock(e.endedAt) : "now"}  ${formatDuration(durationMs(e, now))}`,
         hint: [projectLabel(e.project), e.description].filter(Boolean).join(" – "),
       })),
     }),

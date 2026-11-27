@@ -33,8 +33,9 @@ export default defineCommand({
     const now = new Date();
     let startedAt = new Date(now.getTime() - ms);
     if (args.at) {
-      const day = args.date ? new Date(`${args.date}T00:00`) : now;
-      if (Number.isNaN(day.getTime())) fail("--date must look like 2026-11-24.");
+      const day = args.date ? parseAt(args.date, now) : now;
+      if (!day || (args.date && !/^\d{4}-\d{2}-\d{2}$/.test(args.date)))
+        return fail("--date must look like 2026-11-24.");
       startedAt = parseAt(args.at, now, day) ?? fail(`Can't read time '${args.at}'.`);
     } else if (args.date) fail("--date needs --at (the start time on that day).");
     const endedAt = new Date(startedAt.getTime() + ms);

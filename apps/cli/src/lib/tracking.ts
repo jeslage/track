@@ -1,12 +1,14 @@
 import { confirm, log, select, text } from "@clack/prompts";
 import {
   type Detected,
+  dayKey,
   detect,
   durationMs,
   type EntryWithProject,
   finishEntry,
   formatDuration,
   isForgotten,
+  localZone,
   normalizeTags,
   parseAt,
   projectLabel,
@@ -40,7 +42,7 @@ export async function chooseStopTime(running: EntryWithProject, fallback: Date, 
   const started = new Date(running.startedAt);
   const answer = guard(
     await text({
-      message: `Stop time (e.g. 17:30 on ${started.toLocaleDateString("en-CA")}, or '2h ago')`,
+      message: `Stop time (e.g. 17:30 on ${dayKey(localZone(), started)}, or '2h ago')`,
       validate: (v) => {
         const at = parseAt(v ?? "", fallback, started);
         if (!at) return "Can't read that time.";
