@@ -3,6 +3,7 @@ import {
   type Actor,
   CLIENT_COLORS,
   can,
+  canCreateProject,
   clientColorHex,
   durationMs,
   entriesBetween,
@@ -41,7 +42,10 @@ export type RunningTimer = {
 export type Capabilities = {
   userId: string | null;
   canTrack: boolean;
+  /** The organization-wide right: under any client, or none. Otherwise see `createInClients`. */
   canCreateProject: boolean;
+  /** Clients the person leads and may create projects under (a project owner's reach). */
+  createInClients: string[];
   canManageClients: boolean;
   canInvite: boolean;
   canManageMembers: boolean;
@@ -53,6 +57,7 @@ export const getCapabilities = (actor: Actor): Capabilities => ({
   userId: actor.userId,
   canTrack: can(actor, "entry:track"),
   canCreateProject: can(actor, "project:create"),
+  createInClients: [...actor.ledClients].filter((id) => canCreateProject(actor, id)),
   canManageClients: can(actor, "client:manage"),
   canInvite: can(actor, "member:invite"),
   canManageMembers: can(actor, "member:manage"),
@@ -260,6 +265,10 @@ export type ClientNode = {
   notes: string | null;
   projects: ProjectNode[];
   canManage: boolean;
+  /** May create a project under this client (the organization-wide right, or leading it). */
+  canCreateProject: boolean;
+  /** May put people on this client. */
+  canAssign: boolean;
 };
 
 const RECENT_ENTRIES = 5;
@@ -311,6 +320,8 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       notes: c.notes,
       projects: projects.filter((p) => p.clientId === c.id).map((p) => toNode(p, color)),
       canManage: can(actor, "client:manage"),
+      canCreateProject: canCreateProject(actor, c.id),
+      canAssign: can(actor, "project:assign", { clientId: c.id }),
     };
   });
   const orphans = projects.filter((p) => !p.clientId).map((p) => toNode(p, null));
@@ -324,6 +335,8 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       notes: null,
       projects: orphans,
       canManage: false,
+      canCreateProject: canCreateProject(actor, null),
+      canAssign: false,
     });
   return tree;
 }
@@ -600,11 +613,11 @@ export function getRecentProjects(actor: Actor, limit = 5, now = new Date()): Re
   return out;
 }
 
-export type ClientChoice = { id: string; name: string; code: string | null };
+export type ClientChoice = { id: string; name: string; code: string | null; canCreate: boolean };
 
-/** Clients for the project form's select. */
+/** Clients for the project form's select: `canCreate` says whether the person may put a new project under it. */
 export const getClientChoices = (actor: Actor): ClientChoice[] =>
-  listClients(actor).map((c) => ({ id: c.id, name: c.name, code: c.code }));
+  listClients(actor).map((c) => ({ id: c.id, name: c.name, code: c.code, canCreate: canCreateProject(actor, c.id) }));
 
 /** Colors for the client form: the palette and the one a new client would get. */
 export function getClientPalette(actor: Actor): { colors: { name: string; hex: string }[]; suggested: string } {

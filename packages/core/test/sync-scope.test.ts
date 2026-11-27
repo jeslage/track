@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
-const { clients, entries, getDb, member, organization, projectMembers, projects, user } = await import("@track/db");
+const { clientMembers, clients, entries, getDb, member, organization, projectMembers, projects, user } = await import(
+  "@track/db"
+);
 const { and, eq } = await import("drizzle-orm");
-const { assignProject, projectTeam, unassignProject } = await import("../src/assignments");
+const { assignClient, assignProject, projectTeam, unassignProject } = await import("../src/assignments");
 const { permissionsForRole } = await import("../src/roles");
 const { pullChanges, pushCatalog, pushEntries } = await import("../src/sync-server");
 const { createClient } = await import("../src/clients");
@@ -39,14 +41,28 @@ for (const [id, role] of Object.entries(people)) {
 function sync(id: string): SyncActor {
   const role = people[id] as Role;
   const rows = db.select().from(projectMembers).where(eq(projectMembers.userId, id)).all();
+  const crows = db.select().from(clientMembers).where(eq(clientMembers.userId, id)).all();
+  const ledClients = crows.filter((r) => r.role === "lead").map((r) => r.clientId);
+  // working for a client reaches all its projects (the auth package does the same on every request)
+  const via = db
+    .select()
+    .from(projects)
+    .all()
+    .filter((p) => p.clientId && crows.some((r) => r.clientId === p.clientId));
   return {
     userId: id,
     orgId: ORG,
     role,
     scope: {
       permissions: [...permissionsForRole(role)],
-      projects: role === "owner" || role === "admin" ? "all" : rows.map((r) => r.projectId),
-      led: rows.filter((r) => r.role === "lead").map((r) => r.projectId),
+      projects:
+        role === "owner" || role === "admin" ? "all" : [...rows.map((r) => r.projectId), ...via.map((p) => p.id)],
+      led: [
+        ...rows.filter((r) => r.role === "lead").map((r) => r.projectId),
+        ...via.filter((p) => p.clientId && ledClients.includes(p.clientId)).map((p) => p.id),
+      ],
+      clients: crows.map((r) => r.clientId),
+      ledClients,
     },
   };
 }
@@ -58,6 +74,8 @@ const core = (id: string): Actor => {
     permissions: new Set(s.scope?.permissions as never),
     assigned: s.scope?.projects === "all" ? "all" : new Set(s.scope?.projects),
     led: new Set(s.scope?.led),
+    assignedClients: new Set(s.scope?.clients),
+    ledClients: new Set(s.scope?.ledClients),
   };
 };
 
@@ -65,6 +83,9 @@ const owner = core("owner");
 const acme = createClient({ name: "Acme", code: "AC" }, owner);
 const site = createProject({ name: "Site", clientId: acme.id }, owner);
 const app = createProject({ name: "App" }, owner);
+// the client a project owner leads: the only one they may create projects under
+const pats = createClient({ name: "Pats", code: "PT" }, owner);
+assignClient(pats.id, "pat", "lead", owner);
 const at = (m: number) => new Date(Date.UTC(2026, 0, 1, 9, m)).toISOString();
 let n = 0;
 const wire = (projectId: string, over: Partial<EntryRow> = {}): EntryRow => ({
@@ -93,7 +114,7 @@ const names = (r: ReturnType<typeof pull>) =>
 test("the owner is given everything; a member nothing until they are assigned", () => {
   insertRow(entries, { projectId: site.id, startedAt: at(0), endedAt: at(20), userId: "ann" }, undefined, owner);
   // a device holds its own person's time: the owner gets the catalog, not ann's entry
-  expect(names(pull("owner")).sort()).toEqual(["client:Acme", "project:App", "project:Site"].sort());
+  expect(names(pull("owner")).sort()).toEqual(["client:Acme", "client:Pats", "project:App", "project:Site"].sort());
   expect(pull("ann").changes).toEqual([]);
 });
 
@@ -207,7 +228,7 @@ test("a project owner creates projects, becomes their lead, and can't create cli
   const refused = pushCatalog(pat, { clients: [wireClient("Pat client")], projects: [] });
   expect(refused.rejected?.length).toBe(1);
 
-  const p = wireProject("Pat project", { clientId: acme.id });
+  const p = wireProject("Pat project", { clientId: pats.id });
   const answer = pushCatalog(pat, { clients: [], projects: [p] });
   expect(answer.projects.map((x) => x.row.name)).toEqual(["Pat project"]);
   expect(answer.rejected).toEqual([]);
@@ -255,7 +276,7 @@ test("assigning needs the right on that project, and a real member of the organi
   // "Pat project" was deleted above, and nobody can be put on a deleted project
   const gone = db.select().from(projects).where(eq(projects.name, "Pat project")).get() as { id: string };
   expect(() => assignProject(gone.id, "bob", "member", owner)).toThrow(/doesn't exist/);
-  pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Pat second")] });
+  pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Pat second", { clientId: pats.id })] });
   const mine = db.select().from(projects).where(eq(projects.name, "Pat second")).get() as { id: string };
   assignProject(mine.id, "bob", "member", core("pat")); // a lead assigns on their own project
   expect(
@@ -308,8 +329,8 @@ test("entries on a project the member lost don't crowd the visible ones out of a
 // ---- fixes from the independent review ----
 
 test("a lead's catalog edit can't pin a far-future time, bring back a deleted project, or take another's name", () => {
-  const mine = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Led by pat")] }).projects[0]
-    ?.row as ProjectRow;
+  const mine = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Led by pat", { clientId: pats.id })] })
+    .projects[0]?.row as ProjectRow;
   const pat = sync("pat"); // now it leads the project
   const future = new Date(Date.now() + 365 * 86_400_000).toISOString();
   const stored = pushCatalog(pat, { clients: [], projects: [{ ...mine, tags: ["x"], updatedAt: future }] });
@@ -361,7 +382,7 @@ test("sending rows again is not an edit: an offline edit made before it still wi
 test("an error about a name that exists never tells a project's real name to somebody who can't see it", () => {
   const hidden = createProject({ name: "Secret Merger" }, owner);
   const key = `${"INT"}-${hidden.number}`;
-  const attempt = () => createProject({ name: key }, core("pat"));
+  const attempt = () => createProject({ name: key, clientId: pats.id }, core("pat"));
   expect(attempt).toThrow(/already exists/);
   expect(attempt).not.toThrow(/Secret Merger/);
 });
@@ -381,8 +402,9 @@ test("merging projects gives the people on the old one the new one, so they keep
 
 test("a lead moving their project to another client through the catalog sends that client to its members", () => {
   const gamma = createClient({ name: "Gamma", code: "GA" }, owner);
-  const made = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Move me")] }).projects[0]
-    ?.row as ProjectRow;
+  assignClient(gamma.id, "pat", "lead", owner); // moving under a client needs the right to create there
+  const made = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Move me", { clientId: pats.id })] })
+    .projects[0]?.row as ProjectRow;
   assignProject(made.id, "cy", "member", owner);
   const cursor = pull("cy").nextSince;
   const moved = pushCatalog(sync("pat"), {

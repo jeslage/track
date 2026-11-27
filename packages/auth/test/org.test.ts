@@ -10,6 +10,7 @@ const {
   invitation,
   member,
   organization: organizationTable,
+  clientMembers,
   projectMembers,
   projects,
   session,
@@ -72,7 +73,7 @@ test("an invitation works for its email only, once, and gives the invited role",
   await expect(signUp("ann@example.com", inv.id)).rejects.toThrow(); // used twice
   await expect(signUp("again@example.com", inv.id)).rejects.toThrow("by invitation");
   const annActor = org.actorFor(ann.id) as Actor;
-  expect([...annActor.permissions].sort()).toEqual(["entry:track", "project:create"]);
+  expect([...annActor.permissions].sort()).toEqual(["entry:track", "project:create-in-client"]);
 });
 
 test("an expired or canceled invitation is as good as none", async () => {
@@ -125,6 +126,26 @@ test("an actor's projects come from the assignments, and owners and admins reach
   expect(core.can(actor, "project:update", { projectId: b.id })).toBe(false);
   expect(core.listProjects(false, actor).map((p) => p.name)).toEqual(["Proj A", "Proj B"]);
   expect(org.actorFor("nobody")).toBeUndefined();
+});
+
+test("working for a client reaches all its projects, later ones too, and leading it leads them", async () => {
+  const eve = (await signUp("eve@example.com", invite("eve@example.com", "project_owner").id)).user;
+  const acme = core.createClient({ name: "Eve Co" }, ownerActor);
+  const first = core.createProject({ name: "Eve one", clientId: acme.id }, ownerActor);
+  getDb().insert(clientMembers).values({ clientId: acme.id, userId: eve.id, role: "lead" }).run();
+  const later = core.createProject({ name: "Eve later", clientId: acme.id }, ownerActor);
+  const elsewhere = project("Elsewhere");
+  const actor = org.actorFor(eve.id) as Actor;
+  expect(actor.assigned).toEqual(new Set([first.id, later.id]));
+  expect(actor.led).toEqual(new Set([first.id, later.id]));
+  expect(actor.assignedClients).toEqual(new Set([acme.id]));
+  expect(actor.ledClients).toEqual(new Set([acme.id]));
+  expect(core.canCreateProject(actor, acme.id)).toBe(true);
+  expect(core.canCreateProject(actor, null)).toBe(false);
+  expect(core.can(actor, "project:update", { projectId: elsewhere.id })).toBe(false);
+  // removing the person takes the client assignment with them
+  org.removeMember(eve.id, ownerActor);
+  expect(getDb().select().from(clientMembers).where(eq(clientMembers.userId, eve.id)).all()).toEqual([]);
 });
 
 test("removing a member ends their logins and assignments, keeps their time, and lets them be invited again", async () => {

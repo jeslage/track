@@ -15,17 +15,19 @@ import {
 } from "@track/core";
 import {
   account,
+  clientMembers,
   type Db,
   getDb,
   invitation,
   member,
   organization,
   projectMembers,
+  projects,
   session,
   user,
   verification,
 } from "@track/db";
-import { and, asc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 
 /**
  * The organization of a server and its members, written by us rather than through Better Auth's organization plugin:
@@ -105,12 +107,38 @@ export function actorFor(userId: string, db: Db = getDb()): Actor | undefined {
     .from(projectMembers)
     .where(eq(projectMembers.userId, userId))
     .all();
+  const clientRows = db
+    .select({ clientId: clientMembers.clientId, role: clientMembers.role })
+    .from(clientMembers)
+    .where(eq(clientMembers.userId, userId))
+    .all();
+  // Working for a client reaches all its projects, resolved here on every request so a project made later is included.
+  const viaClient = clientRows.length
+    ? db
+        .select({ id: projects.id, clientId: projects.clientId })
+        .from(projects)
+        .where(
+          inArray(
+            projects.clientId,
+            clientRows.map((r) => r.clientId),
+          ),
+        )
+        .all()
+    : [];
+  const ledClients = new Set(clientRows.filter((r) => r.role === "lead").map((r) => r.clientId));
   return {
     userId,
     orgId: membership.orgId,
     permissions: permissionsForRole(membership.role),
-    assigned: reachesEverything(membership.role) ? "all" : new Set(rows.map((r) => r.projectId)),
-    led: new Set(rows.filter((r) => r.role === "lead").map((r) => r.projectId)),
+    assigned: reachesEverything(membership.role)
+      ? "all"
+      : new Set([...rows.map((r) => r.projectId), ...viaClient.map((p) => p.id)]),
+    led: new Set([
+      ...rows.filter((r) => r.role === "lead").map((r) => r.projectId),
+      ...viaClient.filter((p) => p.clientId && ledClients.has(p.clientId)).map((p) => p.id),
+    ]),
+    assignedClients: new Set(clientRows.map((r) => r.clientId)),
+    ledClients,
   };
 }
 
@@ -246,6 +274,7 @@ export function removeMember(userId: string, actor: Actor, db: Db = getDb()) {
   db.transaction((tx) => {
     tx.delete(session).where(eq(session.userId, userId)).run();
     tx.delete(projectMembers).where(eq(projectMembers.userId, userId)).run();
+    tx.delete(clientMembers).where(eq(clientMembers.userId, userId)).run();
     tx.delete(member).where(eq(member.userId, userId)).run();
     tx.delete(account).where(eq(account.userId, userId)).run();
     tx.delete(user).where(eq(user.id, userId)).run();

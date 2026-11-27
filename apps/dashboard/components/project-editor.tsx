@@ -65,11 +65,14 @@ const NONE = "__none__";
 /** One add/edit project dialog for the app (in the layout); buttons open it through `useProjectEditor()`. */
 export function ProjectEditorProvider({
   clients,
+  allowNoClient,
   targets,
   hoursPerDay,
   children,
 }: {
   clients: ClientChoice[];
+  /** The organization-wide right to create projects: only then may a project have no client. */
+  allowNoClient: boolean;
   targets: MergeTarget[];
   /** Working day length, to turn planned days into hours. */
   hoursPerDay: number;
@@ -93,6 +96,7 @@ export function ProjectEditorProvider({
           key={target.n}
           target={target}
           clients={clients}
+          allowNoClient={allowNoClient}
           hoursPerDay={hoursPerDay}
           onClose={() => setTarget(null)}
         />
@@ -104,11 +108,13 @@ export function ProjectEditorProvider({
 function ProjectDialog({
   target,
   clients,
+  allowNoClient,
   hoursPerDay,
   onClose,
 }: {
   target: Target;
   clients: ClientChoice[];
+  allowNoClient: boolean;
   hoursPerDay: number;
   onClose: () => void;
 }) {
@@ -121,7 +127,11 @@ function ProjectDialog({
     resolver: zodResolver(projectForm),
     defaultValues: {
       name: project?.name ?? "",
-      client: project ? (project.clientId ?? "") : target.mode === "add" ? (target.clientId ?? "") : "",
+      client: project
+        ? (project.clientId ?? "")
+        : target.mode === "add"
+          ? (target.clientId ?? (allowNoClient ? "" : (clients.find((c) => c.canCreate)?.id ?? "")))
+          : "",
       tags: project?.tags.join(", ") ?? "",
       planned: hoursInput(project?.plannedMinutes),
     },
@@ -132,9 +142,12 @@ function ProjectDialog({
     return () => sub.unsubscribe();
   }, [form]);
   const client = form.watch("client");
+  // Only clients the person may create under (the one a project is already under stays, so editing it still shows it).
   const items = [
-    { value: NONE, label: "No client" },
-    ...clients.map((c) => ({ value: c.id, label: c.code ? `${c.name} (${c.code})` : c.name })),
+    ...(allowNoClient || (edit && !project?.clientId) ? [{ value: NONE, label: "No client" }] : []),
+    ...clients
+      .filter((c) => c.canCreate || (edit && c.id === project?.clientId))
+      .map((c) => ({ value: c.id, label: c.code ? `${c.name} (${c.code})` : c.name })),
   ];
   const clientChanged = edit && client !== (project?.clientId ?? "");
 

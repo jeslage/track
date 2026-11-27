@@ -15,14 +15,17 @@ import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
+import { ClientTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { parseReportSort, ReportView } from "@/components/report-view";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart, ProjectChart } from "@/components/week-charts";
+import { accountsEnabled } from "@/lib/auth-mode";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getCapabilities, getClientDetail, getReport, getRunningTimers } from "@/lib/data";
+import { getClientTeamView } from "@/lib/members";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
@@ -52,14 +55,17 @@ export default async function Page({
   const { slug } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
-  const tab = parseClientTab(sp);
-  const keep = { tab, ...periodKeep, ...sortParams };
+  const requested = parseClientTab(sp);
 
   const detail = getClientDetail(actor, decodeURIComponent(slug), period, page, new Date(), sort);
   if (!detail) notFound();
   const can = getCapabilities(actor);
 
   const { client: c, entries, days, periodMs, totalMs, projects, lastStartedAt } = detail;
+  const team = accountsEnabled() && c.id ? getClientTeamView(actor, c.id) : undefined;
+  // The Team tab is for those who may assign people to this client; for everyone else the link falls back to Overview.
+  const tab = requested === "team" && !team ? "overview" : requested;
+  const keep = { tab, ...periodKeep, ...sortParams };
 
   const path = `/clients/${slug}`;
   const [runningTimer] = getRunningTimers(actor);
@@ -149,7 +155,7 @@ export default async function Page({
             {c.id && (
               <>
                 {c.canManage && <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" />}
-                {can.canCreateProject && <AddProjectButton clientId={c.id} />}
+                {c.canCreateProject && <AddProjectButton clientId={c.id} />}
               </>
             )}
           </div>
@@ -170,6 +176,7 @@ export default async function Page({
                   },
                 ]
               : []),
+            ...(team ? [{ value: "team", label: "Team", href: tabHref("team") }] : []),
           ]}
         />
 
@@ -212,7 +219,7 @@ export default async function Page({
 
         {tab === "projects" && c.projects.length === 0 && (
           <EmptyState title="No projects yet" description="Add a project to start tracking for this client.">
-            {c.id && can.canCreateProject && <AddProjectButton clientId={c.id} />}
+            {c.id && c.canCreateProject && <AddProjectButton clientId={c.id} />}
           </EmptyState>
         )}
 
@@ -226,6 +233,8 @@ export default async function Page({
             defaultSort={PROJECT_DEFAULT_SORT}
           />
         )}
+
+        {tab === "team" && team && c.id && <ClientTeam clientId={c.id} {...team} />}
 
         {tab === "entries" && (
           <section className="space-y-3">

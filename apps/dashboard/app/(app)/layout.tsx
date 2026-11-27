@@ -28,6 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <ClientEditorProvider palette={getClientPalette(session.actor)}>
           <ProjectEditorProvider
             clients={getClientChoices(session.actor)}
+            allowNoClient={can(session.actor, "project:create")}
             targets={getMergeTargets(session.actor)}
             hoursPerDay={workdayHours()}
           >

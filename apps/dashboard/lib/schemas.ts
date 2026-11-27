@@ -30,7 +30,7 @@ export const periodParams = z.object({
 });
 
 /** `?tab=` of the client and project detail pages. */
-export const clientTabs = ["overview", "projects", "entries", "reports"] as const;
+export const clientTabs = ["overview", "projects", "entries", "reports", "team"] as const;
 export const projectTabs = ["overview", "entries", "team"] as const;
 export const clientTabParam = z.enum(clientTabs).catch("overview");
 export const projectTabParam = z.enum(projectTabs).catch("overview");
@@ -229,6 +229,16 @@ export const assignInput = z.object({
 export type AssignInput = z.infer<typeof assignInput>;
 export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
 export type UnassignInput = z.infer<typeof unassignInput>;
+
+/** A person working for a client: a lead (may create projects there) or an ordinary member. */
+export const assignClientInput = z.object({
+  clientId: z.string().min(1),
+  userId: z.string().min(1),
+  role: z.enum(["lead", "member"]),
+});
+export type AssignClientInput = z.infer<typeof assignClientInput>;
+export const unassignClientInput = z.object({ clientId: z.string().min(1), userId: z.string().min(1) });
+export type UnassignClientInput = z.infer<typeof unassignClientInput>;
 
 // Your account (Settings).
 

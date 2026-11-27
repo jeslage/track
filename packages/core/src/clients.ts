@@ -16,7 +16,7 @@ export function listClients(actor?: Actor): Client[] {
   let visible: string[] | undefined;
   if (scoped && actor.assigned !== "all") {
     const rows = getDb().select({ id: projects.clientId }).from(projects).where(projectScope(actor)).all();
-    visible = rows.map((r) => r.id).filter((id): id is string => id !== null);
+    visible = [...actor.assignedClients, ...rows.map((r) => r.id).filter((id): id is string => id !== null)];
   }
   return getDb()
     .select()

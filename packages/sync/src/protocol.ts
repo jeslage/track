@@ -163,6 +163,9 @@ export const meResponse = z.object({
   projects: z.array(id).nullish(),
   /** Accounts: the projects they lead. */
   led: z.array(id).nullish(),
+  /** Accounts: the clients they work for, and the ones they lead (may create projects under). */
+  clients: z.array(id).nullish(),
+  ledClients: z.array(id).nullish(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

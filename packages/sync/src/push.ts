@@ -9,6 +9,10 @@ export type SyncScope = {
   projects: string[] | "all";
   /** The projects they lead (they may edit those). */
   led: string[];
+  /** The clients they work for (all those projects are in `projects`). Additive: absent means none. */
+  clients?: string[];
+  /** The clients they lead: they may create projects under them. Additive: absent means none. */
+  ledClients?: string[];
 };
 
 /** Who is pushing: the authenticated user and their organization (null on a single-user server without one). */

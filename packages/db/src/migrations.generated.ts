@@ -100,4 +100,12 @@ export const migrations: { name: string; statements: string[] }[] = [
     name: "0007_colossal_speedball",
     statements: ["ALTER TABLE `organization` ADD `timezone` text;", "ALTER TABLE `user` ADD `timezone` text;"],
   },
+  {
+    name: "0008_zippy_impossible_man",
+    statements: [
+      "CREATE TABLE `client_members` (\n\t`client_id` text NOT NULL,\n\t`user_id` text NOT NULL,\n\t`role` text DEFAULT 'member' NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `client_members_pk` ON `client_members` (`client_id`,`user_id`);",
+      "CREATE INDEX `client_members_user_idx` ON `client_members` (`user_id`);",
+    ],
+  },
 ];
