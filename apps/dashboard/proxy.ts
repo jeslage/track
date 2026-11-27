@@ -10,7 +10,12 @@ export function proxy(request: NextRequest) {
   if (!process.env.BETTER_AUTH_SECRET) return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/login" || pathname.startsWith("/api/auth") || pathname.startsWith("/api/v1"))
+  if (
+    pathname === "/login" ||
+    pathname.startsWith("/invite/") ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/v1")
+  )
     return NextResponse.next();
   // The cookie is `better-auth.session_token`, with a `__Secure-` prefix over https.
   if (request.cookies.getAll().some((c) => c.name.endsWith("better-auth.session_token"))) return NextResponse.next();

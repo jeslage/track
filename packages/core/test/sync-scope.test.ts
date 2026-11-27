@@ -17,7 +17,7 @@ type EntryRow = import("@track/sync").EntryRow;
 type ClientRow = import("@track/sync").ClientRow;
 type ProjectRow = import("@track/sync").ProjectRow;
 type Actor = import("../src/actor").Actor;
-type Role = import("../src/roles").Role;
+type Role = import("../src/pure").Role;
 
 const ORG = "org-1";
 useSyncRole({ kind: "server", userId: "owner", orgId: ORG });

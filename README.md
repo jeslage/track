@@ -101,7 +101,7 @@ Every project has a key like `MA-1` (client code plus a number per client). It w
 
 Your timers live in a local database on each machine and work offline. If you track on more than one machine, or want a copy on a server, run a track server and log in to it: every device then keeps the same clients, projects and entries.
 
-Today a server belongs to **one person** (several devices). Invitations, organizations and roles for teams are planned, see [docs/plans/team-sync.md](docs/plans/team-sync.md).
+A server is for **one person** (several devices) or, with accounts, for a **team**: see [Teams](#teams) below. Plans: [docs/plans/team-sync.md](docs/plans/team-sync.md).
 
 ### Two ways to run a server
 
@@ -116,6 +116,19 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example
 ```
 
 `bun packages/server/src/serve.ts` is a headless variant (the sync API without the dashboard). With accounts it serves the login endpoints at `/api/auth` but has no pages, so signing up and approving a device needs the dashboard (or direct calls to those endpoints, which is what the tests do).
+
+### Teams
+
+With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and sends the link that is shown (nothing is emailed; the link works once, for that email address, for 7 days). There is no password reset: a person who forgets their password is removed and invited again (the time they tracked stays).
+
+| Role | May |
+| --- | --- |
+| Owner | everything, including inviting admins, changing roles and removing people |
+| Admin | everything except managing members; invites members and project owners; sees everyone's time |
+| Project owner | create projects (under an existing client); on projects they lead: edit them, assign people, see everyone's time |
+| Member | track time on the projects they are assigned to; sees only their own entries |
+
+Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once.
 
 ### Run the token server in Docker (Dokploy)
 

@@ -1,0 +1,79 @@
+"use server";
+
+import { cancelInvitation, changeRole, createInvitation, listMembers, removeMember } from "@track/auth";
+import { assignProject, projectTeam, type Role, TrackError, unassignProject } from "@track/core";
+import type { ActionResult } from "@/lib/action-result";
+import { runAction } from "@/lib/actions/run";
+import { accountsEnabled } from "@/lib/auth-mode";
+import {
+  type AssignInput,
+  assignInput,
+  type ChangeRoleInput,
+  changeRoleInput,
+  type InviteForm,
+  invitationIdInput,
+  inviteForm,
+  memberIdInput,
+  type UnassignInput,
+  unassignInput,
+} from "@/lib/schemas";
+
+type Done = { message: string };
+
+/** Teams exist only on a server with accounts; without them these actions refuse instead of acting on nothing. */
+const needAccounts = () => {
+  if (!accountsEnabled()) throw new TrackError("Members need accounts: set BETTER_AUTH_SECRET and BETTER_AUTH_URL.");
+};
+
+const nameOf = (userId: string) => listMembers().find((m) => m.userId === userId)?.name ?? "that person";
+
+/** Makes an invitation. The page turns the returned path into a link (it knows the address it was opened at). */
+export async function inviteAction(input: InviteForm): Promise<ActionResult<Done & { path: string }>> {
+  return runAction(inviteForm, input, (v, actor) => {
+    needAccounts();
+    const invitation = createInvitation({ email: v.email, role: v.role as Role }, actor);
+    return { message: `Invited ${invitation.email}`, path: `/invite/${invitation.id}` };
+  });
+}
+
+export async function cancelInvitationAction(input: { id: string }): Promise<ActionResult<Done>> {
+  return runAction(invitationIdInput, input, (v, actor) => {
+    needAccounts();
+    cancelInvitation(v.id, actor);
+    return { message: "Invitation canceled" };
+  });
+}
+
+export async function changeRoleAction(input: ChangeRoleInput): Promise<ActionResult<Done>> {
+  return runAction(changeRoleInput, input, (v, actor) => {
+    needAccounts();
+    changeRole(v.userId, v.role as Role, actor);
+    return { message: `${nameOf(v.userId)} is now ${v.role.replace("_", " ")}` };
+  });
+}
+
+export async function removeMemberAction(input: { userId: string }): Promise<ActionResult<Done>> {
+  return runAction(memberIdInput, input, (v, actor) => {
+    needAccounts();
+    const name = nameOf(v.userId);
+    removeMember(v.userId, actor);
+    return { message: `Removed ${name}` };
+  });
+}
+
+export async function assignProjectAction(input: AssignInput): Promise<ActionResult<Done>> {
+  return runAction(assignInput, input, (v, actor) => {
+    needAccounts();
+    assignProject(v.projectId, v.userId, v.role, actor);
+    return { message: `${nameOf(v.userId)} is ${v.role === "lead" ? "leading" : "on"} the project` };
+  });
+}
+
+export async function unassignProjectAction(input: UnassignInput): Promise<ActionResult<Done>> {
+  return runAction(unassignInput, input, (v, actor) => {
+    needAccounts();
+    const lead = projectTeam(v.projectId, actor).find((t) => t.userId === v.userId)?.role === "lead";
+    unassignProject(v.projectId, v.userId, actor);
+    return { message: `${nameOf(v.userId)} is off the project${lead ? " (they were its lead)" : ""}` };
+  });
+}

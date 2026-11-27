@@ -7,6 +7,7 @@ import {
   FolderSimpleIcon,
   SquaresFourIcon,
   TimerIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -41,8 +42,18 @@ const items = [
 ];
 
 /** `children` is shown at the bottom (the start-timer button). */
-export function AppSidebar({ children, account }: { children?: ReactNode; account?: { email: string } }) {
+export function AppSidebar({
+  children,
+  account,
+  showMembers = false,
+}: {
+  children?: ReactNode;
+  account?: { email: string };
+  /** The signed-in person may invite people, so the Members page is theirs. */
+  showMembers?: boolean;
+}) {
   const pathname = usePathname();
+  const nav = [...items, ...(showMembers ? [{ href: "/members", label: "Members", icon: UsersThreeIcon }] : [])];
   return (
     <Sidebar>
       <SidebarHeader className="px-5 py-3 font-bold text-lg border-b h-14 flex justify-center">
@@ -55,7 +66,7 @@ export function AppSidebar({ children, account }: { children?: ReactNode; accoun
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map(({ href, label, icon: Icon }) => (
+              {nav.map(({ href, label, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
                     render={<Link href={href} />}

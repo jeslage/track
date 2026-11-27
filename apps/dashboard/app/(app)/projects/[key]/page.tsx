@@ -10,13 +10,16 @@ import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
+import { ProjectTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
+import { accountsEnabled } from "@/lib/auth-mode";
 import { getCapabilities, getProjectDetail, getRunningTimers } from "@/lib/data";
+import { getProjectTeamView } from "@/lib/members";
 import { requireSession } from "@/lib/session";
 import { parsePeriodPage, parseProjectTab } from "@/lib/view-params";
 
@@ -48,6 +51,7 @@ export default async function Page({
   const { project: p, entries, days, totalMs } = detail;
   const path = `/projects/${p.key}`;
   const [running] = getRunningTimers(actor);
+  const team = accountsEnabled() ? getProjectTeamView(actor, detail.project.id) : undefined;
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
@@ -126,6 +130,8 @@ export default async function Page({
                 <DayChart days={days} color={p.color} />
               </CardContent>
             </Card>
+
+            {team && <ProjectTeam projectId={p.id} {...team} />}
           </>
         )}
 

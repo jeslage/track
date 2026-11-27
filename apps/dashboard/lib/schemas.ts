@@ -1,4 +1,4 @@
-import { parsePlanned } from "@track/core/pure";
+import { INVITABLE_ROLES, parsePlanned } from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
@@ -196,3 +196,34 @@ export type DeviceCodeForm = z.input<typeof deviceCodeForm>;
 /** Revoking one of the owner's logins (by its id, never its token). */
 export const revokeDeviceInput = z.object({ id: z.string().min(1) });
 export type RevokeDeviceInput = z.infer<typeof revokeDeviceInput>;
+
+// Members and invitations (the Members page, /invite/<id>, and a project's team).
+
+/** An invitation: who, and the role they get. */
+export const inviteForm = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  role: z.enum(INVITABLE_ROLES),
+});
+export type InviteForm = z.infer<typeof inviteForm>;
+
+/** Joining through an invitation link (the email comes from the invitation). */
+export const joinForm = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
+  password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+});
+export type JoinForm = z.infer<typeof joinForm>;
+
+export const invitationIdInput = z.object({ id: z.string().min(1) });
+export const memberIdInput = z.object({ userId: z.string().min(1) });
+export const changeRoleInput = z.object({ userId: z.string().min(1), role: z.enum(INVITABLE_ROLES) });
+export type ChangeRoleInput = z.infer<typeof changeRoleInput>;
+
+/** A person on a project: a lead, or an ordinary member. */
+export const assignInput = z.object({
+  projectId: z.string().min(1),
+  userId: z.string().min(1),
+  role: z.enum(["lead", "member"]),
+});
+export type AssignInput = z.infer<typeof assignInput>;
+export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
+export type UnassignInput = z.infer<typeof unassignInput>;

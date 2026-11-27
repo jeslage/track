@@ -1,19 +1,12 @@
 import type { Permission } from "./actor";
 import { PERMISSIONS } from "./actor";
+import { ROLES, type Role } from "./pure";
 
 /**
- * Organization-wide roles. A role is just a named set of permissions, so core never asks "is this an admin?", only
- * "may this actor do X?". Per-project roles (leading a project) come from the project's members, see `Actor.led`.
+ * What each organization-wide role (`ROLES`, in `pure.ts` so forms can use them) may do. A role is just a named set
+ * of permissions, so core never asks "is this an admin?", only "may this actor do X?". Per-project roles (leading a
+ * project) come from the project's members, see `Actor.led`.
  */
-export const ROLES = ["owner", "admin", "project_owner", "member"] as const;
-export type Role = (typeof ROLES)[number];
-
-export const ROLE_LABELS: Record<Role, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  project_owner: "Project owner",
-  member: "Member",
-};
 
 const everything = Object.keys(PERMISSIONS) as Permission[];
 

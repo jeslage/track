@@ -1,4 +1,4 @@
-import { workdayHours } from "@track/core";
+import { can, workdayHours } from "@track/core";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -8,6 +8,7 @@ import { ProjectEditorProvider } from "@/components/project-editor";
 import { StartTimer } from "@/components/start-timer";
 import { StatusBar } from "@/components/status-bar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { accountsEnabled } from "@/lib/auth-mode";
 import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
 import { currentSession } from "@/lib/session";
 
@@ -28,7 +29,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           hoursPerDay={workdayHours()}
         >
           <SidebarProvider>
-            <AppSidebar account={session.email ? { email: session.email } : undefined}>
+            <AppSidebar
+              account={session.email ? { email: session.email } : undefined}
+              showMembers={accountsEnabled() && can(session.actor, "member:invite")}
+            >
               <StartTimer />
             </AppSidebar>
             <SidebarInset>
