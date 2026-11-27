@@ -119,7 +119,7 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example
 
 ### Teams
 
-With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and sends the link that is shown (nothing is emailed; the link works once, for that email address, for 7 days). There is no password reset: a person who forgets their password is removed and invited again (the time they tracked stays).
+With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and gets a link that works once, for that email address, for 7 days. With [mail](#mail) set up the server emails it to them (and the Members page can send it again); without it, copy the link and send it yourself. There is no password reset: a person who forgets their password is removed and invited again (the time they tracked stays).
 
 | Role | May |
 | --- | --- |
@@ -129,6 +129,10 @@ With accounts, the first account is the **owner** and the server has one organiz
 | Member | track time on the projects they are assigned to; sees only their own entries |
 
 Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once. `track` follows the role the server last reported (`track whoami` shows it): a member can't create clients or projects from the terminal (it says so), and nobody can track on a project they were taken off, though the history stays. A database belongs to one account: `track login` as someone else needs `track logout --reset` first.
+
+### Mail
+
+Set `TRACK_SMTP_URL` (e.g. `smtps://user:password@smtp.example.com:465`, or `smtp://host:587` to upgrade with STARTTLS) and `TRACK_MAIL_FROM` (e.g. `track <track@example.com>`) on the server with accounts, and it sends mail; with neither set it sends none and everything works as before. A typo (one without the other, or something that isn't an address) stops the server at startup, so mail never turns itself off quietly. Today the mails are **invitations**: creating one on the Members page mails the invitation link to that address, and the link is still shown to copy if the mail fails or you'd rather send it yourself. The links in mails always use `BETTER_AUTH_URL`. One person can send 20 invitation mails an hour. Whether the mail arrives (a sender your provider allows, SPF and DKIM) is up to your SMTP provider. For trying it out locally, see Mailpit under [Development](#development).
 
 ### Run the token server in Docker (Dokploy)
 

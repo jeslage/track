@@ -23,7 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cancelInvitationAction, changeRoleAction, inviteAction, removeMemberAction } from "@/lib/actions/members";
+import {
+  cancelInvitationAction,
+  changeRoleAction,
+  inviteAction,
+  removeMemberAction,
+  resendInvitationAction,
+} from "@/lib/actions/members";
 import type { InvitationView, MemberView } from "@/lib/members";
 import { type InviteForm, inviteForm } from "@/lib/schemas";
 
@@ -50,11 +56,14 @@ export function MembersPanel({
   invitations,
   canManage,
   canInviteAdmins,
+  mailOn,
 }: {
   members: MemberView[];
   invitations: InvitationView[];
   canManage: boolean;
   canInviteAdmins: boolean;
+  /** The server can send mail: invitations are mailed, and there is a Resend. */
+  mailOn: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -72,7 +81,13 @@ export function MembersPanel({
     const url = `${window.location.origin}${result.data.path}`;
     setLink(url);
     form.reset({ email: "", role: values.role });
-    toast.success(result.data.message);
+    const { mail } = result.data;
+    if (mail.status === "sent") toast.success(`Invitation sent to ${values.email}`);
+    else if (mail.status === "failed")
+      toast.warning(`Invitation created, but the mail wasn't sent: ${mail.error} Copy the link instead.`, {
+        duration: 12000,
+      });
+    else toast.success(result.data.message);
     router.refresh();
   }
 
@@ -138,7 +153,10 @@ export function MembersPanel({
           </div>
         )}
         <p className="text-muted-foreground text-sm">
-          No email is sent: copy the link and send it yourself. It works once, for that email address, for 7 days.
+          {mailOn
+            ? "The invitation is mailed to them, and the link also works if you send it yourself. "
+            : "No email is sent from this server: copy the link and send it yourself. "}
+          It works once, for that email address, for 7 days.
         </p>
       </section>
 
@@ -154,6 +172,23 @@ export function MembersPanel({
                     {ROLE_LABELS[i.role]} · expires {when(i.expiresAt)}
                   </div>
                 </div>
+                {mailOn && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() =>
+                      start(async () => {
+                        const result = await resendInvitationAction({ id: i.id });
+                        if (!result.ok) return void toast.error(result.error);
+                        if (result.data.mail.status === "sent") toast.success(result.data.message);
+                        else if (result.data.mail.status === "failed") toast.warning(result.data.mail.error);
+                      })
+                    }
+                  >
+                    Resend
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => copy(`${window.location.origin}/invite/${i.id}`)}>
                   <CopyIcon data-icon="inline-start" /> Copy link
                 </Button>

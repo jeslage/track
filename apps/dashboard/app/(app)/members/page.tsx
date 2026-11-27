@@ -1,4 +1,5 @@
 import { can } from "@track/core";
+import { mailEnabled } from "@track/mail";
 import { notFound } from "next/navigation";
 import { MembersPanel } from "@/components/members-panel";
 import { PageHeader } from "@/components/page-header";
@@ -18,7 +19,12 @@ export default async function Page() {
   return (
     <>
       <PageHeader title="Members" />
-      <MembersPanel {...view} canManage={can(actor, "member:manage")} canInviteAdmins={can(actor, "member:manage")} />
+      <MembersPanel
+        {...view}
+        canManage={can(actor, "member:manage")}
+        canInviteAdmins={can(actor, "member:manage")}
+        mailOn={mailEnabled()}
+      />
     </>
   );
 }

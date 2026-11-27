@@ -1,10 +1,18 @@
 "use server";
 
-import { cancelInvitation, changeRole, createInvitation, listMembers, removeMember } from "@track/auth";
+import {
+  cancelInvitation,
+  changeRole,
+  createInvitation,
+  invitationToResend,
+  listMembers,
+  removeMember,
+} from "@track/auth";
 import { assignProject, projectTeam, type Role, TrackError, unassignProject } from "@track/core";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { accountsEnabled } from "@/lib/auth-mode";
+import { type MailOutcome, mailInvitation } from "@/lib/invitation-mail";
 import {
   type AssignInput,
   assignInput,
@@ -27,12 +35,30 @@ const needAccounts = () => {
 
 const nameOf = (userId: string) => listMembers().find((m) => m.userId === userId)?.name ?? "that person";
 
-/** Makes an invitation. The page turns the returned path into a link (it knows the address it was opened at). */
-export async function inviteAction(input: InviteForm): Promise<ActionResult<Done & { path: string }>> {
-  return runAction(inviteForm, input, (v, actor) => {
+/**
+ * Makes an invitation and, when the server can send mail, mails it. The page turns the returned path into a link (it
+ * knows the address it was opened at) and always shows it: the mail is a convenience, never the only way.
+ */
+export async function inviteAction(
+  input: InviteForm,
+): Promise<ActionResult<Done & { path: string; mail: MailOutcome }>> {
+  return runAction(inviteForm, input, async (v, actor) => {
     needAccounts();
     const invitation = createInvitation({ email: v.email, role: v.role as Role }, actor);
-    return { message: `Invited ${invitation.email}`, path: `/invite/${invitation.id}` };
+    const mail = await mailInvitation(invitation, actor);
+    return { message: `Invited ${invitation.email}`, path: `/invite/${invitation.id}`, mail };
+  });
+}
+
+/** Sends an open invitation again (the same link, the same expiry). */
+export async function resendInvitationAction(input: {
+  id: string;
+}): Promise<ActionResult<Done & { mail: MailOutcome }>> {
+  return runAction(invitationIdInput, input, async (v, actor) => {
+    needAccounts();
+    const invitation = invitationToResend(v.id, actor);
+    const mail = await mailInvitation(invitation, actor);
+    return { message: mail.status === "sent" ? `Sent again to ${invitation.email}` : "Not sent", mail };
   });
 }
 
