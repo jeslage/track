@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { intro, log, outro, password, spinner, text } from "@clack/prompts";
-import { clearAuthFailed, syncState } from "@track/core";
+import { clearAuthFailed, linkedUserId, syncState } from "@track/core";
 import { DeviceFlowError, deviceLogin } from "@track/sync";
 import { defineCommand } from "citty";
 import pc from "picocolors";
@@ -87,6 +87,12 @@ export default defineCommand({
     const linked = syncState().serverId;
     if (linked && linked !== me.serverId)
       fail("This database is linked to a different server. Run `track logout --reset` first to link it to this one.");
+
+    const pinned = linkedUserId();
+    if (pinned && pinned !== me.userId)
+      fail(
+        "This database is linked to a different account. Run `track logout --reset` first to log in as someone else.",
+      );
 
     writeLink(link);
     clearAuthFailed();

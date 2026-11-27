@@ -1,9 +1,12 @@
 #!/usr/bin/env bun
+import { linkActor, useDefaultActor } from "@track/core";
 import { useBunSqlite } from "@track/db/bun";
 import { defineCommand, runMain } from "citty";
 import pkg from "../package.json";
 
 useBunSqlite();
+// Linked to a team server, a command may only do what the server lets this person do (checked offline).
+useDefaultActor(linkActor);
 
 const main = defineCommand({
   meta: { name: "track", version: pkg.version, description: "Track your time per project" },

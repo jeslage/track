@@ -60,11 +60,20 @@ export function requireExplicitActors(on = true) {
   state.strict = on;
 }
 
-/** The given actor, or the local one when none was passed (never in strict mode). */
+/**
+ * A device linked to a team server acts, when no actor is passed, as what the server says its person may do (the CLI
+ * registers `linkActor` from sync-client): a member's local `track project add` is then refused instead of creating a
+ * row the server would reject. Called each time, so it follows the latest sync.
+ */
+export function useDefaultActor(find: (() => Actor | undefined) | undefined) {
+  state.defaultActor = find;
+}
+
+/** The given actor, or the device's own (see `useDefaultActor`), or the local one (never in strict mode). */
 export function resolveActor(actor?: Actor): Actor {
   if (actor) return actor;
   if (state.strict) throw new Error("No actor given. In server mode every mutation needs one.");
-  return LOCAL_ACTOR;
+  return state.defaultActor?.() ?? LOCAL_ACTOR;
 }
 
 /** Permissions that leading a project grants for that project alone. */

@@ -12,6 +12,7 @@ import {
   type Transport,
 } from "@track/sync";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { type Actor, PERMISSIONS, type Permission } from "./actor";
 import { TrackError } from "./errors";
 import { deleteMeta, getMeta, setMeta } from "./meta";
 import { markAllDirty, parkNumbers, putRow, rekey, setNumber } from "./store";
@@ -25,6 +26,8 @@ const KEYS = {
   last: "sync.lastAt",
   lock: "sync.lock",
   authFailed: "sync.authFailed",
+  user: "sync.userId",
+  scope: "sync.scope",
 } as const;
 
 export type SyncState = {
@@ -43,6 +46,36 @@ export const syncState = (): SyncState => ({
   lastSyncedAt: getMeta(KEYS.last) ?? null,
   authFailed: getMeta(KEYS.authFailed) ?? null,
 });
+
+/** What the server last said this person may do, kept so commands can check it offline. */
+type LinkScope = { role: string | null; permissions: string[]; projects: string[] | null; led: string[] };
+
+/**
+ * The actor of a device linked to a team server: the permissions and projects the server last reported. Undefined when
+ * not linked, or when the server has no roles (a shared-token server), which leaves the local user in charge.
+ */
+export function linkActor(): Actor | undefined {
+  const raw = getMeta(KEYS.scope);
+  if (!raw) return undefined;
+  const scope = JSON.parse(raw) as LinkScope;
+  const known = new Set(Object.keys(PERMISSIONS));
+  return {
+    userId: null, // local reads stay unscoped: this database only holds this person's own time
+    orgId: null,
+    permissions: new Set(scope.permissions.filter((p) => known.has(p)) as Permission[]),
+    assigned: scope.projects === null ? "all" : new Set(scope.projects),
+    led: new Set(scope.led),
+  };
+}
+
+/** The account this database syncs as (set by the first sync), or undefined. */
+export const linkedUserId = (): string | undefined => getMeta(KEYS.user);
+
+/** The role the server gave this person (owner, admin, project_owner, member), if it has roles. */
+export function linkRole(): string | null {
+  const raw = getMeta(KEYS.scope);
+  return raw ? (JSON.parse(raw) as LinkScope).role : null;
+}
 
 /** The server refused our login. Remembered, so background syncs stop trying and `status` can say so. */
 export const markAuthFailed = (now = new Date()) => setMeta(KEYS.authFailed, now.toISOString());
@@ -165,6 +198,24 @@ export async function syncNow(options: {
         "This database is linked to a different server. Run `track logout --reset` to link it to this one.",
       );
     if (!linked) setMeta(KEYS.server, me.serverId);
+    // A database belongs to one person on one server: pushing it as someone else would put their time under another name.
+    const linkedUser = getMeta(KEYS.user);
+    if (linkedUser && linkedUser !== me.userId)
+      throw new TrackError(
+        "This database is linked to a different account. Run `track logout --reset` before logging in as someone else.",
+      );
+    setMeta(KEYS.user, me.userId);
+    if (me.permissions)
+      setMeta(
+        KEYS.scope,
+        JSON.stringify({
+          role: me.role ?? null,
+          permissions: me.permissions,
+          projects: me.projects ?? null,
+          led: me.led ?? [],
+        } satisfies LinkScope),
+      );
+    else deleteMeta(KEYS.scope);
 
     const summary: SyncSummary = {
       catalog: { clients: 0, projects: 0, matched: 0, rejected: 0 },

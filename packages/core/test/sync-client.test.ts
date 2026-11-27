@@ -473,3 +473,30 @@ test("a refused login is remembered until a sync goes through, or a reset", asyn
   resetSync();
   expect(syncState().authFailed).toBeNull();
 });
+
+test("a database syncs as one account: another account is refused, and the server's scope is remembered", async () => {
+  resetSync();
+  const { linkActor, linkRole, linkedUserId } = await import("../src/sync-client");
+  const as = (userId: string, extra: Record<string, unknown> = {}): Transport => ({
+    ...fakeServer().transport,
+    me: async () => ({ protocol: 1, userId, orgId: null, serverId: "srv-1", ...extra }),
+  });
+  expect(linkActor()).toBeUndefined();
+  await syncNow({
+    transport: as("u1", { role: "member", permissions: ["entry:track"], projects: ["p1"], led: [] }),
+  });
+  expect(linkedUserId()).toBe("u1");
+  expect(linkRole()).toBe("member");
+  const actor = linkActor();
+  expect([...(actor?.permissions ?? [])]).toEqual(["entry:track"]);
+  expect(actor?.assigned).toEqual(new Set(["p1"]));
+
+  await expect(syncNow({ transport: as("u2") })).rejects.toThrow(/different account/);
+  expect(linkedUserId()).toBe("u1");
+
+  // a server without roles leaves the local user in charge
+  await syncNow({ transport: as("u1") });
+  expect(linkActor()).toBeUndefined();
+  resetSync();
+  expect(linkedUserId()).toBeUndefined();
+});

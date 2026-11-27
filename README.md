@@ -128,7 +128,7 @@ With accounts, the first account is the **owner** and the server has one organiz
 | Project owner | create projects (under an existing client); on projects they lead: edit them, assign people, see everyone's time |
 | Member | track time on the projects they are assigned to; sees only their own entries |
 
-Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once.
+Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once. `track` follows the role the server last reported (`track whoami` shows it): a member can't create clients or projects from the terminal (it says so), and nobody can track on a project they were taken off, though the history stays. A database belongs to one account: `track login` as someone else needs `track logout --reset` first.
 
 ### Run the token server in Docker (Dokploy)
 

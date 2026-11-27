@@ -65,10 +65,10 @@ export function coreActorOf(actor: SyncActor): Actor {
 }
 
 /** What a member's device is told about itself (`/me`): its role's permissions and the projects it can work on. */
-export function scopeSummary(actor: SyncActor): { permissions: string[]; projects: string[] | null } {
+export function scopeSummary(actor: SyncActor): { permissions: string[]; projects: string[] | null; led: string[] } {
   const who = coreActorOf(actor);
   const ids = visibleProjectIds(who);
-  return { permissions: [...who.permissions], projects: ids === "all" ? null : [...ids] };
+  return { permissions: [...who.permissions], projects: ids === "all" ? null : [...ids], led: [...who.led] };
 }
 
 /** Rows of the actor's organization (a single-user server has none: NULL matches NULL). */

@@ -161,6 +161,8 @@ export const meResponse = z.object({
   /** Accounts: what this user may do (permission names), and the projects they can work on (null = all of them). */
   permissions: z.array(z.string()).nullish(),
   projects: z.array(id).nullish(),
+  /** Accounts: the projects they lead. */
+  led: z.array(id).nullish(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

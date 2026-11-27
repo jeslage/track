@@ -24,6 +24,14 @@ export function runningEntry(actor?: Actor): EntryWithProject | undefined {
 function assertTrackable(projectId: string, actor: Actor): ProjectWithClient {
   const project = getProject(projectId, actor); // a project the actor isn't assigned to doesn't exist for it
   if (!project || project.deletedAt) throw new TrackError("That project doesn't exist.");
+  // A project the server knows and this person was taken off (the device remembers what the server last said).
+  if (
+    actor.assigned !== "all" &&
+    project.serverSeq !== null &&
+    !actor.assigned.has(projectId) &&
+    !actor.led.has(projectId)
+  )
+    throw new TrackError(`You aren't on ${projectLabel(project)} (any more). Ask whoever leads it.`);
   if (project.archived) throw new TrackError(`${projectLabel(project)} is archived.`);
   return project;
 }
