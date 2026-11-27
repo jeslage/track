@@ -92,6 +92,14 @@
   html {
     @apply font-sans;
   }
+  code {
+    @apply rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-foreground;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  pre code {
+    @apply border-0 bg-transparent p-0 text-inherit;
+  }
 }
 
 .dark {
