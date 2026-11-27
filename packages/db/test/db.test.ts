@@ -252,7 +252,7 @@ test("migrating a v4 database keeps its rows and accounts, and adds the team tab
 
   process.env.TRACK_DB = path;
   const db = getDb();
-  expect(existsSync(`${path}.bak-v${migrations.length - 1}`)).toBe(true);
+  expect(existsSync(`${path}.bak-v5`)).toBe(true);
   expect(
     db
       .select()
@@ -306,6 +306,8 @@ test("projects without a client are numbered per organization, once each", () =>
   add("B", 1, "o2"); // another organization starts at 1 again
   add("C", 1); // so does a local-only install
   expect(() => add("D", 1, "o1")).toThrow();
+  add("Unnumbered", 0, "o1");
+  add("Unnumbered two", 0, "o1"); // 0 means not numbered yet; parked (negative) numbers may repeat too
   const c = db.insert(clients).values({ name: "Acme", orgId: "o1" }).returning().get();
   add("E", 1, "o1", c.id); // a client's own counter is separate
   expect(() => add("F", 1, "o1", c.id)).toThrow();

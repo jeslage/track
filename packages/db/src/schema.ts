@@ -86,8 +86,11 @@ export const projects = sqliteTable(
   (t) => [
     index("projects_slug_idx").on(t.slug),
     uniqueIndex("projects_client_number").on(t.clientId, t.number),
-    // Projects without a client count per organization (the index above can't see NULL clients).
-    uniqueIndex("projects_org_internal_number").on(nullAsEmpty(t.orgId), t.number).where(sql`${t.clientId} IS NULL`),
+    // Projects without a client count per organization (the index above can't see NULL clients). Number 0 means
+    // "not numbered yet" and negative ones are parked during a sync renumbering: neither takes part.
+    uniqueIndex("projects_org_internal_number")
+      .on(nullAsEmpty(t.orgId), t.number)
+      .where(sql`${t.clientId} IS NULL AND ${t.number} > 0`),
     index("projects_server_seq_idx").on(t.serverSeq),
   ],
 );
