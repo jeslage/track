@@ -23,6 +23,7 @@ export default async function Page() {
         {...view}
         canManage={can(actor, "member:manage")}
         canInviteAdmins={can(actor, "member:manage")}
+        canAssign={can(actor, "project:assign")}
         mailOn={mailEnabled()}
       />
     </>

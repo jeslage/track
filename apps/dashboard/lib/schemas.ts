@@ -230,6 +230,15 @@ export type AssignInput = z.infer<typeof assignInput>;
 export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
 export type UnassignInput = z.infer<typeof unassignInput>;
 
+/** Many assignments of one person at once (the member page): a role per client or project, `null` takes them off. */
+const roleOrNone = z.enum(["lead", "member"]).nullable();
+export const assignmentsInput = z.object({
+  userId: z.string().min(1),
+  clients: z.record(z.string().min(1), roleOrNone).refine((r) => Object.keys(r).length <= 2000),
+  projects: z.record(z.string().min(1), roleOrNone).refine((r) => Object.keys(r).length <= 2000),
+});
+export type AssignmentsInput = z.infer<typeof assignmentsInput>;
+
 /** A person working for a client: a lead (may create projects there) or an ordinary member. */
 export const assignClientInput = z.object({
   clientId: z.string().min(1),

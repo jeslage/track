@@ -1,5 +1,7 @@
 # Assigning a person to clients and projects from one page
 
+**Status: built** on `feat/member-assignments`, with the defaults of the open questions (Save-all, no project row under a covered client, no limited page for client leads).
+
 ## Problem
 
 Putting a person on several clients or projects means opening each client or project page, going to its Team tab and

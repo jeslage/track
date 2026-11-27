@@ -84,12 +84,12 @@ test("one change applies clients and projects together: add, change role, remove
     owner,
   );
   expect(first).toEqual({ added: 3, changed: 0, removed: 0 });
-  expect(rows().clients.sort((x, y) => x.clientId.localeCompare(y.clientId))).toEqual(
-    [
-      { clientId: A.id, role: "member" },
-      { clientId: C.id, role: "lead" },
-    ].sort((x, y) => x.clientId.localeCompare(y.clientId)),
-  );
+  const byId = (x: { clientId: string }, y: { clientId: string }) => x.clientId.localeCompare(y.clientId);
+  const expected: { clientId: string; role: "lead" | "member" }[] = [
+    { clientId: A.id, role: "member" },
+    { clientId: C.id, role: "lead" },
+  ];
+  expect(rows().clients.sort(byId)).toEqual(expected.sort(byId));
   expect(rows().projects).toEqual([{ projectId: b1.id, role: "lead" }]);
 
   const second = setAssignments(

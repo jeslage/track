@@ -14,6 +14,7 @@ import {
   clientTeam,
   projectTeam,
   type Role,
+  setAssignments,
   TrackError,
   unassignClient,
   unassignProject,
@@ -25,8 +26,10 @@ import { type MailOutcome, mailInvitation } from "@/lib/invitation-mail";
 import {
   type AssignClientInput,
   type AssignInput,
+  type AssignmentsInput,
   assignClientInput,
   assignInput,
+  assignmentsInput,
   type ChangeRoleInput,
   changeRoleInput,
   type InviteForm,
@@ -131,5 +134,19 @@ export async function unassignClientAction(input: UnassignClientInput): Promise<
     const lead = clientTeam(v.clientId, actor).find((t) => t.userId === v.userId)?.role === "lead";
     unassignClient(v.clientId, v.userId, actor);
     return { message: `${nameOf(v.userId)} is off the client${lead ? " (they were its lead)" : ""}` };
+  });
+}
+
+/** Many assignments of one person in one go (the member page). */
+export async function setAssignmentsAction(input: AssignmentsInput): Promise<ActionResult<Done>> {
+  return runAction(assignmentsInput, input, (v, actor) => {
+    needAccounts();
+    const done = setAssignments(v.userId, { clients: v.clients, projects: v.projects }, actor);
+    const parts = [
+      done.added && `${done.added} added`,
+      done.changed && `${done.changed} changed`,
+      done.removed && `${done.removed} removed`,
+    ].filter(Boolean);
+    return { message: `${nameOf(v.userId)}: ${parts.length ? parts.join(", ") : "nothing to change"}` };
   });
 }

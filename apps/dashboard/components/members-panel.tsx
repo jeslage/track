@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
 import { formatDay, ROLE_LABELS, type Role } from "@track/core/pure";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -57,12 +58,15 @@ export function MembersPanel({
   invitations,
   canManage,
   canInviteAdmins,
+  canAssign,
   mailOn,
 }: {
   members: MemberView[];
   invitations: InvitationView[];
   canManage: boolean;
   canInviteAdmins: boolean;
+  /** May open a person's page to assign them to clients and projects. */
+  canAssign: boolean;
   /** The server can send mail: invitations are mailed, and there is a Resend. */
   mailOn: boolean;
 }) {
@@ -215,10 +219,32 @@ export function MembersPanel({
             <li key={m.userId} className="flex items-center gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 font-medium">
-                  <span className="truncate">{m.name}</span>
+                  {canAssign ? (
+                    <Link href={`/members/${encodeURIComponent(m.userId)}`} className="truncate hover:underline">
+                      {m.name}
+                    </Link>
+                  ) : (
+                    <span className="truncate">{m.name}</span>
+                  )}
                   {m.you && <Badge variant="secondary">You</Badge>}
                 </div>
-                <div className="text-muted-foreground truncate text-sm">{m.email}</div>
+                <div className="text-muted-foreground truncate text-sm">
+                  {m.email}
+                  {m.assigned && (
+                    <>
+                      {" · "}
+                      {m.assigned.clients + m.assigned.projects === 0
+                        ? "no access yet"
+                        : [
+                            m.assigned.clients && `${m.assigned.clients} client${m.assigned.clients === 1 ? "" : "s"}`,
+                            m.assigned.projects &&
+                              `${m.assigned.projects} project${m.assigned.projects === 1 ? "" : "s"}`,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                    </>
+                  )}
+                </div>
               </div>
               {m.role === "owner" || !canManage ? (
                 <Badge variant="outline">{ROLE_LABELS[m.role]}</Badge>
