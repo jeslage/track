@@ -52,4 +52,21 @@ export const migrations: { name: string; statements: string[] }[] = [
       "-- Seed (hand-written): the one row of the change counter. Unused in a local-only install.\nINSERT INTO `sync_seq` (`id`, `value`) VALUES (1, 0);",
     ],
   },
+  {
+    name: "0004_better_auth_tables",
+    statements: [
+      "CREATE TABLE `account` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`account_id` text NOT NULL,\n\t`provider_id` text NOT NULL,\n\t`user_id` text NOT NULL,\n\t`access_token` text,\n\t`refresh_token` text,\n\t`id_token` text,\n\t`access_token_expires_at` integer,\n\t`refresh_token_expires_at` integer,\n\t`scope` text,\n\t`password` text,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `account_userId_idx` ON `account` (`user_id`);",
+      "CREATE TABLE `device_code` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`device_code` text NOT NULL,\n\t`user_code` text NOT NULL,\n\t`user_id` text,\n\t`expires_at` integer NOT NULL,\n\t`status` text NOT NULL,\n\t`last_polled_at` integer,\n\t`polling_interval` integer,\n\t`client_id` text,\n\t`scope` text\n);",
+      "CREATE UNIQUE INDEX `deviceCode_deviceCode_uidx` ON `device_code` (`device_code`);",
+      "CREATE UNIQUE INDEX `deviceCode_userCode_uidx` ON `device_code` (`user_code`);",
+      "CREATE TABLE `session` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`expires_at` integer NOT NULL,\n\t`token` text NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL,\n\t`ip_address` text,\n\t`user_agent` text,\n\t`user_id` text NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `session_token_unique` ON `session` (`token`);",
+      "CREATE INDEX `session_userId_idx` ON `session` (`user_id`);",
+      "CREATE TABLE `user` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`name` text NOT NULL,\n\t`email` text NOT NULL,\n\t`email_verified` integer DEFAULT false NOT NULL,\n\t`image` text,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL\n);",
+      "CREATE UNIQUE INDEX `user_email_unique` ON `user` (`email`);",
+      "CREATE TABLE `verification` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`identifier` text NOT NULL,\n\t`value` text NOT NULL,\n\t`expires_at` integer NOT NULL,\n\t`created_at` integer NOT NULL,\n\t`updated_at` integer NOT NULL\n);",
+      "CREATE INDEX `verification_identifier_idx` ON `verification` (`identifier`);",
+    ],
+  },
 ];

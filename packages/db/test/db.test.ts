@@ -164,3 +164,64 @@ test("a write waits for another process's lock instead of failing", async () => 
   ).toContain("Waited");
   await holder.exited;
 });
+
+test("migrating a v4 database adds the account tables and keeps every row", async () => {
+  const { Database } = await import("bun:sqlite");
+  const { existsSync } = await import("node:fs");
+  const { migrations } = await import("../src/migrations.generated");
+  const path = tempDb();
+  const old = new Database(path, { create: true });
+  for (const m of migrations.slice(0, 4)) for (const s of m.statements) old.run(s);
+  old.run("PRAGMA user_version = 4");
+  const ts = "2026-01-01T00:00:00Z";
+  old.run(`INSERT INTO clients (id, name, code, created_at, updated_at) VALUES ('c1', 'Acme', 'AC', '${ts}', '${ts}')`);
+  old.run(
+    `INSERT INTO projects (id, client_id, name, number, created_at, updated_at) VALUES ('p1', 'c1', 'Site', 1, '${ts}', '${ts}')`,
+  );
+  old.run(
+    `INSERT INTO entries (id, project_id, started_at, ended_at, created_at, updated_at) VALUES ('e1', 'p1', '${ts}', '${ts}', '${ts}', '${ts}')`,
+  );
+  old.close();
+
+  process.env.TRACK_DB = path;
+  const db = getDb();
+  expect(existsSync(`${path}.bak-v4`)).toBe(true);
+  expect(
+    db
+      .select()
+      .from(entries)
+      .all()
+      .map((e) => e.id),
+  ).toEqual(["e1"]);
+  expect(
+    db
+      .select()
+      .from(clients)
+      .all()
+      .map((c) => c.name),
+  ).toEqual(["Acme"]);
+
+  const { user, session, deviceCode } = await import("../src/schema");
+  expect(db.select().from(user).all()).toEqual([]);
+  expect(db.select().from(session).all()).toEqual([]);
+  expect(db.select().from(deviceCode).all()).toEqual([]);
+  const now = new Date();
+  db.insert(user).values({ id: "u1", name: "Owner", email: "owner@example.com", createdAt: now, updatedAt: now }).run();
+  db.insert(session)
+    .values({ id: "s1", token: "t", userId: "u1", expiresAt: now, createdAt: now, updatedAt: now })
+    .run();
+  expect(() =>
+    db
+      .insert(session)
+      .values({ id: "s2", token: "t2", userId: "nobody", expiresAt: now, createdAt: now, updatedAt: now })
+      .run(),
+  ).toThrow(); // FK
+  expect(() =>
+    db
+      .insert(user)
+      .values({ id: "u2", name: "Again", email: "owner@example.com", createdAt: now, updatedAt: now })
+      .run(),
+  ).toThrow(); // unique email
+  db.delete(user).where(eq(user.id, "u1")).run();
+  expect(db.select().from(session).all()).toEqual([]); // sessions go with their user
+});
