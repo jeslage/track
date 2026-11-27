@@ -6,7 +6,9 @@ import { join } from "node:path";
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { clients, entries, getDb, projects } = await import("@track/db");
 const { LOCAL_ACTOR, ownerActor, PERMISSIONS, can, requireExplicitActors } = await import("../src/actor");
-const { assignClient, assignProject, unassignClient, unassignProject } = await import("../src/assignments");
+const { assignClient, assignProject, setAssignments, unassignClient, unassignProject } = await import(
+  "../src/assignments"
+);
 const { addClient, createClient, removeClient, updateClient } = await import("../src/clients");
 const { addEntry, deleteEntry, finishEntry, restoreEntry, startEntry, stopEntry, switchEntry, updateEntry } =
   await import("../src/entries");
@@ -64,6 +66,7 @@ const mutations: [name: string, needs: Permission[], run: (actor: Actor) => unkn
   ["unassignProject", ["project:assign"], (a) => unassignProject(project.id, "u1", a)],
   ["assignClient", ["project:assign"], (a) => assignClient(client.id, "u1", "member", a)],
   ["unassignClient", ["project:assign"], (a) => unassignClient(client.id, "u1", a)],
+  ["setAssignments", ["project:assign"], (a) => setAssignments("u1", { clients: { [client.id]: "member" } }, a)],
 ];
 
 test("without the permission every mutation is refused with a TrackError and writes nothing", () => {

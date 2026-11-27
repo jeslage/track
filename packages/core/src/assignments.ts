@@ -4,6 +4,7 @@ import { type Actor, assertCan } from "./actor";
 import { listClients } from "./clients";
 import { TrackError } from "./errors";
 import { getProject } from "./projects";
+import { isRole, reachesEverything } from "./roles";
 import { orgWide } from "./scope";
 import { renumber, syncRole } from "./store";
 
@@ -149,6 +150,150 @@ export function unassignProject(projectId: string, userId: string, actor?: Actor
     .delete(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
     .run();
+}
+
+export type RoleChange = ClientRole | null;
+/** What to change for one person: a role, or `null` to take them off. Only the rows that change. */
+export type AssignmentChange = {
+  clients?: Record<string, RoleChange>;
+  projects?: Record<string, RoleChange>;
+};
+
+/** A person's direct assignments (not what they reach through a client). For the one who assigns everywhere. */
+export function assignmentsOf(
+  userId: string,
+  actor?: Actor,
+): { clients: { clientId: string; role: ClientRole }[]; projects: { projectId: string; role: ProjectRole }[] } {
+  assertCan(actor, "project:assign");
+  const db = getDb();
+  return {
+    clients: db
+      .select({ clientId: clientMembers.clientId, role: clientMembers.role })
+      .from(clientMembers)
+      .where(eq(clientMembers.userId, userId))
+      .all(),
+    projects: db
+      .select({ projectId: projectMembers.projectId, role: projectMembers.role })
+      .from(projectMembers)
+      .where(eq(projectMembers.userId, userId))
+      .all(),
+  };
+}
+
+/**
+ * Applies many client and project assignments for one person in one transaction: everything or nothing. It is the
+ * owner's tool, so it needs the organization-wide `project:assign` (a client's lead has the Team card instead). A new
+ * row is sent to the person's devices (`redeliver`, once for all of them); removing keeps their entries. Owners and
+ * admins reach everything and can't be assigned. A project under a client the person works for needs no row of its own.
+ */
+export function setAssignments(
+  userId: string,
+  change: AssignmentChange,
+  actor?: Actor,
+): { added: number; changed: number; removed: number } {
+  const who = assertCan(actor, "project:assign");
+  const db = getDb();
+  const person = db
+    .select()
+    .from(member)
+    .where(
+      and(
+        eq(member.userId, userId),
+        who.orgId && who.userId !== null ? eq(member.organizationId, who.orgId) : undefined,
+      ),
+    )
+    .get();
+  if (!person) throw new TrackError("That person isn't a member.");
+  if (isRole(person.role) && reachesEverything(person.role))
+    throw new TrackError("Owners and admins reach everything, so there is nothing to assign.");
+
+  const clientChanges = Object.entries(change.clients ?? {});
+  const projectChanges = Object.entries(change.projects ?? {});
+  const visibleClients = new Set(listClients(who).map((c) => c.id));
+  for (const [id] of clientChanges) if (!visibleClients.has(id)) throw new TrackError("That client doesn't exist.");
+  const projectRows = new Map<string, { clientId: string | null }>();
+  for (const [id] of projectChanges) {
+    const p = getProject(id, who);
+    if (!p || p.deletedAt) throw new TrackError("That project doesn't exist.");
+    projectRows.set(id, { clientId: p.clientId });
+  }
+
+  return db.transaction((tx) => {
+    const done = { added: 0, changed: 0, removed: 0 };
+    const addedClients: string[] = [];
+    const addedProjects: string[] = [];
+    for (const [clientId, role] of clientChanges) {
+      const before = tx
+        .select({ role: clientMembers.role })
+        .from(clientMembers)
+        .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
+        .get();
+      if (role === null) {
+        if (!before) continue;
+        tx.delete(clientMembers)
+          .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
+          .run();
+        done.removed++;
+      } else if (!before) {
+        tx.insert(clientMembers).values({ clientId, userId, role }).run();
+        addedClients.push(clientId);
+        done.added++;
+      } else if (before.role !== role) {
+        tx.update(clientMembers)
+          .set({ role })
+          .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
+          .run();
+        done.changed++;
+      }
+    }
+    const works = new Set(
+      tx
+        .select({ id: clientMembers.clientId })
+        .from(clientMembers)
+        .where(eq(clientMembers.userId, userId))
+        .all()
+        .map((r) => r.id),
+    );
+    for (const [projectId, role] of projectChanges) {
+      const before = tx
+        .select({ role: projectMembers.role })
+        .from(projectMembers)
+        .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+        .get();
+      if (role === null) {
+        if (!before) continue;
+        tx.delete(projectMembers)
+          .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+          .run();
+        done.removed++;
+        continue;
+      }
+      const clientId = projectRows.get(projectId)?.clientId;
+      if (!before && clientId && works.has(clientId))
+        throw new TrackError("That project is already covered by the person's client.");
+      if (!before) {
+        tx.insert(projectMembers).values({ projectId, userId, role }).run();
+        addedProjects.push(projectId);
+        done.added++;
+      } else if (before.role !== role) {
+        tx.update(projectMembers)
+          .set({ role })
+          .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+          .run();
+        done.changed++;
+      }
+    }
+    // The cursor is already past all of these: send the new ones again, once, even clients with no projects yet.
+    if (syncRole().kind === "server") {
+      if (addedClients.length) renumber(clients, inArray(clients.id, addedClients), tx);
+      const viaClients = addedClients.length
+        ? tx.select({ id: projects.id }).from(projects).where(inArray(projects.clientId, addedClients)).all()
+        : [];
+      const ids = [...new Set([...addedProjects, ...viaClients.map((p) => p.id)])];
+      if (ids.length) redeliver(userId, ids, tx);
+    }
+    return done;
+  });
 }
 
 /** Display names of accounts (their name, else email), for showing whose entry something is. */
