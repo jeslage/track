@@ -15,7 +15,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 export function startAuthMode(
   config: AuthConfig,
   formerUsers: (string | null)[],
-  extra: Pick<AuthOptions, "plugins" | "deviceInterval" | "sendResetPassword"> = {},
+  extra: Pick<AuthOptions, "plugins" | "deviceInterval" | "sendResetPassword" | "onPasswordChanged"> = {},
 ) {
   const becomeOwner = (id: string) => {
     const orgId = ensureOrganization(id);

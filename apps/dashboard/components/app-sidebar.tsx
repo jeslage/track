@@ -2,9 +2,9 @@
 
 import {
   BuildingsIcon,
-  DevicesIcon,
   FileTextIcon,
   FolderSimpleIcon,
+  GearSixIcon,
   SquaresFourIcon,
   TimerIcon,
   UsersThreeIcon,
@@ -93,12 +93,12 @@ export function AppSidebar({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    render={<Link href="/settings/devices" />}
-                    isActive={pathname === "/settings/devices"}
+                    render={<Link href="/settings/account" />}
+                    isActive={pathname === "/settings" || pathname.startsWith("/settings/")}
                     className={ITEM}
                   >
-                    <DevicesIcon />
-                    <span>Devices</span>
+                    <GearSixIcon />
+                    <span>Settings</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

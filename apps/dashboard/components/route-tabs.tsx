@@ -1,6 +1,14 @@
 "use client";
 
-import { FileTextIcon, FolderSimpleIcon, SquaresFourIcon, TimerIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import {
+  DevicesIcon,
+  FileTextIcon,
+  FolderSimpleIcon,
+  SquaresFourIcon,
+  TimerIcon,
+  UserCircleIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,6 +20,8 @@ const ICONS: Record<string, ReactNode> = {
   entries: <TimerIcon />,
   reports: <FileTextIcon />,
   team: <UsersThreeIcon />,
+  account: <UserCircleIcon />,
+  devices: <DevicesIcon />,
 };
 
 /**

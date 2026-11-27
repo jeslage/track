@@ -196,6 +196,7 @@ export type DeviceCodeForm = z.input<typeof deviceCodeForm>;
 /** Revoking one of the owner's logins (by its id, never its token). */
 export const revokeDeviceInput = z.object({ id: z.string().min(1) });
 export type RevokeDeviceInput = z.infer<typeof revokeDeviceInput>;
+export const revokeOthersInput = z.object({});
 
 // Members and invitations (the Members page, /invite/<id>, and a project's team).
 
@@ -227,6 +228,35 @@ export const assignInput = z.object({
 export type AssignInput = z.infer<typeof assignInput>;
 export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
 export type UnassignInput = z.infer<typeof unassignInput>;
+
+// Your account (Settings).
+
+export const profileForm = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter your name")
+    .max(100, "Keep it under 100 characters")
+    // the server refuses these too: control and zero-width characters make a name that shows as nothing
+    .refine(
+      (v) => !/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u2060\ufeff]/u.test(v),
+      "Use letters, digits or symbols only",
+    )
+    .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "Use at least one letter or digit"),
+});
+export type ProfileForm = z.infer<typeof profileForm>;
+
+export const changePasswordForm = z
+  .object({
+    current: z.string().min(1, "Enter your current password").max(128),
+    password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+    confirm: z.string(),
+    /** End every other login too (other browsers and `track login` devices). */
+    signOutElsewhere: z.boolean(),
+  })
+  .refine((v) => v.password === v.confirm, { message: "The two passwords differ", path: ["confirm"] })
+  .refine((v) => v.password !== v.current, { message: "That is your current password", path: ["password"] });
+export type ChangePasswordForm = z.infer<typeof changePasswordForm>;
 
 // Forgot and reset password (mail).
 

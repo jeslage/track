@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
-import { deviceCodeForm, forgotForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
+import {
+  changePasswordForm,
+  deviceCodeForm,
+  forgotForm,
+  profileForm,
+  resetPasswordForm,
+  setupForm,
+  signInForm,
+} from "../lib/schemas";
 
 describe("safeNext", () => {
   test("keeps paths on this site and drops everything else", () => {
@@ -102,5 +110,35 @@ describe("forgot and reset password forms", () => {
     expect(differ.success).toBe(false);
     expect(differ.error?.issues[0]?.path).toEqual(["confirm"]);
     expect(resetPasswordForm.safeParse({ password: "x".repeat(129), confirm: "x".repeat(129) }).success).toBe(false);
+  });
+});
+
+describe("profileForm", () => {
+  test("a name is trimmed and has 1 to 100 characters", () => {
+    expect(profileForm.parse({ name: "  Ann Example " }).name).toBe("Ann Example");
+    expect(profileForm.safeParse({ name: "   " }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "x".repeat(101) }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "x".repeat(100) }).success).toBe(true);
+    expect(profileForm.safeParse({ name: "\u200b" }).success).toBe(false); // a name that shows as nothing
+    expect(profileForm.safeParse({ name: "a\nb" }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "山田 太郎" }).success).toBe(true);
+  });
+});
+
+describe("changePasswordForm", () => {
+  const ok = {
+    current: "old password 1",
+    password: "new password 2",
+    confirm: "new password 2",
+    signOutElsewhere: true,
+  };
+  test("needs the current password and a new one of 8 to 128 characters, typed twice, and different", () => {
+    expect(changePasswordForm.safeParse(ok).success).toBe(true);
+    expect(changePasswordForm.safeParse({ ...ok, current: "" }).success).toBe(false);
+    expect(changePasswordForm.safeParse({ ...ok, password: "short", confirm: "short" }).success).toBe(false);
+    const differ = changePasswordForm.safeParse({ ...ok, confirm: "new password 3" });
+    expect(differ.error?.issues[0]?.path).toEqual(["confirm"]);
+    const same = changePasswordForm.safeParse({ ...ok, password: "old password 1", confirm: "old password 1" });
+    expect(same.error?.issues[0]?.path).toEqual(["password"]);
   });
 });
