@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../src/open";
-import { clients, entries, projects } from "../src/schema";
+import { clients, entries, projectMembers, projects } from "../src/schema";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 
@@ -224,4 +224,109 @@ test("migrating a v4 database adds the account tables and keeps every row", asyn
   ).toThrow(); // unique email
   db.delete(user).where(eq(user.id, "u1")).run();
   expect(db.select().from(session).all()).toEqual([]); // sessions go with their user
+});
+
+test("migrating a v4 database keeps its rows and accounts, and adds the team tables", async () => {
+  const { Database } = await import("bun:sqlite");
+  const { existsSync } = await import("node:fs");
+  const { migrations } = await import("../src/migrations.generated");
+  const { member, organization, projectMembers, session, user } = await import("../src/schema");
+  const path = tempDb();
+  const old = new Database(path, { create: true });
+  for (const m of migrations.slice(0, 5)) for (const s of m.statements) old.run(s);
+  old.run("PRAGMA user_version = 5"); // 0000..0004 applied; the migration list is indexed from 0
+  const ts = "2026-01-01T00:00:00Z";
+  old.run(
+    `INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('u1', 'Me', 'me@x.io', 0, 1, 1)`,
+  );
+  old.run(
+    `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s1', 9, 'tok', 1, 1, 'u1')`,
+  );
+  old.run(
+    `INSERT INTO clients (id, name, code, org_id, created_at, updated_at) VALUES ('c1', 'Acme', 'AC', 'o1', '${ts}', '${ts}')`,
+  );
+  old.run(
+    `INSERT INTO projects (id, name, number, org_id, created_at, updated_at) VALUES ('p1', 'Internal', 1, 'o1', '${ts}', '${ts}')`,
+  );
+  old.close();
+
+  process.env.TRACK_DB = path;
+  const db = getDb();
+  expect(existsSync(`${path}.bak-v${migrations.length - 1}`)).toBe(true);
+  expect(
+    db
+      .select()
+      .from(clients)
+      .all()
+      .map((c) => c.name),
+  ).toEqual(["Acme"]);
+  expect(
+    db
+      .select()
+      .from(projects)
+      .all()
+      .map((p) => p.name),
+  ).toEqual(["Internal"]);
+  expect(db.select().from(user).all().length).toBe(1);
+  expect(
+    db
+      .select()
+      .from(session)
+      .all()
+      .map((s) => s.activeOrganizationId),
+  ).toEqual([null]);
+  expect(db.select().from(organization).all()).toEqual([]);
+  expect(db.select().from(member).all()).toEqual([]);
+  expect(db.select().from(projectMembers).all()).toEqual([]);
+});
+
+test("client codes are unique per organization among live clients; a deleted client lets go of its code", () => {
+  process.env.TRACK_DB = tempDb();
+  const db = getDb();
+  const add = (name: string, code: string | null, orgId?: string) =>
+    db.insert(clients).values({ name, code, orgId }).returning().get();
+  add("Acme", "AC", "o1");
+  add("Other", "AC", "o2"); // another organization
+  add("No code", null, "o1");
+  add("Also no code", null, "o1"); // clients without a code never clash
+  expect(() => add("Acme two", "AC", "o1")).toThrow();
+  const gone = add("Old", "OL", "o1");
+  db.update(clients).set({ deletedAt: "2026-01-01T00:00:00Z" }).where(eq(clients.id, gone.id)).run();
+  add("New", "OL", "o1");
+  expect(() => add("Local", "AC")).not.toThrow(); // local-only is its own namespace
+  expect(() => add("Local two", "AC")).toThrow();
+});
+
+test("projects without a client are numbered per organization, once each", () => {
+  process.env.TRACK_DB = tempDb();
+  const db = getDb();
+  const add = (name: string, number: number, orgId?: string, clientId?: string) =>
+    db.insert(projects).values({ name, number, orgId, clientId }).run();
+  add("A", 1, "o1");
+  add("B", 1, "o2"); // another organization starts at 1 again
+  add("C", 1); // so does a local-only install
+  expect(() => add("D", 1, "o1")).toThrow();
+  const c = db.insert(clients).values({ name: "Acme", orgId: "o1" }).returning().get();
+  add("E", 1, "o1", c.id); // a client's own counter is separate
+  expect(() => add("F", 1, "o1", c.id)).toThrow();
+});
+
+test("a person is in an organization once, and a project has each person once", () => {
+  process.env.TRACK_DB = tempDb();
+  const db = getDb();
+  db.run(
+    sql`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('u1', 'A', 'a@x.io', 0, 1, 1)`,
+  );
+  db.run(sql`INSERT INTO organization (id, name, slug, created_at) VALUES ('o1', 'Org', 'org', 1)`);
+  db.run(
+    sql`INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES ('m1', 'o1', 'u1', 'owner', 1)`,
+  );
+  expect(() =>
+    db.run(
+      sql`INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES ('m2', 'o1', 'u1', 'member', 1)`,
+    ),
+  ).toThrow();
+  const p = db.insert(projects).values({ name: "A" }).returning().get();
+  db.insert(projectMembers).values({ projectId: p.id, userId: "u1", role: "lead" }).run();
+  expect(() => db.insert(projectMembers).values({ projectId: p.id, userId: "u1" }).run()).toThrow();
 });

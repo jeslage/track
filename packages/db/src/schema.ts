@@ -57,6 +57,10 @@ export const clients = sqliteTable(
   (t) => [
     // Unique per organization; "no organization" (local-only) is one namespace, as it was before.
     uniqueIndex("clients_org_name").on(nullAsEmpty(t.orgId), t.name),
+    // A code is used once per organization (live clients only: a deleted one lets go of its code).
+    uniqueIndex("clients_org_code")
+      .on(nullAsEmpty(t.orgId), t.code)
+      .where(sql`${t.code} IS NOT NULL AND ${t.deletedAt} IS NULL`),
     index("clients_server_seq_idx").on(t.serverSeq),
   ],
 );
@@ -82,6 +86,8 @@ export const projects = sqliteTable(
   (t) => [
     index("projects_slug_idx").on(t.slug),
     uniqueIndex("projects_client_number").on(t.clientId, t.number),
+    // Projects without a client count per organization (the index above can't see NULL clients).
+    uniqueIndex("projects_org_internal_number").on(nullAsEmpty(t.orgId), t.number).where(sql`${t.clientId} IS NULL`),
     index("projects_server_seq_idx").on(t.serverSeq),
   ],
 );
@@ -166,6 +172,7 @@ export const session = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    activeOrganizationId: text("active_organization_id"),
   },
   (t) => [index("session_userId_idx").on(t.userId)],
 );
@@ -228,6 +235,80 @@ export const deviceCode = sqliteTable(
     uniqueIndex("deviceCode_deviceCode_uidx").on(t.deviceCode),
     uniqueIndex("deviceCode_userCode_uidx").on(t.userCode),
   ],
+);
+
+/** The organization of a server (one per server for now). Better Auth's organization plugin, without teams. */
+export const organization = sqliteTable("organization", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  logo: text("logo"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  metadata: text("metadata"),
+});
+
+/** A person's place in an organization, with an organization-wide role (owner, admin, project owner, member). */
+export const member = sqliteTable(
+  "member",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").default("member").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [
+    index("member_organizationId_idx").on(t.organizationId),
+    index("member_userId_idx").on(t.userId),
+    uniqueIndex("member_org_user").on(t.organizationId, t.userId),
+  ],
+);
+
+/** An invitation link: its id is the secret, and it names the email and role the new account gets. */
+export const invitation = sqliteTable(
+  "invitation",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role"),
+    status: text("status").default("pending").notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).defaultNow().notNull(),
+    inviterId: text("inviter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("invitation_organizationId_idx").on(t.organizationId), index("invitation_email_idx").on(t.email)],
+);
+
+/**
+ * Who works on a project (`member`) or leads it (`lead`). Server-side only: it is not synced, a device learns what it
+ * may see from the server. Owners and admins reach every project without a row.
+ */
+export const projectMembers = sqliteTable(
+  "project_members",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["lead", "member"] })
+      .notNull()
+      .default("member"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("project_members_pk").on(t.projectId, t.userId), index("project_members_user_idx").on(t.userId)],
 );
 
 export const userRelations = relations(user, ({ many }) => ({ sessions: many(session), accounts: many(account) }));
