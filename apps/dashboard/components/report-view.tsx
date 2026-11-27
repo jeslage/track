@@ -122,6 +122,12 @@ export async function ReportView({
             <CaretRightIcon />
           </Button>
         )}
+        <span
+          className="text-muted-foreground text-xs"
+          title="Days and months of a report are cut in the organization's zone"
+        >
+          {period.zone}
+        </span>
         <a href={exportHref} download className={linkButton(undefined, "ml-auto")}>
           <DownloadSimpleIcon /> Download CSV
         </a>

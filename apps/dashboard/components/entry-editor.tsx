@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toZonedInput, type Zone } from "@track/core/pure";
 import {
   createContext,
   type ReactNode,
@@ -25,9 +26,9 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useNowInput, useZone } from "@/components/zone-context";
 import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
 import type { TimerEntry, TrackableProject } from "@/lib/data";
-import { localNow, toLocalInput } from "@/lib/local-time";
 import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
 
 type Target = { mode: "add"; project?: string } | { mode: "edit"; entry: TimerEntry };
@@ -62,15 +63,15 @@ export function EntryEditorProvider({ projects, children }: { projects: Trackabl
   );
 }
 
-function defaults(target: Target): EntryForm {
+function defaults(target: Target, zone: Zone): EntryForm {
   if (target.mode === "edit") {
     const e = target.entry;
     return {
       project: e.key,
       description: e.description ?? "",
       tags: e.tags.join(", "),
-      start: toLocalInput(e.startedAt),
-      end: e.endedAt ? toLocalInput(e.endedAt) : "",
+      start: toZonedInput(zone, e.startedAt),
+      end: e.endedAt ? toZonedInput(zone, e.endedAt) : "",
     };
   }
   const now = new Date();
@@ -78,8 +79,8 @@ function defaults(target: Target): EntryForm {
     project: target.project ?? "",
     description: "",
     tags: "",
-    start: toLocalInput(new Date(now.getTime() - 3_600_000)),
-    end: toLocalInput(now),
+    start: toZonedInput(zone, new Date(now.getTime() - 3_600_000)),
+    end: toZonedInput(zone, now),
   };
 }
 
@@ -92,13 +93,15 @@ function EntryDialog({
   projects: TrackableProject[];
   onClose: () => void;
 }) {
+  const zone = useZone();
+  const nowInput = useNowInput();
   const edit = target.mode === "edit";
   const running = edit && target.entry.running;
   const [pending, startTransition] = useTransition();
   const form = useForm<EntryForm>({
     // Adding needs an end; editing a running entry has none.
     resolver: zodResolver(edit ? entryForm : addEntryInput),
-    defaultValues: defaults(target),
+    defaultValues: defaults(target, zone),
   });
 
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -184,7 +187,7 @@ function EntryDialog({
                   <Input
                     id="entry-start"
                     type="datetime-local"
-                    max={localNow()}
+                    max={nowInput}
                     aria-invalid={fieldState.invalid}
                     {...field}
                   />
@@ -202,7 +205,7 @@ function EntryDialog({
                     <Input
                       id="entry-end"
                       type="datetime-local"
-                      max={localNow()}
+                      max={nowInput}
                       aria-invalid={fieldState.invalid}
                       {...field}
                     />

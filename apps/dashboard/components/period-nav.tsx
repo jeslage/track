@@ -26,7 +26,10 @@ export function PeriodNav({
     <div className="flex flex-wrap items-center gap-2">
       <RangeToggle
         value={period.range}
-        hrefs={{ week: href("week", formatDate(period.from)), month: href("month", formatDate(period.from)) }}
+        hrefs={{
+          week: href("week", formatDate(period.zone, period.from)),
+          month: href("month", formatDate(period.zone, period.from)),
+        }}
       />
 
       <Link

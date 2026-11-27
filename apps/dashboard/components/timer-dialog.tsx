@@ -17,9 +17,9 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useNowInput } from "@/components/zone-context";
 import { startTimer, switchTimer } from "@/lib/actions/timer";
 import type { TrackableProject } from "@/lib/data";
-import { localNow } from "@/lib/local-time";
 import { type SwitchTimerInput, switchTimerInput } from "@/lib/schemas";
 
 /**
@@ -40,6 +40,7 @@ export function TimerDialog({
   trigger: ReactElement;
   forgotten?: { label: string };
 }) {
+  const nowInput = useNowInput();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const form = useForm<SwitchTimerInput>({
@@ -126,7 +127,7 @@ export function TimerDialog({
                   <Input
                     id="timer-at"
                     type="datetime-local"
-                    max={localNow()}
+                    max={nowInput}
                     aria-invalid={fieldState.invalid}
                     {...field}
                   />

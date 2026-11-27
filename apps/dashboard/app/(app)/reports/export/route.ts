@@ -17,11 +17,11 @@ export async function GET(request: Request) {
   const parsed = reportParams.safeParse(query);
   if (!parsed.success) return text(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"), 400);
 
-  const report = getReport(session.actor, parsed.data);
+  const report = getReport(session.actor, parsed.data, session.reportZone);
   if (!report) return text(`Unknown client "${parsed.data.client}"`, 404);
 
   const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");
-  return new Response(entriesCsv(report.entries), {
+  return new Response(entriesCsv(report.entries, session.reportZone), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="track-${who}-${report.month}.csv"`,

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
-import { ROLE_LABELS, type Role } from "@track/core/pure";
+import { formatDay, ROLE_LABELS, type Role } from "@track/core/pure";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useZone } from "@/components/zone-context";
 import {
   cancelInvitationAction,
   changeRoleAction,
@@ -36,7 +37,7 @@ import { type InviteForm, inviteForm } from "@/lib/schemas";
 const ROLE_ITEMS = (roles: readonly Role[]) => roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
 const INVITE_ROLES: readonly Role[] = ["member", "project_owner", "admin"];
 
-const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
+const when = (zone: string, iso: string) => formatDay(zone, iso);
 
 async function copy(text: string) {
   try {
@@ -66,6 +67,7 @@ export function MembersPanel({
   mailOn: boolean;
 }) {
   const router = useRouter();
+  const zone = useZone();
   const [pending, start] = useTransition();
   const [link, setLink] = useState<string>();
   const form = useForm<InviteForm>({
@@ -169,7 +171,7 @@ export function MembersPanel({
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{i.email}</div>
                   <div className="text-muted-foreground text-sm">
-                    {ROLE_LABELS[i.role]} · expires {when(i.expiresAt)}
+                    {ROLE_LABELS[i.role]} · expires {when(zone, i.expiresAt)}
                   </div>
                 </div>
                 {mailOn && (

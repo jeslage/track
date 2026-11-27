@@ -8,6 +8,8 @@ import { ProjectEditorProvider } from "@/components/project-editor";
 import { StartTimer } from "@/components/start-timer";
 import { StatusBar } from "@/components/status-bar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ZoneProvider } from "@/components/zone-context";
+import { ZoneCookie } from "@/components/zone-cookie";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
 import { currentSession } from "@/lib/session";
@@ -21,28 +23,31 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
   if (!session) return children;
   return (
-    <EntryEditorProvider projects={getTrackableProjects(session.actor)}>
-      <ClientEditorProvider palette={getClientPalette(session.actor)}>
-        <ProjectEditorProvider
-          clients={getClientChoices(session.actor)}
-          targets={getMergeTargets(session.actor)}
-          hoursPerDay={workdayHours()}
-        >
-          <SidebarProvider>
-            <AppSidebar
-              account={session.email ? { email: session.email, name: session.name ?? null } : undefined}
-              showMembers={accountsEnabled() && can(session.actor, "member:invite")}
-            >
-              <StartTimer />
-            </AppSidebar>
-            <SidebarInset>
-              <div className="flex-1">{children}</div>
-              <AutoRefresh />
-              <StatusBar />
-            </SidebarInset>
-          </SidebarProvider>
-        </ProjectEditorProvider>
-      </ClientEditorProvider>
-    </EntryEditorProvider>
+    <ZoneProvider zone={session.zone}>
+      <EntryEditorProvider projects={getTrackableProjects(session.actor)}>
+        <ClientEditorProvider palette={getClientPalette(session.actor)}>
+          <ProjectEditorProvider
+            clients={getClientChoices(session.actor)}
+            targets={getMergeTargets(session.actor)}
+            hoursPerDay={workdayHours()}
+          >
+            <SidebarProvider>
+              <AppSidebar
+                account={session.email ? { email: session.email, name: session.name ?? null } : undefined}
+                showMembers={accountsEnabled() && can(session.actor, "member:invite")}
+              >
+                <StartTimer />
+              </AppSidebar>
+              <SidebarInset>
+                <div className="flex-1">{children}</div>
+                <AutoRefresh />
+                {accountsEnabled() && <ZoneCookie zone={session.zone} />}
+                <StatusBar />
+              </SidebarInset>
+            </SidebarProvider>
+          </ProjectEditorProvider>
+        </ClientEditorProvider>
+      </EntryEditorProvider>
+    </ZoneProvider>
   );
 }

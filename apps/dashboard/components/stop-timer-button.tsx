@@ -16,8 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useNowInput } from "@/components/zone-context";
 import { stopTimer } from "@/lib/actions/timer";
-import { localNow } from "@/lib/local-time";
 
 /**
  * Stops the running timer. A forgotten one first asks when work actually ended.
@@ -36,6 +36,7 @@ export function StopTimerButton({
   forgotten: boolean;
   label: string;
 }) {
+  const nowInput = useNowInput();
   const icon = isIconSize(size);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -85,7 +86,7 @@ export function StopTimerButton({
             id="stop-at"
             type="datetime-local"
             value={at}
-            max={localNow()}
+            max={nowInput}
             aria-invalid={!!error}
             onChange={(e) => {
               setAt(e.target.value);

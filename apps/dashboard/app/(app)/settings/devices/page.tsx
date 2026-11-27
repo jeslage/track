@@ -14,7 +14,9 @@ import { requireSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const when = (d: Date) => d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+/** A moment on the viewer's clock, e.g. "27 Nov 2026, 16:41". */
+const when = (zone: string, d: Date) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(d);
 
 /** The owner's logins: this browser and every machine that ran `track login`, each of which can be ended. */
 export default async function Page() {
@@ -64,7 +66,8 @@ export default async function Page() {
                     {d.current && <Badge variant="secondary">This browser</Badge>}
                   </div>
                   <div className="text-muted-foreground text-sm">
-                    Logged in {when(d.createdAt)} · last active {when(d.updatedAt)} · valid until {when(d.expiresAt)}
+                    Logged in {when(session.zone, d.createdAt)} · last active {when(session.zone, d.updatedAt)} · valid
+                    until {when(session.zone, d.expiresAt)}
                   </div>
                 </div>
                 {d.current ? <SignOutButton /> : <RevokeDeviceButton id={d.id} name={d.name} />}

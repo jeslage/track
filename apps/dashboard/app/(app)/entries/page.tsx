@@ -13,14 +13,14 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  const { actor } = await requireSession();
+  const { actor, zone } = await requireSession();
   // Invalid params fall back to "no filters, page 1" and the reason is shown above the table.
   const parsed = historyParams.safeParse(firstValues(await searchParams));
   const query = parsed.success ? parsed.data : historyParams.parse({});
   const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
   const { page: _page, sort: _sort, dir: _dir, ...filters } = query;
   const sort = parseEntrySort(query);
-  const history = getHistory(actor, query);
+  const history = getHistory(actor, query, zone);
 
   // Keep only what's set, so pagination links stay short.
   const activeParams = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...sortKeep(sort) };
@@ -39,6 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
           <EntriesTable
             tableId="entries"
+            zone={zone}
             entries={history.rows}
             sort={sort}
             showProject

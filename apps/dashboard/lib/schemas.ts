@@ -1,4 +1,4 @@
-import { INVITABLE_ROLES, parsePlanned } from "@track/core/pure";
+import { INVITABLE_ROLES, parsePlanned, parseZonedInput } from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
@@ -8,11 +8,11 @@ import { z } from "zod";
 const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD");
 const optionalDate = z.union([z.literal(""), isoDate]);
 
-/** A `datetime-local` value, local time: `YYYY-MM-DDTHH:mm`. */
+/** A `datetime-local` value, on the viewer's clock (the action reads it in their zone): `YYYY-MM-DDTHH:mm`. */
 const localDateTime = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use a date and time")
-  .refine((v) => !Number.isNaN(new Date(v).getTime()), "Use a real date and time");
+  .refine((v) => parseZonedInput("UTC", v) !== undefined, "Use a real date and time");
 const optionalDateTime = z.union([z.literal(""), localDateTime]);
 
 /** `YYYY-MM`. */
@@ -91,7 +91,7 @@ export const switchTimerInput = startTimerInput.extend({ at: optionalDateTime })
 export type SwitchTimerInput = z.infer<typeof switchTimerInput>;
 
 const requiredDateTime = (message: string) => z.string().min(1, message).pipe(localDateTime);
-const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || new Date(v.end) >= new Date(v.start);
+const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || v.end >= v.start; // wall times in one zone sort as text
 const endIssue = { message: "Must not be before the start", path: ["end"] };
 
 const entryBase = z.object({

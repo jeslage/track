@@ -10,13 +10,12 @@ import {
   resetMailRetryAt,
 } from "@track/auth";
 import { TrackError } from "@track/core";
+import { formatClock } from "@track/core/pure";
 import { MailError, mailEnabled, sendResetPasswordMail } from "@track/mail";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { getMailer } from "@/lib/mailer";
-
-const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /**
  * "Email me a link" on Settings: mails the signed-in person a link to choose a new password (the way to change it; a
@@ -24,7 +23,8 @@ const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minu
  * the person's own address, so it says what happened: sent, held back (one mail every two minutes), or why it failed.
  */
 export async function emailPasswordLinkAction(): Promise<ActionResult<{ message: string }>> {
-  return runAction(z.object({}), {}, async (_input, actor) => {
+  return runAction(z.object({}), {}, async (_input, actor, zone) => {
+    const clock = (d: Date) => formatClock(zone, d);
     if (!mailEnabled() || !getMailer()) throw new TrackError("This server can't send mail.");
     const userId = actor.userId;
     const email = userId ? emailOf(userId) : undefined;
