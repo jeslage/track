@@ -30,7 +30,7 @@ export const periodParams = z.object({
 
 /** `?tab=` of the client and project detail pages. */
 export const clientTabs = ["overview", "projects", "entries", "reports"] as const;
-export const projectTabs = ["overview", "entries"] as const;
+export const projectTabs = ["overview", "entries", "team"] as const;
 export const clientTabParam = z.enum(clientTabs).catch("overview");
 export const projectTabParam = z.enum(projectTabs).catch("overview");
 

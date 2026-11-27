@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { firstValues, historyFilters, historyParams, pageParams, periodParams, reportParams } from "../lib/schemas";
+import {
+  firstValues,
+  historyFilters,
+  historyParams,
+  pageParams,
+  periodParams,
+  projectTabParam,
+  reportParams,
+} from "../lib/schemas";
 
 describe("periodParams", () => {
   test("defaults to week without a date", () => {
@@ -73,5 +81,14 @@ describe("reportParams", () => {
 describe("firstValues", () => {
   test("takes the first value of repeated params and drops undefined", () => {
     expect(firstValues({ a: ["1", "2"], b: "x", c: undefined })).toEqual({ a: "1", b: "x" });
+  });
+});
+
+describe("projectTabParam", () => {
+  test("knows the team tab, and anything else falls back to the overview", () => {
+    expect(projectTabParam.parse("team")).toBe("team");
+    expect(projectTabParam.parse("entries")).toBe("entries");
+    expect(projectTabParam.parse("nonsense")).toBe("overview");
+    expect(projectTabParam.parse(undefined)).toBe("overview");
   });
 });
