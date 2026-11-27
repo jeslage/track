@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getProjects, getRunningTimers } from "@/lib/data";
 import { firstValues } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ const COLUMNS: ColumnSpec[] = [
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  await requireSession();
   const projects = getProjects();
   const [running] = getRunningTimers();
   const sort = parseSort(firstValues(await searchParams), ["key", "name", "client", "progress"], DEFAULT_SORT);

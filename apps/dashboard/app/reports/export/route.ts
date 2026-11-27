@@ -1,6 +1,7 @@
 import { entriesCsv } from "@/lib/csv";
 import { getReport } from "@/lib/data";
 import { reportParams } from "@/lib/schemas";
+import { currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,7 +10,8 @@ const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /** `GET /reports/export?client=<code|all>&month=YYYY-MM` → a CSV download of that report's entries. */
-export function GET(request: Request) {
+export async function GET(request: Request) {
+  if (!(await currentSession())) return text("Sign in first.", 401);
   const query = Object.fromEntries(new URL(request.url).searchParams);
   const parsed = reportParams.safeParse(query);
   if (!parsed.success) return text(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"), 400);

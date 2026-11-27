@@ -1,4 +1,5 @@
 import { TrackError } from "./errors";
+import { state } from "./state";
 
 /**
  * Who is acting. Every mutation in core takes an optional trailing `actor` and checks it with `assertCan`; code checks
@@ -36,20 +37,18 @@ export const ownerActor = (userId: string, orgId: string | null = null): Actor =
   permissions: LOCAL_ACTOR.permissions,
 });
 
-let strict = false;
-
 /**
  * A server calls this once at startup: from then on a mutation without an explicit actor is a bug and throws,
  * instead of silently running with the local user's full rights.
  */
 export function requireExplicitActors(on = true) {
-  strict = on;
+  state.strict = on;
 }
 
 /** The given actor, or the local one when none was passed (never in strict mode). */
 export function resolveActor(actor?: Actor): Actor {
   if (actor) return actor;
-  if (strict) throw new Error("No actor given. In server mode every mutation needs one.");
+  if (state.strict) throw new Error("No actor given. In server mode every mutation needs one.");
   return LOCAL_ACTOR;
 }
 

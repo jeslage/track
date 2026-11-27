@@ -5,11 +5,13 @@ import { formatDate, parseDate } from "@/lib/buckets";
 import { getFilterOptions, getReport } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, reportParams } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  await requireSession();
   const raw = firstValues(await searchParams);
   const defaults = { client: "all", month: formatDate(new Date()).slice(0, 7) };
 

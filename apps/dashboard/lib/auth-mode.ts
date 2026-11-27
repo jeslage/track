@@ -1,0 +1,19 @@
+import "server-only";
+import { startAuthMode } from "@track/server";
+import { nextCookies } from "better-auth/next-js";
+import { serverMode } from "@/lib/db";
+
+// One per process, however many route bundles load this file.
+const key = Symbol.for("track.authMode");
+const g = globalThis as unknown as Record<symbol, ReturnType<typeof startAuthMode> | undefined>;
+
+/** Whether this dashboard has accounts (`BETTER_AUTH_SECRET`); otherwise it is open, as it always was. */
+export const accountsEnabled = () => serverMode.mode === "auth";
+
+/** The auth instance and the sync authenticator. Opens the database on first use. Only in accounts mode. */
+export function authMode() {
+  if (serverMode.mode !== "auth") throw new Error("This dashboard has no accounts (BETTER_AUTH_SECRET is not set).");
+  // nextCookies() must come last so cookies set by auth calls made from server actions are applied.
+  g[key] ??= startAuthMode(serverMode.config, serverMode.formerUsers, { plugins: [nextCookies()] });
+  return g[key];
+}

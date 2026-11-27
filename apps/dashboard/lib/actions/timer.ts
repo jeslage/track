@@ -39,33 +39,36 @@ function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>) {
 }
 
 export async function startTimer(input: StartTimerInput): Promise<ActionResult<Done>> {
-  return runAction(startTimerInput, input, (v) => {
+  return runAction(startTimerInput, input, (v, actor) => {
     const project = projectOf(v.project);
-    startEntry({ projectId: project.id, description: v.description, startedAt: new Date(), tags: project.tags });
+    startEntry({ projectId: project.id, description: v.description, startedAt: new Date(), tags: project.tags }, actor);
     return { message: `Tracking ${projectLabel(project)}` };
   });
 }
 
 export async function stopTimer(input: StopTimerInput): Promise<ActionResult<Done>> {
-  return runAction(stopTimerInput, input, (v) => {
+  return runAction(stopTimerInput, input, (v, actor) => {
     const running = runningEntry();
     if (!running || running.id !== v.id) throw new TrackError("That timer is no longer running.");
-    const result = finishEntry(running.id, v.at ? new Date(v.at) : new Date());
+    const result = finishEntry(running.id, v.at ? new Date(v.at) : new Date(), actor);
     return { message: stoppedMessage(projectLabel(running.project), result) };
   });
 }
 
 export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult<Done>> {
-  return runAction(switchTimerInput, input, (v) => {
+  return runAction(switchTimerInput, input, (v, actor) => {
     const project = projectOf(v.project);
     const running = runningEntry();
-    const { stopped } = switchEntry({
-      projectId: project.id,
-      description: v.description,
-      startedAt: new Date(),
-      stopAt: v.at ? new Date(v.at) : undefined,
-      tags: project.tags,
-    });
+    const { stopped } = switchEntry(
+      {
+        projectId: project.id,
+        description: v.description,
+        startedAt: new Date(),
+        stopAt: v.at ? new Date(v.at) : undefined,
+        tags: project.tags,
+      },
+      actor,
+    );
     const was = running && stopped ? `${stoppedMessage(projectLabel(running.project), stopped)}. ` : "";
     return { message: `${was}Tracking ${projectLabel(project)}` };
   });

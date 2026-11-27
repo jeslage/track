@@ -12,6 +12,15 @@ mock.module("server-only", () => ({}));
 mock.module("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidated.push(args) }));
 
 const core = await import("@track/core");
+
+// Who is signed in is decided by lib/session.ts (cookies, the auth database); here a test says who it is. It starts as
+// the local user, which is what a dashboard without accounts always is.
+type TestSession = { actor: import("@track/core").Actor; email: string | null; token: string | null } | null;
+const signedIn: { session: TestSession } = { session: { actor: core.LOCAL_ACTOR, email: null, token: null } };
+mock.module("@/lib/session", () => ({
+  currentSession: async () => signedIn.session,
+  requireSession: async () => signedIn.session,
+}));
 const { toLocalInput } = await import("@/lib/local-time");
 const timer = await import("@/lib/actions/timer");
 const entriesActions = await import("@/lib/actions/entries");
@@ -227,4 +236,49 @@ test("deleting a project: entries need the typed phrase, a merge target needs no
   expect(
     ok(await projectsActions.deleteProjectAction({ id: empty.project.id, mergeInto: "", confirm: "" })).message,
   ).toBe("Removed Empty project");
+});
+
+test("without a session no action runs, nothing is written and nothing is refreshed", async () => {
+  const before = core.listClients().length;
+  revalidated.length = 0;
+  signedIn.session = null;
+  try {
+    const results = [
+      await clientsActions.createClientAction({ name: "Nobody", code: "", color: "", notes: "" }),
+      await timer.startTimer({ project: "Whatever", description: "" }),
+      await entriesActions.deleteEntryAction({ id: "x" }),
+      await projectsActions.createProjectAction({ name: "Nobody", client: "", tags: "", planned: "" }),
+    ];
+    for (const r of results) expect(failed(r).error).toBe("Please sign in.");
+    expect(core.listClients()).toHaveLength(before);
+    expect(revalidated).toEqual([]);
+  } finally {
+    signedIn.session = { actor: core.LOCAL_ACTOR, email: null, token: null };
+  }
+});
+
+test("the signed-in actor is the one core checks, so a missing permission is refused with a message", async () => {
+  const { project } = await makeProject("Permission project");
+  const tracker = {
+    userId: "u1",
+    orgId: null,
+    permissions: new Set<import("@track/core").Permission>(["entry:track"]),
+  };
+  signedIn.session = { actor: tracker, email: "u1@example.com", token: "t" };
+  try {
+    const leftover = core.runningEntry();
+    if (leftover) core.finishEntry(leftover.id, new Date());
+    expect(ok(await timer.startTimer({ project: project.name, description: "allowed" })).message).toContain("Tracking"); // entry:track
+    expect(
+      failed(await clientsActions.createClientAction({ name: "Refused", code: "", color: "", notes: "" })).error,
+    ).toContain("permission");
+    expect(
+      failed(await projectsActions.createProjectAction({ name: "Refused", client: "", tags: "", planned: "" })).error,
+    ).toContain("create projects");
+    expect(core.findClient("Refused")).toBeUndefined();
+  } finally {
+    signedIn.session = { actor: core.LOCAL_ACTOR, email: null, token: null };
+    const running = core.runningEntry();
+    if (running) core.finishEntry(running.id, new Date());
+  }
 });

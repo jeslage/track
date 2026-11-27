@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
 import { getProjectDetail, getRunningTimers } from "@/lib/data";
+import { requireSession } from "@/lib/session";
 import { parsePeriodPage, parseProjectTab } from "@/lib/view-params";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function Page({
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
+  await requireSession();
   const { key } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);

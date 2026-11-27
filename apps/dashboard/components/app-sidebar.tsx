@@ -1,10 +1,18 @@
 "use client";
 
-import { BuildingsIcon, FileTextIcon, FolderSimpleIcon, SquaresFourIcon, TimerIcon } from "@phosphor-icons/react";
+import {
+  BuildingsIcon,
+  DevicesIcon,
+  FileTextIcon,
+  FolderSimpleIcon,
+  SquaresFourIcon,
+  TimerIcon,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
+import { SignOutButton } from "@/components/sign-out-button";
 import {
   Sidebar,
   SidebarContent,
@@ -33,7 +41,7 @@ const items = [
 ];
 
 /** `children` is shown at the bottom (the start-timer button). */
-export function AppSidebar({ children }: { children?: ReactNode }) {
+export function AppSidebar({ children, account }: { children?: ReactNode; account?: { email: string } }) {
   const pathname = usePathname();
   return (
     <Sidebar>
@@ -63,7 +71,31 @@ export function AppSidebar({ children }: { children?: ReactNode }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      {children && <SidebarFooter className="p-3">{children}</SidebarFooter>}
+      {(children || account) && (
+        <SidebarFooter className="gap-2 p-3">
+          {children}
+          {account && (
+            <div className="space-y-1 border-t pt-2">
+              <div className="truncate px-2 text-muted-foreground text-xs" title={account.email}>
+                {account.email}
+              </div>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    render={<Link href="/settings/devices" />}
+                    isActive={pathname === "/settings/devices"}
+                    className={ITEM}
+                  >
+                    <DevicesIcon />
+                    <span>Devices</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+              <SignOutButton className="w-full justify-start" />
+            </div>
+          )}
+        </SidebarFooter>
+      )}
     </Sidebar>
   );
 }

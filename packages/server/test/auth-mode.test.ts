@@ -68,7 +68,7 @@ test("the first account becomes the owner and takes over what the server had", a
   expect(core.syncRole()).toEqual({ kind: "server", userId: user.id, orgId: null });
   const after = [rowOf(legacy.id), rowOf(orphan.id)];
   expect(after.map((e) => e?.userId)).toEqual([user.id, user.id]); // "owner" and nobody both became this account
-  after.forEach((e, i) => expect(e?.serverSeq as number).toBeGreaterThan(before[i])); // devices will pull them again
+  for (const [i, e] of after.entries()) expect(e?.serverSeq as number).toBeGreaterThan(before[i]); // devices pull them again
 });
 
 test("the CLI logs in through the device flow and its bearer token opens the sync API", async () => {

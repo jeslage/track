@@ -166,3 +166,31 @@ export type ArchiveProjectInput = z.infer<typeof archiveProjectInput>;
  */
 export const deleteProjectInput = z.object({ id: z.string().min(1), mergeInto: z.string(), confirm: z.string() });
 export type DeleteProjectInput = z.infer<typeof deleteProjectInput>;
+
+/** Sign in with the owner's account. */
+export const signInForm = z.object({
+  email: z.string().trim().pipe(z.email("Enter your email address")),
+  password: z.string().min(1, "Enter your password"),
+});
+export type SignInForm = z.infer<typeof signInForm>;
+
+/** The first sign-up, which makes the owner (Better Auth needs at least 8 characters). */
+export const setupForm = signInForm.extend({
+  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
+  password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+});
+export type SetupForm = z.infer<typeof setupForm>;
+
+/** The code a `track login` shows (letters and digits, spaces or a dash allowed). */
+export const deviceCodeForm = z.object({
+  code: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9]{6,12}$/, "Enter the code shown in your terminal")),
+});
+export type DeviceCodeForm = z.input<typeof deviceCodeForm>;
+
+/** Revoking one of the owner's logins (by its id, never its token). */
+export const revokeDeviceInput = z.object({ id: z.string().min(1) });
+export type RevokeDeviceInput = z.infer<typeof revokeDeviceInput>;

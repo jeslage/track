@@ -9,11 +9,13 @@ import { parseDate } from "@/lib/buckets";
 import { getPeriodStats } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, periodParams } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  await requireSession();
   // Bad params fall back to the current week instead of failing.
   const parsed = periodParams.safeParse(firstValues(await searchParams));
   const { range, date } = parsed.success ? parsed.data : { range: "week" as const, date: undefined };

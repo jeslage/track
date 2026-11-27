@@ -15,6 +15,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
 import "./globals.css";
+import { currentSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 // Self-hosted by Next at build time; the preset's `--font-sans` in globals.css reads this variable.
@@ -25,32 +26,38 @@ export const metadata: Metadata = { title: "track" };
 // The status bar reads the database, so never prerender the layout.
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Without a session nothing of the app is shown, and none of its data is read: only the login pages render.
+  const session = await currentSession();
   return (
     <html lang="en" className={cn("font-sans", instrumentSans.variable)} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider>
-            <EntryEditorProvider projects={getTrackableProjects()}>
-              <ClientEditorProvider palette={getClientPalette()}>
-                <ProjectEditorProvider
-                  clients={getClientChoices()}
-                  targets={getMergeTargets()}
-                  hoursPerDay={workdayHours()}
-                >
-                  <SidebarProvider>
-                    <AppSidebar>
-                      <StartTimer />
-                    </AppSidebar>
-                    <SidebarInset>
-                      <div className="flex-1">{children}</div>
-                      <AutoRefresh />
-                      <StatusBar />
-                    </SidebarInset>
-                  </SidebarProvider>
-                </ProjectEditorProvider>
-              </ClientEditorProvider>
-            </EntryEditorProvider>
+            {session ? (
+              <EntryEditorProvider projects={getTrackableProjects()}>
+                <ClientEditorProvider palette={getClientPalette()}>
+                  <ProjectEditorProvider
+                    clients={getClientChoices()}
+                    targets={getMergeTargets()}
+                    hoursPerDay={workdayHours()}
+                  >
+                    <SidebarProvider>
+                      <AppSidebar account={session.email ? { email: session.email } : undefined}>
+                        <StartTimer />
+                      </AppSidebar>
+                      <SidebarInset>
+                        <div className="flex-1">{children}</div>
+                        <AutoRefresh />
+                        <StatusBar />
+                      </SidebarInset>
+                    </SidebarProvider>
+                  </ProjectEditorProvider>
+                </ClientEditorProvider>
+              </EntryEditorProvider>
+            ) : (
+              children
+            )}
             <Toaster />
           </TooltipProvider>
         </ThemeProvider>

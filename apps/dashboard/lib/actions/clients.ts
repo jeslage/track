@@ -16,30 +16,34 @@ import {
 type Saved = { message: string /** URL segment of the client page, which changes with its code. */; slug: string };
 
 export async function createClientAction(input: ClientForm): Promise<ActionResult<Saved>> {
-  return runAction(clientForm, input, (v) => {
-    const client = createClient({ name: v.name, code: v.code, color: v.color, notes: v.notes });
+  return runAction(clientForm, input, (v, actor) => {
+    const client = createClient({ name: v.name, code: v.code, color: v.color, notes: v.notes }, actor);
     return { message: `Added ${client.name}`, slug: clientSlug(client) as string };
   });
 }
 
 export async function updateClientAction(input: UpdateClientInput): Promise<ActionResult<Saved>> {
-  return runAction(updateClientInput, input, (v) => {
-    const client = updateClient(v.id, {
-      name: v.name,
-      // An empty code keeps the current one (a legacy client without a code stays without).
-      ...(v.code ? { code: v.code } : {}),
-      ...(v.color ? { color: v.color } : {}),
-      notes: v.notes,
-    });
+  return runAction(updateClientInput, input, (v, actor) => {
+    const client = updateClient(
+      v.id,
+      {
+        name: v.name,
+        // An empty code keeps the current one (a legacy client without a code stays without).
+        ...(v.code ? { code: v.code } : {}),
+        ...(v.color ? { color: v.color } : {}),
+        notes: v.notes,
+      },
+      actor,
+    );
     return { message: `Updated ${client.name}`, slug: clientSlug(client) as string };
   });
 }
 
 /** Its projects stay, without a client (and with new INT-n keys). */
 export async function deleteClientAction(input: EntryIdInput): Promise<ActionResult<{ message: string }>> {
-  return runAction(idInput, input, (v) => {
+  return runAction(idInput, input, (v, actor) => {
     const n = clientProjectCount(v.id);
-    removeClient(v.id);
+    removeClient(v.id, actor);
     return { message: n ? `Removed client, ${n} project${n === 1 ? "" : "s"} now without client` : "Removed client" };
   });
 }

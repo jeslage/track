@@ -34,15 +34,18 @@ function projectOf(ref: string) {
 }
 
 export async function addEntryAction(input: AddEntryInput): Promise<ActionResult<Done>> {
-  return runAction(addEntryInput, input, (v) => {
+  return runAction(addEntryInput, input, (v, actor) => {
     const project = projectOf(v.project);
-    const entry = addEntry({
-      projectId: project.id,
-      description: v.description,
-      startedAt: new Date(v.start),
-      endedAt: new Date(v.end),
-      tags: normalizeTags(v.tags),
-    });
+    const entry = addEntry(
+      {
+        projectId: project.id,
+        description: v.description,
+        startedAt: new Date(v.start),
+        endedAt: new Date(v.end),
+        tags: normalizeTags(v.tags),
+      },
+      actor,
+    );
     return { message: `Added ${formatDuration(durationMs(entry))} to ${projectLabel(project)}` };
   });
 }
@@ -52,7 +55,7 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
  * its seconds (opening and saving an entry must not move it).
  */
 export async function editEntryAction(input: EditEntryInput): Promise<ActionResult<Done>> {
-  return runAction(editEntryInput, input, (v) => {
+  return runAction(editEntryInput, input, (v, actor) => {
     const entry = getEntry(v.id);
     if (!entry) throw new TrackError("That entry doesn't exist.");
     const set: Parameters<typeof updateEntry>[1] = {};
@@ -69,24 +72,24 @@ export async function editEntryAction(input: EditEntryInput): Promise<ActionResu
     }
 
     if (Object.keys(set).length === 0) return { message: "Nothing changed" };
-    updateEntry(entry.id, set);
+    updateEntry(entry.id, set, actor);
     return { message: `Updated ${projectLabel(entry.project)}` };
   });
 }
 
 export async function deleteEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
-  return runAction(entryIdInput, input, (v) => {
+  return runAction(entryIdInput, input, (v, actor) => {
     const entry = getEntry(v.id);
     if (!entry) throw new TrackError("That entry doesn't exist.");
-    deleteEntry(entry.id);
+    deleteEntry(entry.id, actor);
     return { message: `Deleted ${projectLabel(entry.project)} (${formatDuration(durationMs(entry))})` };
   });
 }
 
 /** Undo for `deleteEntryAction`. */
 export async function restoreEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
-  return runAction(entryIdInput, input, (v) => {
-    const entry = restoreEntry(v.id);
+  return runAction(entryIdInput, input, (v, actor) => {
+    const entry = restoreEntry(v.id, actor);
     return { message: `Restored ${formatDuration(durationMs(entry))}` };
   });
 }

@@ -1,10 +1,12 @@
 import { onDbChange } from "@/lib/db-watch";
+import { currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** Server-Sent Events: sends `change` whenever the database is modified by another process. */
-export function GET(request: Request) {
+export async function GET(request: Request) {
+  if (!(await currentSession())) return new Response("Sign in first.", { status: 401 });
   const encoder = new TextEncoder();
   let cleanup = () => {};
 

@@ -25,6 +25,7 @@ import { readColumnVisibility } from "@/lib/column-visibility";
 import { getClientDetail, getReport, getRunningTimers } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 import { parseClientTab, parsePeriodPage, parseReportMonth } from "@/lib/view-params";
 
@@ -47,6 +48,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
+  await requireSession();
   const { slug } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);

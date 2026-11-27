@@ -6,12 +6,14 @@ import { Pagination } from "@/components/pagination";
 import { getFilterOptions, getHistory } from "@/lib/data";
 import { parseEntrySort, sortKeep } from "@/lib/entry-sort";
 import { firstValues, historyParams } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 
 // Entries change at any time and the database must not be opened at build time.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  await requireSession();
   // Invalid params fall back to "no filters, page 1" and the reason is shown above the table.
   const parsed = historyParams.safeParse(firstValues(await searchParams));
   const query = parsed.success ? parsed.data : historyParams.parse({});

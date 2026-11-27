@@ -9,6 +9,7 @@ import { ProjectKey } from "@/components/project-key";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { clientSlug, getClientTree } from "@/lib/data";
 import { firstValues } from "@/lib/schemas";
+import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ const COLUMNS: ColumnSpec[] = [
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  await requireSession();
   const clients = getClientTree();
   const sort = parseSort(firstValues(await searchParams), ["key", "name", "projects"], DEFAULT_SORT);
   // "No client" (no id) always stays last.

@@ -1,5 +1,6 @@
 import { clients, type Db, entries, getDb, projects, syncSeq } from "@track/db";
 import { eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { state } from "./state";
 
 /**
  * The one place that writes to the synced tables (clients, projects, entries); a test keeps it that way. Every write
@@ -22,13 +23,11 @@ export type SyncRole =
   /** `userId` is null on a server that has no owner yet (nobody can write until it has). */
   | { kind: "server"; userId: string | null; orgId: string | null };
 
-let role: SyncRole = { kind: "client" };
-
 /** A sync server calls this once at startup. A process is one or the other, never both. */
 export function useSyncRole(next: SyncRole) {
-  role = next;
+  state.role = next;
 }
-export const syncRole = (): SyncRole => role;
+export const syncRole = (): SyncRole => state.role;
 
 const now = () => new Date().toISOString();
 
@@ -60,12 +59,14 @@ const stampAfter = (previous?: string): string => {
 /** What every local write adds: the time, and the number (a server) or "dirty" (a client). */
 const stampOf = (db: Db, previous?: string) => ({
   updatedAt: stampAfter(previous),
-  serverSeq: role.kind === "server" ? nextSeq(db) : null,
+  serverSeq: state.role.kind === "server" ? nextSeq(db) : null,
 });
 
 export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb()): Row<T> {
   const owner =
-    role.kind === "server" ? { orgId: role.orgId, ...(table === entries ? { userId: role.userId } : {}) } : {};
+    state.role.kind === "server"
+      ? { orgId: state.role.orgId, ...(table === entries ? { userId: state.role.userId } : {}) }
+      : {};
   return db
     .insert(asEntries(table))
     .values({ ...owner, ...values, ...stampOf(db) } as Insert<typeof entries>)
@@ -107,7 +108,7 @@ export function softDelete(table: SyncedTable, id: string, at: string = now(), d
  */
 export function putRow<T extends SyncedTable>(table: T, row: Row<T>, db: Db = getDb()): Row<T> {
   db.run(sql`PRAGMA defer_foreign_keys = ON`);
-  const values = (role.kind === "server" ? { ...row, serverSeq: nextSeq(db) } : row) as Insert<typeof entries>;
+  const values = (state.role.kind === "server" ? { ...row, serverSeq: nextSeq(db) } : row) as Insert<typeof entries>;
   const { id: _id, ...changes } = values;
   return db
     .insert(asEntries(table))
@@ -122,8 +123,8 @@ export function putRow<T extends SyncedTable>(table: T, row: Row<T>, db: Db = ge
  * then projects, then entries, oldest first) and given the server's org and user. Idempotent; returns the count.
  */
 export function claimLocalRows(db: Db = getDb()): number {
-  if (role.kind !== "server") return 0;
-  const owner = role;
+  if (state.role.kind !== "server") return 0;
+  const owner = state.role;
   let claimed = 0;
   db.transaction((tx) => {
     for (const table of [clients, projects, entries] as const) {
@@ -216,7 +217,7 @@ export function setNumber(id: string, number: number, db: Db = getDb()) {
  * Returns how many entries changed hands. Server role only.
  */
 export function adoptEntries(owner: string, formerOwners: (string | null)[], db: Db = getDb()): number {
-  if (role.kind !== "server") return 0;
+  if (state.role.kind !== "server") return 0;
   const named = formerOwners.filter((id): id is string => id !== null && id !== owner);
   const mine = [
     ...(formerOwners.includes(null) ? [isNull(entries.userId)] : []),

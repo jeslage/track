@@ -44,34 +44,41 @@ const keyOf = (id: string) => {
 };
 
 export async function createProjectAction(input: ProjectForm): Promise<ActionResult<Saved>> {
-  return runAction(projectForm, input, (v) => {
-    const project = createProject({
-      name: v.name,
-      clientId: v.client || undefined,
-      tags: normalizeTags(v.tags),
-      plannedMinutes: plannedOf(v.planned),
-    });
+  return runAction(projectForm, input, (v, actor) => {
+    const project = createProject(
+      {
+        name: v.name,
+        clientId: v.client || undefined,
+        tags: normalizeTags(v.tags),
+        plannedMinutes: plannedOf(v.planned),
+      },
+      actor,
+    );
     const key = keyOf(project.id);
     return { message: `Added ${key} ${project.name}`, key };
   });
 }
 
 export async function updateProjectAction(input: UpdateProjectInput): Promise<ActionResult<Saved>> {
-  return runAction(updateProjectInput, input, (v) => {
-    const project = updateProject(v.id, {
-      name: v.name,
-      clientId: v.client || null,
-      tags: normalizeTags(v.tags),
-      plannedMinutes: plannedOf(v.planned),
-    });
+  return runAction(updateProjectInput, input, (v, actor) => {
+    const project = updateProject(
+      v.id,
+      {
+        name: v.name,
+        clientId: v.client || null,
+        tags: normalizeTags(v.tags),
+        plannedMinutes: plannedOf(v.planned),
+      },
+      actor,
+    );
     const key = keyOf(project.id);
     return { message: `Updated ${key} ${project.name}`, key };
   });
 }
 
 export async function archiveProjectAction(input: ArchiveProjectInput): Promise<ActionResult<{ message: string }>> {
-  return runAction(archiveProjectInput, input, (v) => {
-    const project = updateProject(v.id, { archived: v.archived ? new Date().toISOString() : null });
+  return runAction(archiveProjectInput, input, (v, actor) => {
+    const project = updateProject(v.id, { archived: v.archived ? new Date().toISOString() : null }, actor);
     return { message: `${v.archived ? "Archived" : "Restored"} ${project.name}` };
   });
 }
@@ -84,7 +91,7 @@ type Deleted = { message: string /** Key of the project the entries moved to, if
  * checked here, against the real entry count, not trusted from the form.
  */
 export async function deleteProjectAction(input: DeleteProjectInput): Promise<ActionResult<Deleted>> {
-  return runAction(deleteProjectInput, input, (v) => {
+  return runAction(deleteProjectInput, input, (v, actor) => {
     const project = getProject(v.id);
     if (!project) throw new TrackError("That project doesn't exist.");
     const n = entryCount(v.id);
@@ -92,11 +99,11 @@ export async function deleteProjectAction(input: DeleteProjectInput): Promise<Ac
 
     if (v.mergeInto) {
       const key = keyOf(v.mergeInto);
-      mergeProjects(v.id, v.mergeInto); // moves entries and links, then removes the old project
+      mergeProjects(v.id, v.mergeInto, actor); // moves entries and links, then removes the old project
       return { message: `Moved ${entries} to ${key} and deleted ${project.name}`, mergedInto: key };
     }
     if (n > 0 && !isDeleteProjectPhrase(v.confirm)) throw new TrackError(`Type "${DELETE_PROJECT_PHRASE}" to confirm.`);
-    removeProject(v.id, { withEntries: n > 0 });
+    removeProject(v.id, { withEntries: n > 0 }, actor);
     return { message: n ? `Deleted ${project.name} and its ${entries}` : `Removed ${project.name}` };
   });
 }
