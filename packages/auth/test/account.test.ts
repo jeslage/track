@@ -169,3 +169,72 @@ test("a device's token can't change the password, and the guesses are limited", 
   expect(statuses.slice(0, 5).every((s) => s === 400)).toBe(true);
   expect(statuses.slice(5)).toEqual([429, 429]);
 });
+
+// ---- the notice mail ----
+
+test("a changed password is told to the person, and only a change that happened", async () => {
+  const told: { to: string; name: string }[] = [];
+  let failing = false;
+  const withNotice = org.createAuth({
+    secret: "test-secret-test-secret-test-secret-123456",
+    baseUrl: BASE,
+    ipHeader: "x-test-ip",
+    onPasswordChanged: async (who) => {
+      told.push(who);
+      if (failing) throw new Error("smtp down");
+    },
+  });
+  const go = (path: string, json: unknown, headers: Record<string, string> = {}) =>
+    withNotice.handler(
+      new Request(`${BASE}/api/auth${path}`, {
+        method: "POST",
+        headers: { origin: BASE, "content-type": "application/json", "x-test-ip": `10.55.0.${++ip}`, ...headers },
+        body: JSON.stringify(json),
+      }),
+    );
+  const cookie = cookieOf(await go("/sign-in/email", { email: "owner@example.com", password: PASSWORD }));
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+
+  // a wrong current password: nothing changed, nothing said
+  expect((await go("/change-password", { currentPassword: "wrong one", newPassword: NEW }, { cookie })).status).toBe(
+    400,
+  );
+  await wait();
+  expect(told).toEqual([]);
+
+  const changed = await go("/change-password", { currentPassword: PASSWORD, newPassword: NEW }, { cookie });
+  expect(changed.status).toBe(200);
+  await wait();
+  expect(told).toEqual([{ to: "owner@example.com", name: "Olivia" }]);
+
+  // a mail that can't be sent doesn't undo the change
+  failing = true;
+  const log = console.error;
+  console.error = () => undefined;
+  try {
+    const again = await go(
+      "/change-password",
+      { currentPassword: NEW, newPassword: "a third passphrase 3" },
+      { cookie },
+    );
+    expect(again.status).toBe(200);
+    await wait();
+  } finally {
+    console.error = log;
+  }
+  expect(told.length).toBe(2);
+  expect((await signIn("owner@example.com", "a third passphrase 3")).status).toBe(200);
+});
+
+test("without a notice function a password change just works", async () => {
+  const cookie = cookieOf(await signIn("ann@example.com", "yet another passphrase"));
+  expect(
+    (
+      await change(
+        cookie,
+        { currentPassword: "yet another passphrase", newPassword: "plain change 4" },
+        { "x-test-ip": "10.66.0.1" },
+      )
+    ).status,
+  ).toBe(200);
+});

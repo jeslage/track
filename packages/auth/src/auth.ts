@@ -28,6 +28,11 @@ export type AuthOptions = {
    * way back for somebody who lost their password is being removed and invited again.
    */
   sendResetPassword?: (input: { to: string; name: string; url: string }) => Promise<void>;
+  /**
+   * Called after somebody changed their password while signed in: tells them by mail, so a change they didn't make
+   * is noticed. A failure is logged and never undoes the change.
+   */
+  onPasswordChanged?: (input: { to: string; name: string }) => Promise<void>;
   /** How often a CLI may poll while waiting for approval. Tests shorten it. */
   deviceInterval?: `${number}s`;
   /** More plugins, e.g. Next's `nextCookies()`, which has to come last. */
@@ -167,6 +172,19 @@ export function createAuth(options: AuthOptions) {
     // otherwise believe x-forwarded-for, which anyone can send, and the rate limit could be walked around by changing it.
     advanced: { ipAddress: { ipAddressHeaders: options.ipHeader ? [options.ipHeader] : [] } },
     hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password" || !options.onPasswordChanged) return;
+        if (ctx.context.returned instanceof APIError) return; // it didn't change
+        const who = ctx.context.newSession?.user ?? ctx.context.session?.user;
+        if (!who) return;
+        // Not awaited, and its failure is only logged: the password is changed either way.
+        options.onPasswordChanged({ to: who.email, name: who.name || who.email }).catch((e: unknown) => {
+          console.error(
+            `password-changed mail to …@${who.email.split("@")[1]} failed:`,
+            e instanceof Error ? e.message : e,
+          );
+        });
+      }),
       before: createAuthMiddleware(async (ctx) => {
         // A device's token is for syncing, not for running the account: with it alone nobody can list the owner's
         // sessions (their tokens), or approve new device logins that would outlive revoking this one.

@@ -7,6 +7,7 @@ import {
   oneLine,
   renderMail,
   sendInvitationMail,
+  sendPasswordChangedMail,
   sendResetPasswordMail,
   smtpMailer,
 } from "../src";
@@ -139,3 +140,24 @@ test.skipIf(!process.env.MAILPIT_SMTP || !process.env.MAILPIT_API)(
     expect(message.Text).toContain(link);
   },
 );
+
+test("the password-changed mail says who, when, and where to reset it", async () => {
+  const mailer = memoryMailer();
+  await sendPasswordChangedMail(
+    {
+      to: "ann@example.com",
+      name: "Ann",
+      changedAt: "27 November 2026, 15:42 CET",
+      resetLink: "https://track.example.com/forgot-password",
+    },
+    mailer,
+  );
+  const mail = mailer.outbox[0];
+  expect(mail?.subject).toBe("Your track password was changed");
+  for (const body of [mail?.html, mail?.text]) {
+    expect(body).toContain("Ann");
+    expect(body).toContain("27 November 2026, 15:42 CET");
+    expect(body).toContain("https://track.example.com/forgot-password");
+  }
+  expect(mail?.text).toContain("If it wasn't you");
+});

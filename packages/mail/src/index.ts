@@ -2,12 +2,16 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { type MailConfig, mailConfigFromEnv } from "./config";
 import InvitationMail, { type InvitationMailProps, invitationSubject } from "./templates/invitation";
+import PasswordChangedMail, {
+  type PasswordChangedMailProps,
+  passwordChangedSubject,
+} from "./templates/password-changed";
 import ResetPasswordMail, { type ResetPasswordMailProps, resetPasswordSubject } from "./templates/reset-password";
 import { type Mail, MailError, type Mailer, smtpMailer } from "./transport";
 
 export * from "./config";
 export { type Mail, MailError, type Mailer, memoryMailer, oneLine, smtpMailer } from "./transport";
-export type { InvitationMailProps, ResetPasswordMailProps };
+export type { InvitationMailProps, PasswordChangedMailProps, ResetPasswordMailProps };
 
 /** HTML and the plain-text alternative of a template. */
 export async function renderMail(element: ReactElement): Promise<{ html: string; text: string }> {
@@ -56,4 +60,13 @@ export async function sendResetPasswordMail(
 ) {
   const { to, ...props } = input;
   await deliver(need(mailer), to, resetPasswordSubject, ResetPasswordMail(props));
+}
+
+/** Tells a person their password was changed (so a change they didn't make doesn't go unnoticed). */
+export async function sendPasswordChangedMail(
+  input: PasswordChangedMailProps & { to: string },
+  mailer: Mailer | undefined = defaultMailer(),
+) {
+  const { to, ...props } = input;
+  await deliver(need(mailer), to, passwordChangedSubject, PasswordChangedMail(props));
 }
