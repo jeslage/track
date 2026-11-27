@@ -87,6 +87,7 @@ test("the matrix covers every permission", () => {
     "member:invite", // the member functions live in @track/auth, and are tested there
     "member:manage",
     "org:manage",
+    "org:update", // the organization's time zone lives in @track/auth, tested there
   ];
   const used = new Set([...mutations.flatMap(([, needs]) => needs), ...unbuilt]);
   expect([...used].sort()).toEqual((Object.keys(PERMISSIONS) as Permission[]).sort());

@@ -19,6 +19,7 @@ export const PERMISSIONS = {
   "member:invite": "invite people",
   "member:manage": "manage members",
   "org:manage": "manage the organization",
+  "org:update": "change the organization's settings",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
