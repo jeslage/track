@@ -44,14 +44,16 @@ export default async function Page({
   const { key } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
-  const tab = parseProjectTab(sp);
-  const keep = { tab, ...periodKeep, ...sortParams };
+  const requested = parseProjectTab(sp);
   const detail = getProjectDetail(actor, decodeURIComponent(key), period, page, new Date(), sort);
   if (!detail) notFound();
   const { project: p, entries, days, totalMs } = detail;
   const path = `/projects/${p.key}`;
   const [running] = getRunningTimers(actor);
   const team = accountsEnabled() ? getProjectTeamView(actor, detail.project.id) : undefined;
+  // The Team tab is for those who may assign people to this project; for everyone else the link falls back to Overview.
+  const tab = requested === "team" && !team ? "overview" : requested;
+  const keep = { tab, ...periodKeep, ...sortParams };
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
@@ -108,6 +110,7 @@ export default async function Page({
           tabs={[
             { value: "overview", label: "Overview", href: tabHref("overview") },
             { value: "entries", label: "Time entries", href: tabHref("entries") },
+            ...(team ? [{ value: "team", label: "Team", href: tabHref("team") }] : []),
           ]}
         />
 
@@ -130,10 +133,10 @@ export default async function Page({
                 <DayChart days={days} color={p.color} />
               </CardContent>
             </Card>
-
-            {team && <ProjectTeam projectId={p.id} {...team} />}
           </>
         )}
+
+        {tab === "team" && team && <ProjectTeam projectId={p.id} {...team} />}
 
         {tab === "entries" && (
           <section className="space-y-3">
