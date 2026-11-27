@@ -84,3 +84,200 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 /** The roles an invitation can offer (nobody is invited as owner). */
 export const INVITABLE_ROLES = ["admin", "project_owner", "member"] as const;
+
+// ---- Time zones -------------------------------------------------------------------------------------------------
+// Times are stored as UTC instants. A "day" only exists in a zone, so everything that cuts days, weeks or months takes
+// an IANA zone name ("Europe/Berlin") and works on day keys ("YYYY-MM-DD"), not on Dates that mean "local midnight".
+
+/** An IANA zone name such as "Europe/Berlin". */
+export type Zone = string;
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(zone: Zone): Intl.DateTimeFormat {
+  let f = formatters.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    formatters.set(zone, f);
+  }
+  return f;
+}
+
+/** Whether `name` is a zone this runtime knows. */
+export function isZone(name: unknown): name is Zone {
+  if (typeof name !== "string" || !name.trim()) return false;
+  try {
+    formatter(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The zone of the machine (or browser) running this code. */
+export const systemZone = (): Zone => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/** `name` when it is a zone, else `fallback` when that is one, else the system zone: a bad value never throws. */
+export function resolveZone(name?: string | null, fallback?: string | null): Zone {
+  if (isZone(name)) return name;
+  if (isZone(fallback)) return fallback;
+  return systemZone();
+}
+
+export type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
+
+/** The wall clock of an instant in a zone. */
+export function zonedParts(zone: Zone, at: Date | number | string): ZonedParts {
+  const out: Record<string, number> = {};
+  for (const p of formatter(zone).formatToParts(new Date(at))) if (p.type !== "literal") out[p.type] = Number(p.value);
+  return {
+    year: out.year!,
+    month: out.month!,
+    day: out.day!,
+    hour: out.hour!,
+    minute: out.minute!,
+    second: out.second!,
+  };
+}
+
+/** The zone's offset from UTC at an instant, in milliseconds (positive east of Greenwich). */
+function offsetAt(zone: Zone, ms: number): number {
+  const p = zonedParts(zone, ms);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+
+/**
+ * The instant at which a zone's wall clock shows the given date and time. A time that doesn't exist (the hour skipped
+ * when clocks go forward) moves forward to the first one that does; an ambiguous time (the hour repeated when clocks go
+ * back) is the earlier of the two.
+ */
+export function zonedInstant(
+  zone: Zone,
+  year: number,
+  month: number,
+  day: number,
+  hour = 0,
+  minute = 0,
+  second = 0,
+): Date {
+  const wall = Date.UTC(year, month - 1, day, hour, minute, second);
+  const before = offsetAt(zone, wall - 86_400_000);
+  const after = offsetAt(zone, wall + 86_400_000);
+  const valid = [...new Set([before, after])]
+    .map((offset) => wall - offset)
+    .filter((ms) => {
+      const p = zonedParts(zone, ms);
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) === wall;
+    })
+    .sort((a, b) => a - b);
+  // No match: the wall time falls in a gap. The offset from before the gap lands just after it.
+  return new Date(valid[0] ?? wall - before);
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** A calendar day as `YYYY-MM-DD`. */
+export type DayKey = string;
+
+const keyOf = (y: number, m: number, d: number): DayKey => `${String(y).padStart(4, "0")}-${pad2(m)}-${pad2(d)}`;
+const splitKey = (key: DayKey): [number, number, number] => {
+  const [y, m, d] = key.split("-").map(Number);
+  return [y!, m!, d!];
+};
+
+/** The day an instant falls on in a zone. */
+export function dayKey(zone: Zone, at: Date | number | string): DayKey {
+  const p = zonedParts(zone, at);
+  return keyOf(p.year, p.month, p.day);
+}
+
+/** Calendar arithmetic on day keys (zone-free, so a DST day is still one day). */
+export function addDays(key: DayKey, n: number): DayKey {
+  const [y, m, d] = splitKey(key);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return keyOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+
+/** First day of the month containing the day, moved by `n` months. */
+export function addMonths(key: DayKey, n: number): DayKey {
+  const [y, m] = splitKey(key);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  return keyOf(t.getUTCFullYear(), t.getUTCMonth() + 1, 1);
+}
+
+export const startOfMonth = (key: DayKey): DayKey => addMonths(key, 0);
+
+/** 0 = Monday … 6 = Sunday. */
+export function weekdayIndex(key: DayKey): number {
+  const [y, m, d] = splitKey(key);
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+}
+
+/** The Monday of the week containing the day. */
+export const startOfWeek = (key: DayKey): DayKey => addDays(key, -weekdayIndex(key));
+
+/** `YYYY-MM` of a day. */
+export const monthKey = (key: DayKey): string => key.slice(0, 7);
+
+/** Whether `key` is a real calendar day (`2026-02-30` is not). */
+export function isDayKey(key: string): boolean {
+  const m = key.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  return addDays(key, 0) === key;
+}
+
+/** The instant a day starts at in a zone (midnight, or the first valid minute after it). */
+export function dayStart(zone: Zone, key: DayKey): Date {
+  const [y, m, d] = splitKey(key);
+  return zonedInstant(zone, y, m, d);
+}
+
+/** The instant a day starts at in a zone, from any instant on that day. */
+export const dayStartAt = (zone: Zone, at: Date | number | string): Date => dayStart(zone, dayKey(zone, at));
+
+/** `HH:mm` of an instant on a zone's clock. */
+export function formatClock(zone: Zone, at: Date | number | string): string {
+  const p = zonedParts(zone, at);
+  return `${pad2(p.hour)}:${pad2(p.minute)}`;
+}
+
+/** An instant as a `datetime-local` value (`YYYY-MM-DDTHH:mm`) on a zone's clock, seconds dropped. */
+export function toZonedInput(zone: Zone, at: Date | number | string): string {
+  const p = zonedParts(zone, at);
+  return `${keyOf(p.year, p.month, p.day)}T${pad2(p.hour)}:${pad2(p.minute)}`;
+}
+
+/** A `datetime-local` value read on a zone's clock; undefined when it isn't one. */
+export function parseZonedInput(zone: Zone, input: string): Date | undefined {
+  const m = input.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return undefined;
+  const [y, mo, d, h, mi, s] = [m[1], m[2], m[3], m[4], m[5], m[6] ?? "0"].map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (!isDayKey(keyOf(y, mo, d)) || h > 23 || mi > 59 || s > 59) return undefined;
+  return zonedInstant(zone, y, mo, d, h, mi, s);
+}
+
+/** A date for people ("5 Mar 2026"), the day an instant falls on in a zone. */
+export function formatDay(zone: Zone, at: Date | number | string, options: Intl.DateTimeFormatOptions = {}): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...options,
+  }).format(new Date(at));
+}
