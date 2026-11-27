@@ -1,6 +1,6 @@
 # Plan: time zones
 
-Status: **in progress** on `feat/time-zones`. Follows phase 3 (see [phase-3-teams.md](phase-3-teams.md), [team-sync.md](team-sync.md) risks section). Branch: `feat/time-zones`.
+Status: **built** (steps 1 to 6) on `feat/time-zones`; step 7 is this documentation and the review. Follows phase 3 (see [phase-3-teams.md](phase-3-teams.md), [team-sync.md](team-sync.md) risks section). Branch: `feat/time-zones`.
 
 ## Goal
 
