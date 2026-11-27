@@ -70,3 +70,18 @@ test("TRACK_TZ and `config timezone` override the device, and `system` goes back
   expect((await track(env, "config", "timezone", "system")).code).toBe(0);
   expect((await track(env, "config", "timezone")).out).toContain("timezone: Asia/Tokyo");
 });
+
+test("edit leaves a time alone when the prompt answer is still the clock time shown (also in the repeated DST hour)", async () => {
+  const env = { TRACK_TZ: "Europe/Berlin" };
+  // 01:30Z on 2026-10-25 is the SECOND 02:30 in Berlin (clocks went back at 01:00Z); 02:30 typed would mean the first.
+  const added = await track(env, "add", "30m", "-p", "Alpha", "--at", "2026-10-25T01:30:00Z", "-y");
+  expect(added.code).toBe(0);
+  const listed = await track(env, "log", "--from", "2026-10-25", "--to", "2026-10-25");
+  const id = listed.out.match(/\b[0-9a-f]{7}\b/)?.[0] as string;
+  expect(id).toBeTruthy();
+  expect(listed.out).toContain("02:30");
+  const edited = await track(env, "edit", id, "--start", "02:30", "--description", "same time");
+  expect(edited.code).toBe(0);
+  expect(edited.out).toContain("description");
+  expect(edited.out).not.toContain("startedAt");
+});

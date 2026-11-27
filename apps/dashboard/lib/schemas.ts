@@ -1,11 +1,12 @@
-import { INVITABLE_ROLES, isZone, parsePlanned, parseZonedInput } from "@track/core/pure";
+import { INVITABLE_ROLES, isDayKey, isZone, parsePlanned, parseZonedInput } from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
 // Empty string means "not set" for form fields, so every field is a plain string.
 
 /** `YYYY-MM-DD`, a real calendar date. */
-const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD");
+// `isDayKey` too: zod accepts years 0001-0099, which the zone helpers (like `Date.UTC`) would read as 19xx.
+const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD").refine(isDayKey, "Use a valid date, YYYY-MM-DD");
 const optionalDate = z.union([z.literal(""), isoDate]);
 
 /** A `datetime-local` value, on the viewer's clock (the action reads it in their zone): `YYYY-MM-DDTHH:mm`. */
