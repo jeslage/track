@@ -1,6 +1,6 @@
 import "server-only";
 import { RESET_LINK_SECONDS } from "@track/auth";
-import { mailEnabled, sendPasswordChangedMail, sendResetPasswordMail } from "@track/mail";
+import { mailEnabled, sendResetPasswordMail } from "@track/mail";
 import { startAuthMode } from "@track/server";
 import { nextCookies } from "better-auth/next-js";
 import { serverMode } from "@/lib/db";
@@ -23,15 +23,6 @@ export function authMode() {
     sendResetPassword: mailEnabled()
       ? ({ to, name, url }) =>
           sendResetPasswordMail({ to, name, link: url, validFor: `${RESET_LINK_SECONDS / 3600} hour` })
-      : undefined,
-    // A changed password is mailed to the person, so a change they didn't make is noticed.
-    onPasswordChanged: mailEnabled()
-      ? ({ to, name }) =>
-          sendPasswordChangedMail({
-            to,
-            name,
-            resetLink: `${config.baseUrl.replace(/\/+$/, "")}/forgot-password`,
-          })
       : undefined,
   });
   return g[key];

@@ -1,14 +1,12 @@
 import { expect, test } from "bun:test";
 import {
   defaultMailer,
-  formatMailDate,
   mailConfigFromEnv,
   mailEnabled,
   memoryMailer,
   oneLine,
   renderMail,
   sendInvitationMail,
-  sendPasswordChangedMail,
   sendResetPasswordMail,
   smtpMailer,
 } from "../src";
@@ -142,28 +140,28 @@ test.skipIf(!process.env.MAILPIT_SMTP || !process.env.MAILPIT_API)(
   },
 );
 
-test("the password-changed mail says who, when, and where to reset it", async () => {
-  const mailer = memoryMailer();
-  await sendPasswordChangedMail(
-    {
-      to: "ann@example.com",
-      name: "Ann",
-      at: new Date("2026-11-27T14:42:00Z"),
-      resetLink: "https://track.example.com/forgot-password",
-    },
-    mailer,
-  );
-  const mail = mailer.outbox[0];
-  expect(mail?.subject).toBe("Your track password was changed");
-  for (const body of [mail?.html, mail?.text]) {
-    expect(body).toContain("Ann");
-    expect(body).toMatch(/27 November 2026\D+\d\d:\d\d \S+/); // day, time and time zone
-    expect(body).toContain("https://track.example.com/forgot-password");
-  }
-  expect(mail?.text).toContain("If it wasn't you");
-});
-
-test("moments are written out with their time zone, and 'now' works without an argument", () => {
-  expect(formatMailDate(new Date("2026-01-05T09:07:00Z"))).toMatch(/^5 January 2026\D+\d\d:\d\d \S+$/);
-  expect(formatMailDate(new Date())).toMatch(/\d{4}\D+\d\d:\d\d/);
-});
+// Against a real SMTP server: `bun run dev:mail`, then
+//   MAILPIT_SMTP=smtp://localhost:1125 MAILPIT_API=http://localhost:8125 bun test packages/mail
+test.skipIf(!process.env.MAILPIT_SMTP || !process.env.MAILPIT_API)(
+  "a mail really arrives in Mailpit, whole",
+  async () => {
+    const api = process.env.MAILPIT_API as string;
+    const to = `ann-${Date.now()}@example.com`;
+    await sendInvitationMail(
+      { ...invitation, to },
+      smtpMailer({ url: process.env.MAILPIT_SMTP as string, from: "track <track@localhost>" }),
+    );
+    const list = (await (await fetch(`${api}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as {
+      messages: { ID: string; Subject: string }[];
+    };
+    expect(list.messages.length).toBe(1);
+    const message = (await (await fetch(`${api}/api/v1/message/${list.messages[0]?.ID}`)).json()) as {
+      HTML: string;
+      Text: string;
+      From: { Address: string };
+    };
+    expect(message.From.Address).toBe("track@localhost");
+    expect(message.HTML).toContain(link);
+    expect(message.Text).toContain(link);
+  },
+);

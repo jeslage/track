@@ -2,16 +2,12 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { type MailConfig, mailConfigFromEnv } from "./config";
 import InvitationMail, { type InvitationMailProps, invitationSubject } from "./templates/invitation";
-import PasswordChangedMail, {
-  type PasswordChangedMailProps,
-  passwordChangedSubject,
-} from "./templates/password-changed";
 import ResetPasswordMail, { type ResetPasswordMailProps, resetPasswordSubject } from "./templates/reset-password";
 import { type Mail, MailError, type Mailer, smtpMailer } from "./transport";
 
 export * from "./config";
 export { type Mail, MailError, type Mailer, memoryMailer, oneLine, smtpMailer } from "./transport";
-export type { InvitationMailProps, PasswordChangedMailProps, ResetPasswordMailProps };
+export type { InvitationMailProps, ResetPasswordMailProps };
 
 /** HTML and the plain-text alternative of a template. */
 export async function renderMail(element: ReactElement): Promise<{ html: string; text: string }> {
@@ -60,29 +56,4 @@ export async function sendResetPasswordMail(
 ) {
   const { to, ...props } = input;
   await deliver(need(mailer), to, resetPasswordSubject, ResetPasswordMail(props));
-}
-
-/** A moment in words with its time zone, e.g. "27 November 2026, 15:42 CET". */
-export const formatMailDate = (date: Date): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(date);
-
-/** Tells a person their password was changed (so a change they didn't make doesn't go unnoticed). */
-export async function sendPasswordChangedMail(
-  input: Omit<PasswordChangedMailProps, "changedAt"> & { to: string; at?: Date },
-  mailer: Mailer | undefined = defaultMailer(),
-) {
-  const { to, at, ...props } = input;
-  await deliver(
-    need(mailer),
-    to,
-    passwordChangedSubject,
-    PasswordChangedMail({ ...props, changedAt: formatMailDate(at ?? new Date()) }),
-  );
 }

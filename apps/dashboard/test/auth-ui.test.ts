@@ -1,15 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
-import {
-  changePasswordForm,
-  deviceCodeForm,
-  forgotForm,
-  profileForm,
-  resetPasswordForm,
-  setupForm,
-  signInForm,
-} from "../lib/schemas";
+import { type TokenMemo, takeResetToken } from "../lib/reset-token";
+import { deviceCodeForm, forgotForm, profileForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
 
 describe("safeNext", () => {
   test("keeps paths on this site and drops everything else", () => {
@@ -125,20 +118,26 @@ describe("profileForm", () => {
   });
 });
 
-describe("changePasswordForm", () => {
-  const ok = {
-    current: "old password 1",
-    password: "new password 2",
-    confirm: "new password 2",
-    signOutElsewhere: true,
-  };
-  test("needs the current password and a new one of 8 to 128 characters, typed twice, and different", () => {
-    expect(changePasswordForm.safeParse(ok).success).toBe(true);
-    expect(changePasswordForm.safeParse({ ...ok, current: "" }).success).toBe(false);
-    expect(changePasswordForm.safeParse({ ...ok, password: "short", confirm: "short" }).success).toBe(false);
-    const differ = changePasswordForm.safeParse({ ...ok, confirm: "new password 3" });
-    expect(differ.error?.issues[0]?.path).toEqual(["confirm"]);
-    const same = changePasswordForm.safeParse({ ...ok, password: "old password 1", confirm: "old password 1" });
-    expect(same.error?.issues[0]?.path).toEqual(["password"]);
+describe("takeResetToken", () => {
+  const fresh = (): TokenMemo => ({ done: false, token: null });
+
+  test("reads the token from the address", () => {
+    expect(takeResetToken("?token=abc123", fresh())).toBe("abc123");
+  });
+
+  test("a second read, after the page removed the token from the address bar, still has it (React runs effects twice in development)", () => {
+    const memo = fresh();
+    expect(takeResetToken("?token=abc123", memo)).toBe("abc123");
+    expect(takeResetToken("", memo)).toBe("abc123");
+    expect(takeResetToken("", memo)).toBe("abc123");
+  });
+
+  test("no token, or an error from the server, means a link that doesn't work, and stays so", () => {
+    expect(takeResetToken("", fresh())).toBeNull();
+    expect(takeResetToken("?error=INVALID_TOKEN", fresh())).toBeNull();
+    expect(takeResetToken("?token=abc&error=INVALID_TOKEN", fresh())).toBeNull();
+    const memo = fresh();
+    takeResetToken("?error=INVALID_TOKEN", memo);
+    expect(takeResetToken("?token=late", memo)).toBeNull();
   });
 });

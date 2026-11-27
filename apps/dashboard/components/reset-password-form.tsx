@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { resetPassword } from "@/lib/auth-client";
+import { type TokenMemo, takeResetToken } from "@/lib/reset-token";
 import { type ResetPasswordForm, resetPasswordForm } from "@/lib/schemas";
 
 type Stage = "reading" | "form" | "invalid" | "done";
@@ -27,11 +28,13 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
     defaultValues: { password: "", confirm: "" },
   });
 
+  const memo = useRef<TokenMemo>({ done: false, token: null });
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const found = params.get("token");
+    // Twice in development (React's strict mode): the first run takes the token out of the address bar, so the second
+    // must use what the first one found.
+    const found = takeResetToken(window.location.search, memo.current);
     window.history.replaceState(null, "", window.location.pathname);
-    if (found && !params.get("error")) {
+    if (found) {
       setToken(found);
       setStage("form");
     } else setStage("invalid");

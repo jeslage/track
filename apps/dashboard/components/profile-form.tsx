@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { updateName } from "@/lib/auth-client";
 import { type ProfileForm, profileForm } from "@/lib/schemas";
@@ -35,11 +35,7 @@ export function ProfileFormCard({ name }: { name: string }) {
           <Field data-invalid={fieldState.invalid} className="min-w-64 flex-1">
             <FieldLabel htmlFor="profile-name">Name</FieldLabel>
             <Input id="profile-name" autoComplete="name" aria-invalid={fieldState.invalid} {...field} />
-            {fieldState.invalid ? (
-              <FieldError errors={[fieldState.error]} />
-            ) : (
-              <FieldDescription>Shown to the people you work with.</FieldDescription>
-            )}
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             {error && <FieldError>{error}</FieldError>}
           </Field>
         )}
