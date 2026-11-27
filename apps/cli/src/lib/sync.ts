@@ -1,4 +1,4 @@
-import { SyncBusyError, type SyncSummary, syncNow, TrackError } from "@track/core";
+import { markAuthFailed, SyncBusyError, type SyncSummary, syncNow, TrackError } from "@track/core";
 import { TransportError } from "@track/sync";
 import { type ServerLink, transportFor } from "./server-link";
 
@@ -7,6 +7,8 @@ export async function runSync(link: ServerLink): Promise<SyncSummary> {
   try {
     return await syncNow({ transport: transportFor(link) });
   } catch (e) {
+    // Remembered, so background syncs stop knocking and `status` can say why nothing arrives.
+    if (e instanceof TransportError && e.code === "unauthorized") markAuthFailed();
     throw explain(e);
   }
 }
@@ -15,7 +17,9 @@ export function explain(e: unknown): unknown {
   if (e instanceof SyncBusyError) return e;
   if (e instanceof TransportError)
     return new TrackError(
-      e.code === "unauthorized" ? "The server doesn't accept your token. Run `track login` again." : e.message,
+      e.code === "unauthorized"
+        ? "The server doesn't accept this login any more (revoked, expired or a wrong token). Run `track login` again."
+        : e.message,
     );
   return e;
 }

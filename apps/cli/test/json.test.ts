@@ -43,7 +43,11 @@ beforeAll(async () => {
 test("status --json always has running (null when idle) and todayMs", async () => {
   const { code, json } = await track("status", "--json");
   expect(code).toBe(0);
-  expect(json).toEqual({ running: null, todayMs: 0, sync: { linked: false, lastSyncedAt: null, pending: 0 } });
+  expect(json).toEqual({
+    running: null,
+    todayMs: 0,
+    sync: { linked: false, lastSyncedAt: null, pending: 0, authFailed: false },
+  });
 });
 
 test("start --json needs -p and prints only JSON errors otherwise", async () => {

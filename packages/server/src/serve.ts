@@ -31,7 +31,8 @@ if (mode.mode === "token") {
   fetch = createSyncHandler(mode.config);
   note = claimed ? ` (numbered ${claimed} existing rows)` : "";
 } else {
-  const { auth, authenticate } = startAuthMode(mode.config, mode.formerUsers);
+  const interval = process.env.TRACK_DEVICE_INTERVAL as `${number}s` | undefined; // a test knob; the default is 5s
+  const { auth, authenticate } = startAuthMode(mode.config, mode.formerUsers, { deviceInterval: interval });
   const sync = createSyncHandler(authenticate);
   fetch = (request) => (new URL(request.url).pathname.startsWith("/api/auth") ? auth.handler(request) : sync(request));
   note = " (accounts)";

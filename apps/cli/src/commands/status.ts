@@ -48,5 +48,7 @@ export default defineCommand({
     }
     if (!args.json && !args.short && snapshot.sync.linked)
       console.log(pc.dim(`  synced ${ago(snapshot.sync.lastSyncedAt, now)} · ${snapshot.sync.pending} waiting`));
+    if (!args.json && !args.short && snapshot.sync.authFailed)
+      console.log(pc.yellow("  The server doesn't accept this login any more. Run `track login`."));
   },
 });

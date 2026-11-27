@@ -1,3 +1,4 @@
+import { syncState } from "@track/core";
 import { readLink } from "./server-link";
 
 /** Commands (and subcommands) that change something worth syncing. */
@@ -26,6 +27,7 @@ export function isWrite(argv: string[]): boolean {
 export function syncInBackground(argv: string[] = process.argv.slice(2)) {
   try {
     if (process.env.TRACK_AUTO_SYNC === "0" || !isWrite(argv) || !readLink()) return;
+    if (syncState().authFailed) return; // the server refused this login: no point knocking until `track login`
     // A compiled binary is its own entry point; from source it is `bun <script>`.
     const compiled = Bun.main.startsWith("/$bunfs/");
     const cmd = compiled ? [process.execPath, "sync", "--quiet"] : [process.execPath, Bun.main, "sync", "--quiet"];

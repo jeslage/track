@@ -19,16 +19,36 @@ import { markAllDirty, parkNumbers, putRow, rekey, setNumber } from "./store";
 // The client side of team sync: what `track sync` does to the local database. The rules are pure and live in
 // @track/sync; the server is reached through a `Transport`. State lives in the local `meta` table.
 
-const KEYS = { server: "sync.serverId", since: "sync.since", last: "sync.lastAt", lock: "sync.lock" } as const;
+const KEYS = {
+  server: "sync.serverId",
+  since: "sync.since",
+  last: "sync.lastAt",
+  lock: "sync.lock",
+  authFailed: "sync.authFailed",
+} as const;
 
-export type SyncState = { linked: boolean; serverId: string | null; since: number; lastSyncedAt: string | null };
+export type SyncState = {
+  linked: boolean;
+  serverId: string | null;
+  since: number;
+  lastSyncedAt: string | null;
+  /** When the server last refused this login (revoked, expired, wrong token); null while it works. */
+  authFailed: string | null;
+};
 
 export const syncState = (): SyncState => ({
   linked: getMeta(KEYS.server) !== undefined,
   serverId: getMeta(KEYS.server) ?? null,
   since: Number(getMeta(KEYS.since) ?? 0),
   lastSyncedAt: getMeta(KEYS.last) ?? null,
+  authFailed: getMeta(KEYS.authFailed) ?? null,
 });
+
+/** The server refused our login. Remembered, so background syncs stop trying and `status` can say so. */
+export const markAuthFailed = (now = new Date()) => setMeta(KEYS.authFailed, now.toISOString());
+
+/** A working login again (a new `track login`, or a sync that went through). */
+export const clearAuthFailed = () => deleteMeta(KEYS.authFailed);
 
 /** Rows waiting to be pushed: those the server hasn't numbered (never synced, or edited since). */
 export function pendingCount(): number {
@@ -257,6 +277,7 @@ export async function syncNow(options: {
     }
 
     setMeta(KEYS.last, clock().toISOString());
+    clearAuthFailed(); // it went through, so the login works
     return summary;
   } finally {
     deleteMeta(KEYS.lock);

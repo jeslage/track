@@ -31,14 +31,16 @@ export default defineCommand({
           online: !!me,
           userId: me?.userId ?? null,
           orgId: me?.orgId ?? null,
+          label: me?.label ?? null,
           error: problem ?? null,
+          authFailed: state.authFailed !== null,
           ...local,
         }),
       );
       return;
     }
     console.log(
-      `${me ? pc.green("●") : pc.yellow("●")} ${pc.bold(new URL(link.url).host)}${me ? ` as ${pc.bold(me.userId)}` : ""}`,
+      `${me ? pc.green("●") : pc.yellow("●")} ${pc.bold(new URL(link.url).host)}${me ? ` as ${pc.bold(me.label ?? me.userId)}` : ""}`,
     );
     if (problem) console.log(pc.yellow(`  ${problem}`));
     console.log(`  last synced ${ago(local.lastSyncedAt)} · ${local.pending} waiting to sync`);

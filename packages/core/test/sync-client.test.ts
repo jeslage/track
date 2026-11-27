@@ -9,7 +9,8 @@ const { eq, isNull } = await import("drizzle-orm");
 const { pagePull } = await import("@track/sync");
 const { insertRow, updateRow } = await import("../src/store");
 const { deleteMeta, getMeta, setMeta } = await import("../src/meta");
-const { applyPulled, pendingCount, resetSync, SyncBusyError, syncNow, syncState } = await import("../src/sync-client");
+const { applyPulled, clearAuthFailed, markAuthFailed, pendingCount, resetSync, SyncBusyError, syncNow, syncState } =
+  await import("../src/sync-client");
 const { statusSnapshot } = await import("../src/status");
 const { TrackError } = await import("../src/errors");
 type Transport = import("@track/sync").Transport;
@@ -446,11 +447,29 @@ test("syncing tells you when a later timer on another device ended the one runni
 });
 
 test("status reports the sync state", async () => {
-  expect(statusSnapshot().sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0 });
+  expect(statusSnapshot().sync).toEqual({ linked: false, lastSyncedAt: null, pending: 0, authFailed: false });
   await syncNow({ transport: fakeServer().transport });
   insertRow(projects, { name: "Not yet pushed" });
   const { sync } = statusSnapshot();
   expect([sync.linked, sync.pending]).toEqual([true, 1]);
   expect(sync.lastSyncedAt).not.toBeNull();
   expect(TrackError).toBeDefined();
+});
+
+test("a refused login is remembered until a sync goes through, or a reset", async () => {
+  expect(syncState().authFailed).toBeNull();
+  markAuthFailed(new Date("2026-01-02T03:04:05Z"));
+  expect(syncState().authFailed).toBe("2026-01-02T03:04:05.000Z");
+  expect(statusSnapshot().sync.authFailed).toBe(true);
+
+  await syncNow({ transport: fakeServer().transport }); // working again
+  expect(syncState().authFailed).toBeNull();
+  expect(statusSnapshot().sync.authFailed).toBe(false);
+
+  markAuthFailed();
+  clearAuthFailed(); // a new `track login` clears it too
+  expect(syncState().authFailed).toBeNull();
+  markAuthFailed();
+  resetSync();
+  expect(syncState().authFailed).toBeNull();
 });

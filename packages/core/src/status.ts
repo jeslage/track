@@ -21,7 +21,7 @@ export type StatusSnapshot = {
   } | null;
   todayMs: number;
   /** Team sync. `pending` counts rows waiting to be pushed, and is 0 while not linked to a server. */
-  sync: { linked: boolean; lastSyncedAt: string | null; pending: number };
+  sync: { linked: boolean; lastSyncedAt: string | null; pending: number; authFailed: boolean };
 };
 
 export function statusSnapshot(now = new Date()): StatusSnapshot {
@@ -33,7 +33,12 @@ export function statusSnapshot(now = new Date()): StatusSnapshot {
   );
   const sync = syncState();
   return {
-    sync: { linked: sync.linked, lastSyncedAt: sync.lastSyncedAt, pending: sync.linked ? pendingCount() : 0 },
+    sync: {
+      linked: sync.linked,
+      lastSyncedAt: sync.lastSyncedAt,
+      pending: sync.linked ? pendingCount() : 0,
+      authFailed: sync.authFailed !== null,
+    },
     running: running
       ? {
           key: projectKey(running.project),
