@@ -98,3 +98,74 @@ test("a device's token can't change the account, and without a login nothing cha
   expect((await call("/update-user", { json: { name: "Nobody" } })).status).toBe(401);
   expect(nameOf(ann.id)).toBe("x".repeat(100));
 });
+
+// ---- changing your password ----
+
+const NEW = "a brand new passphrase";
+const change = (cookie: string, body: Record<string, unknown>, extra: Record<string, string> = {}) =>
+  call("/change-password", { json: body, headers: { cookie, ...extra } });
+const sessionOf = async (cookie: string) => auth.api.getSession({ headers: new Headers({ cookie }) });
+
+test("a wrong current password changes nothing", async () => {
+  const cookie = cookieOf(await signIn("ann@example.com"));
+  const refused = await change(cookie, { currentPassword: "not my password", newPassword: NEW });
+  expect(refused.status).toBe(400);
+  expect(((await refused.json()) as { message: string }).message).toMatch(/invalid password|incorrect/i); // what the form looks for
+  expect((await signIn("ann@example.com")).status).toBe(200); // still the old one
+  expect((await signIn("ann@example.com", NEW)).status).not.toBe(200);
+});
+
+test("a too short new password is refused", async () => {
+  const cookie = cookieOf(await signIn("ann@example.com"));
+  expect((await change(cookie, { currentPassword: PASSWORD, newPassword: "short" })).status).toBe(400);
+  expect((await signIn("ann@example.com")).status).toBe(200);
+});
+
+test("changing it keeps your other logins unless you ask to end them", async () => {
+  const here = cookieOf(await signIn("ann@example.com"));
+  const other = cookieOf(await signIn("ann@example.com"));
+  const device = (await signIn("ann@example.com")).headers.get("set-auth-token") as string;
+
+  const changed = await change(here, { currentPassword: PASSWORD, newPassword: NEW, revokeOtherSessions: false });
+  expect(changed.status).toBe(200);
+  expect((await signIn("ann@example.com", NEW)).status).toBe(200);
+  expect((await signIn("ann@example.com", PASSWORD)).status).not.toBe(200);
+  expect(await sessionOf(other)).not.toBeNull();
+  expect(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${device}` }) })).not.toBeNull();
+});
+
+test("with 'sign out everywhere else' every other login ends, devices too, and this browser carries on", async () => {
+  const here = cookieOf(await signIn("ann@example.com", NEW));
+  const other = cookieOf(await signIn("ann@example.com", NEW));
+  const device = (await signIn("ann@example.com", NEW)).headers.get("set-auth-token") as string;
+  const ownersSession = cookieOf(await signIn("owner@example.com"));
+
+  const changed = await change(here, {
+    currentPassword: NEW,
+    newPassword: "yet another passphrase",
+    revokeOtherSessions: true,
+  });
+  expect(changed.status).toBe(200);
+  expect(await sessionOf(other)).toBeNull();
+  expect(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${device}` }) })).toBeNull();
+  expect(await sessionOf(cookieOf(changed))).not.toBeNull(); // the answer carries this browser's new login
+  expect(await sessionOf(ownersSession)).not.toBeNull(); // nobody else's
+});
+
+test("a device's token can't change the password, and the guesses are limited", async () => {
+  const device = (await signIn("ann@example.com", "yet another passphrase")).headers.get("set-auth-token") as string;
+  const viaDevice = await change(
+    "",
+    { currentPassword: "yet another passphrase", newPassword: NEW },
+    { authorization: `Bearer ${device}` },
+  );
+  expect(viaDevice.status).toBe(403);
+
+  const cookie = cookieOf(await signIn("ann@example.com", "yet another passphrase"));
+  const from = { "x-test-ip": "10.99.99.99" };
+  const statuses: number[] = [];
+  for (let i = 0; i < 7; i++)
+    statuses.push((await change(cookie, { currentPassword: `wrong guess ${i}`, newPassword: NEW }, from)).status);
+  expect(statuses.slice(0, 5).every((s) => s === 400)).toBe(true);
+  expect(statuses.slice(5)).toEqual([429, 429]);
+});

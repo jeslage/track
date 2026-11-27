@@ -159,6 +159,8 @@ export function createAuth(options: AuthOptions) {
         // to one per person every two minutes, and a token can't be guessed.
         "/request-password-reset": { window: 60, max: 20 },
         "/reset-password": { window: 60, max: 30 },
+        // A hijacked browser session must not be able to guess the current password online without limit.
+        "/change-password": { window: 60, max: 5 },
       },
     },
     // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would

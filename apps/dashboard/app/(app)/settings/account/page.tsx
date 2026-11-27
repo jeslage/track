@@ -1,5 +1,6 @@
 import { memberName, membershipOf, organizationName } from "@track/auth";
 import { ROLE_LABELS } from "@track/core/pure";
+import { ChangePasswordFormCard } from "@/components/change-password-form";
 import { ProfileFormCard } from "@/components/profile-form";
 import { requireSession } from "@/lib/session";
 
@@ -20,6 +21,10 @@ export default async function Page() {
       <section className="space-y-3">
         <h2 className="font-medium">Profile</h2>
         <ProfileFormCard name={session.actor.userId ? memberName(session.actor.userId) : ""} />
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-medium">Password</h2>
+        <ChangePasswordFormCard />
       </section>
       <section className="space-y-3">
         <h2 className="font-medium">Account</h2>

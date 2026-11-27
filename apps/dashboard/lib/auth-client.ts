@@ -62,3 +62,7 @@ export const resetPassword = (token: string, newPassword: string) =>
 
 /** Changes your display name. */
 export const updateName = (name: string) => call("/update-user", { json: { name } });
+
+/** Changes your password. With `signOutElsewhere` every other login of yours ends, devices included. */
+export const changePassword = (currentPassword: string, newPassword: string, signOutElsewhere: boolean) =>
+  call("/change-password", { json: { currentPassword, newPassword, revokeOtherSessions: signOutElsewhere } });
