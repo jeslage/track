@@ -330,3 +330,22 @@ test("a time typed in the form is read on the signed-in person's clock, whatever
   expect(startedAts["America/New_York"]).toBe("2026-07-01T13:00:00.000Z");
   expect(startedAts["Europe/Berlin"]).toBe("2026-07-01T07:00:00.000Z");
 });
+
+test("preferences: a machine without accounts keeps its zone in meta, and a bad zone is refused", async () => {
+  const preferences = await import("@/lib/actions/preferences");
+  const saved = process.env.TRACK_TZ;
+  process.env.TRACK_TZ = "";
+  try {
+    expect(ok(await preferences.setDisplayZoneAction({ zone: "Asia/Tokyo" })).message).toContain("Asia/Tokyo");
+    expect(core.localZone()).toBe("Asia/Tokyo"); // the CLI reads the same setting
+    expect(failed(await preferences.setDisplayZoneAction({ zone: "Mars/Olympus" })).error).toBeTruthy();
+    expect(core.localZone()).toBe("Asia/Tokyo");
+    ok(await preferences.setDisplayZoneAction({ zone: "" }));
+    expect(core.localZone()).toBe(core.systemZone());
+    // Reports follow your own zone without accounts, so there is nothing to set.
+    expect(failed(await preferences.setOrganizationZoneAction({ zone: "Europe/Berlin" })).error).toMatch(/no accounts/);
+  } finally {
+    process.env.TRACK_TZ = saved ?? "";
+    core.deleteMeta(core.ZONE_META_KEY);
+  }
+});

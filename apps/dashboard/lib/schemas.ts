@@ -1,4 +1,4 @@
-import { INVITABLE_ROLES, parsePlanned, parseZonedInput } from "@track/core/pure";
+import { INVITABLE_ROLES, isZone, parsePlanned, parseZonedInput } from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
@@ -245,6 +245,14 @@ export const profileForm = z.object({
     .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "Use at least one letter or digit"),
 });
 export type ProfileForm = z.infer<typeof profileForm>;
+
+// Time zones (Settings > Preferences).
+
+/** A zone name; empty means "automatic" (the browser's or the device's) where that is allowed. */
+export const zoneInput = z.object({
+  zone: z.union([z.literal(""), z.string().refine(isZone, "Choose a time zone from the list")]),
+});
+export type ZoneInput = z.infer<typeof zoneInput>;
 
 // Forgot and reset password (mail).
 
