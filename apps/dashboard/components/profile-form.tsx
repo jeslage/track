@@ -27,22 +27,30 @@ export function ProfileFormCard({ name }: { name: string }) {
   }
 
   return (
-    <form className="flex flex-wrap items-start gap-3" onSubmit={form.handleSubmit(submit)} noValidate>
+    <form onSubmit={form.handleSubmit(submit)} noValidate>
       <Controller
         control={form.control}
         name="name"
         render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid} className="min-w-64 flex-1">
+          <Field data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="profile-name">Name</FieldLabel>
-            <Input id="profile-name" autoComplete="name" aria-invalid={fieldState.invalid} {...field} />
+            <div className="flex items-center gap-3">
+              <Input
+                id="profile-name"
+                autoComplete="name"
+                aria-invalid={fieldState.invalid}
+                className="min-w-0 flex-1"
+                {...field}
+              />
+              <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                {form.formState.isSubmitting ? "Saving…" : "Save"}
+              </Button>
+            </div>
             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             {error && <FieldError>{error}</FieldError>}
           </Field>
         )}
       />
-      <Button type="submit" className="mt-6" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
-        {form.formState.isSubmitting ? "Saving…" : "Save"}
-      </Button>
     </form>
   );
 }
