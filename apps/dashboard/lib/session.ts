@@ -1,5 +1,5 @@
 import "server-only";
-import { actorFor } from "@track/auth";
+import { actorFor, cookieOnlyHeaders } from "@track/auth";
 import { type Actor, LOCAL_ACTOR } from "@track/core";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -20,7 +20,7 @@ export type Session = {
  */
 export const currentSession = cache(async (): Promise<Session | null> => {
   if (!accountsEnabled()) return { actor: LOCAL_ACTOR, email: null, token: null };
-  const found = await authMode().auth.api.getSession({ headers: await headers() });
+  const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(await headers()) });
   // Signed in but no longer a member (removed): the same as signed out.
   const actor = found ? actorFor(found.user.id) : undefined;
   return found && actor ? { actor, email: found.user.email, token: found.session.token } : null;

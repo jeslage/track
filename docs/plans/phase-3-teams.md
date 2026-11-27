@@ -1,6 +1,6 @@
 # Plan: phase 3, a team on one server
 
-Status: **draft for review.** Nothing here is built. It builds on phases 1 and 2 (see [team-sync.md](team-sync.md)).
+Status: **built** (steps 1 to 7). It builds on phases 1 and 2 (see [team-sync.md](team-sync.md)). Where it went differently: the organization plugin was not used (our own functions on its tables); a device pulls only its own user's entries, not everyone's on projects it leads (the team view is the dashboard's); the review's findings are in team-sync.md.
 
 ## Goal
 

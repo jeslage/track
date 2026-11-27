@@ -1,6 +1,6 @@
 # Plan: team server, auth and sync
 
-Status: **phases 1 and 2 are built** (one user, several devices, synced through a token-protected server or, with accounts, through a login). Phases 3 and 4 (organizations and roles, open source release) are not started.
+Status: **phases 1, 2 and 3 are built** (one user with several devices, then accounts, then a team with roles on one server). Phase 4 (open source release) and time zones are not started.
 
 ## Goal
 
@@ -163,14 +163,15 @@ Each phase ships on its own and leaves the tool working.
 - **Review, left as is**: session tokens are stored in plain text in the `session` table (a leaked database or backup gives working logins; hashing them or requiring signed tokens is a hardening for later); the live-update stream (`/api/events`) checks the session when it connects, so an open stream outlives a sign-out until it closes (it carries only "something changed", no data); `/device/code` is unauthenticated and the `device_code` table can be grown by anyone (bounded by the rate limit only).
 - Not done, by design: more than one user (invitations, per-user scoping of core reads and entry mutations), password reset by email (there is no SMTP), the OS keychain for the CLI's token, accounts mode in `docker-compose.yml` (hosting is deferred). Token mode and local mode are unchanged.
 
-**Phase 3: orgs and teams**
-- Better Auth's organization plugin (orgs, members, invitations), custom roles and the permission table, enforced in core.
-- Sync scoping per org and user (pull and push filters).
-- Online-only creation and editing of clients and projects through the server, which assigns project numbers.
-- `project_members`, project owners, and per-project scoping of sync pulls.
-- Per-user time zone and an org time zone for reports.
-- Team dashboard: members, per-user and team reports, shared project budgets.
-- Exit criterion: three users on a shared org each see the right data and can't see or edit what they shouldn't.
+**Phase 3: a team on one server: done** (details and the order it was built in: [phase-3-teams.md](phase-3-teams.md))
+- ~~Organization, members, invitations, roles, enforced in core.~~ Done: one organization per server, roles owner, admin, project owner and member as sets of permissions (`roles.ts`), invitations by link (the id is the secret: 7 days, single use, bound to an email), removal ends the account and every login. Written by us on Better Auth's organization tables rather than through its plugin (its accept-invitation isn't atomic on our synchronous driver). Migrations 0005 and 0006.
+- ~~Scoping in core, sync scoped per member.~~ Done: reads and writes take the actor (`scope.ts`); a device pulls the projects its person works on, their clients and their own entries; push and every catalog row need their right; assigning someone (or promoting them) redelivers rows their pull cursor is past without making them look edited.
+- ~~`project_members`, project owners.~~ Done: whoever creates a project leads it; leads edit it, assign people and see everyone's time on it.
+- ~~Team dashboard: members, per-user views, budgets.~~ Done as: Members page, invitation page, a Team card per project, a Person column and team totals for those who may read them, budgets only for them. Per-user reports are the entries page filtered by project.
+- Moved out: **time zones** (a per-user and an org time zone) are their own phase; **online-only creation of clients and projects** is replaced by the CLI refusing it for roles that may not (the server enforces it either way, catalog rows included).
+- Exit criterion: three users on a shared org each see the right data and can't see or edit what they shouldn't. **Met**: `apps/cli/test/team.test.ts` (an owner, a project owner and a member through the real CLI against a real server), `packages/core/test/{scope,sync-scope}.test.ts`, `apps/dashboard/test/team.test.ts`, and a smoke test of a real dashboard in accounts mode.
+- **Review (two independent, read-only reviewers) found and fixed**: a device's bearer token worked as a dashboard login (it could run server actions, for example invite an admin whose account would outlive revoking the token): the dashboard now gives Better Auth the cookie only (`cookieOnlyHeaders`, with a source-scan test); a project lead's catalog upload could pin a far-future `updated_at`, bring back a deleted project or take another project's name; redelivery made unchanged rows look edited, so an offline edit could be lost (now a renumber that leaves `updated_at` alone); moving a project to another client left its members without that client and their sync stuck; merging projects stranded the entries of people who weren't on the target; an error about a taken name told the stored name of a project the person can't see; restoring an entry on a project you were taken off; an account left without membership if its invitation was canceled mid sign-up; admins could see, cancel and replace the owner's invitations; a plain `logout` kept the cached role.
+- **Review, left as is**: leads can see the member directory (needed to assign people); re-inviting a removed person gives them a new account, so their old entries stay under the old id (shown as "Someone" to those who may read them); a test or tool that asks `assertIdFree` can tell whether an id exists in another organization (needs a guessable uuid; one organization per server today); the headless `serve.ts` doesn't run in strict mode.
 
 **Phase 4: open source readiness**
 - Prebuilt multi-arch images on GHCR (CI), a compose file that pulls the image, versioned tags.

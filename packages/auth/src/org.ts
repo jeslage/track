@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   type Actor,
   assertCan,
+  can,
   isRole,
   permissionsForRole,
   type Role,
@@ -114,6 +115,14 @@ export function createInvitation(input: { email: string; role: Role }, actor: Ac
   return db.transaction((tx) => {
     if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get())
       throw new TrackError("There is already an account with that email.");
+    // A new link replaces the earlier one for that address, but not somebody else's (unless you manage members).
+    const earlier = tx
+      .select()
+      .from(invitation)
+      .where(and(eq(invitation.email, email), eq(invitation.status, "pending")))
+      .all();
+    if (earlier.some((i) => i.inviterId !== membership.userId) && !can(actor, "member:manage"))
+      throw new TrackError("Somebody else already invited that address.");
     tx.update(invitation)
       .set({ status: "canceled" })
       .where(and(eq(invitation.email, email), eq(invitation.status, "pending")))
@@ -133,11 +142,20 @@ export function createInvitation(input: { email: string; role: Role }, actor: Ac
   });
 }
 
-export function listInvitations(db: Db = getDb()): Invitation[] {
+/** Open invitations: the ones the actor made, or all of them for someone who manages members (the owner). */
+export function listInvitations(actor: Actor, db: Db = getDb()): Invitation[] {
+  assertCan(actor, "member:invite");
+  const all = can(actor, "member:manage");
   return db
     .select()
     .from(invitation)
-    .where(and(eq(invitation.status, "pending"), gt(invitation.expiresAt, new Date())))
+    .where(
+      and(
+        eq(invitation.status, "pending"),
+        gt(invitation.expiresAt, new Date()),
+        all || actor.userId === null ? undefined : eq(invitation.inviterId, actor.userId),
+      ),
+    )
     .orderBy(asc(invitation.createdAt))
     .all();
 }
@@ -156,7 +174,14 @@ export function cancelInvitation(id: string, actor: Actor, db: Db = getDb()) {
   assertCan(actor, "member:invite");
   db.update(invitation)
     .set({ status: "canceled" })
-    .where(and(eq(invitation.id, id), eq(invitation.status, "pending")))
+    .where(
+      and(
+        eq(invitation.id, id),
+        eq(invitation.status, "pending"),
+        // your own, or anyone's if you manage members
+        can(actor, "member:manage") || actor.userId === null ? undefined : eq(invitation.inviterId, actor.userId),
+      ),
+    )
     .run();
 }
 

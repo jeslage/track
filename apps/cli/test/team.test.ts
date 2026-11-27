@@ -249,3 +249,9 @@ test("a database stays with its account, and a removed member's device is cut of
   expect(cut.code).toBe(1);
   expect(cut.json.error).toContain("track login");
 });
+
+test("after a logout the device is under nobody's rules any more", async () => {
+  expect((await A("project", "add", "Still refused", "--no-link", "-y")).code).toBe(1); // still a member by its cache
+  expect((await A("logout")).code).toBe(0);
+  expect((await A("project", "add", "Mine again", "--no-link", "-y")).code).toBe(0);
+});

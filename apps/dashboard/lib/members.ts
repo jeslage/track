@@ -17,7 +17,7 @@ export function getMembersView(actor: Actor): { members: MemberView[]; invitatio
       role: m.role,
       you: m.userId === actor.userId,
     })),
-    invitations: listInvitations().map((i) => ({
+    invitations: listInvitations(actor).map((i) => ({
       id: i.id,
       email: i.email,
       role: (i.role ?? "member") as Role,

@@ -171,6 +171,7 @@ export function restoreEntry(id: string, actor?: Actor): Entry {
   const db = getDb();
   const current = ownEntry(id, who, "That entry doesn't exist.", { deleted: "maybe" });
   if (!current.deletedAt) return current;
+  if (!getProject(current.projectId, who)) throw new TrackError("That entry's project isn't yours any more.");
   const running = current.endedAt ? undefined : runningEntry(who);
   if (running) throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`);
   return updateRow(entries, id, { deletedAt: null }, db);

@@ -71,6 +71,9 @@ export function linkActor(): Actor | undefined {
 /** The account this database syncs as (set by the first sync), or undefined. */
 export const linkedUserId = (): string | undefined => getMeta(KEYS.user);
 
+/** Forgets the cached role and projects (after a logout: this device is no longer under a server's rules). */
+export const forgetLinkScope = () => deleteMeta(KEYS.scope);
+
 /** The role the server gave this person (owner, admin, project_owner, member), if it has roles. */
 export function linkRole(): string | null {
   const raw = getMeta(KEYS.scope);

@@ -5,6 +5,7 @@ import {
   type ClientRow,
   canSee,
   type EntryRow,
+  FUTURE_TOLERANCE_MS,
   type ProjectRow,
   type PullResponse,
   type PushResult,
@@ -22,7 +23,7 @@ import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
 import { nextProjectNumber } from "./projects";
 import { projectScope, visibleProjectIds } from "./scope";
-import { claimLocalRows, putRow, syncRole } from "./store";
+import { claimLocalRows, putRow, renumber, syncRole } from "./store";
 
 // What a sync server does with the database. The rules themselves are pure and live in @track/sync; this is the
 // part that reads and writes. All of it needs `useSyncRole({ kind: "server", ... })`, because every row it stores
@@ -249,8 +250,16 @@ const numberFree = (db: Db, clientId: string | null, number: number, exceptId: s
  * project keeps its number when it is free for its client, otherwise it gets the next one. Answers with the server's
  * row for every uploaded row.
  */
-export function pushCatalog(actor: SyncActor, rows: { clients: ClientRow[]; projects: ProjectRow[] }): CatalogResponse {
+export function pushCatalog(
+  actor: SyncActor,
+  uploaded: { clients: ClientRow[]; projects: ProjectRow[] },
+): CatalogResponse {
   assertServer();
+  // A clock far ahead would win every later edit of the row: like entries, such a time counts as now.
+  const horizon = Date.now() + FUTURE_TOLERANCE_MS;
+  const sane = <T extends { updatedAt: string }>(row: T): T =>
+    Date.parse(row.updatedAt) > horizon ? { ...row, updatedAt: new Date().toISOString() } : row;
+  const rows = { clients: uploaded.clients.map(sane), projects: uploaded.projects.map(sane) };
   const owner = { orgId: actor.orgId, serverSeq: null };
   const who = coreActorOf(actor);
   const visible = visibleProjectIds(who);
@@ -292,10 +301,21 @@ export function pushCatalog(actor: SyncActor, rows: { clients: ClientRow[]; proj
       else if (action.kind === "match" || !newer(local, stored)) allowed = seesProject(stored.id);
       else {
         const deleting = local.deletedAt !== null && stored.deletedAt === null;
+        const restoring = local.deletedAt === null && stored.deletedAt !== null;
+        const renaming = local.deletedAt === null && local.name.trim().toLowerCase() !== stored.name.toLowerCase();
         allowed =
           seesProject(stored.id) &&
           can(who, "project:update", { projectId: stored.id }) &&
-          (!deleting || can(who, "project:delete"));
+          (!deleting || can(who, "project:delete")) &&
+          (!restoring || can(who, "project:delete")) && // bringing back a deleted project is as big as deleting it
+          // names are unique across the organization, as in `updateProject`
+          !(
+            renaming &&
+            serverProjects.some(
+              (p) =>
+                p.id !== stored.id && p.deletedAt === null && p.name.toLowerCase() === local.name.trim().toLowerCase(),
+            )
+          );
       }
       // A project can't go under a client the server doesn't have (one that was refused above, say).
       if (allowed && clientId !== null && !clientExists(clientId)) allowed = false;
@@ -321,6 +341,8 @@ export function pushCatalog(actor: SyncActor, rows: { clients: ClientRow[]; proj
           localId: local.id,
           row: putRow(projects, { ...local, ...owner, clientId, number }, tx),
         });
+        // Its members get the clients of their projects only: a client it just moved to has to be sent to them again.
+        if (clientId !== null && clientId !== stored.clientId) renumber(clients, eq(clients.id, clientId), tx);
         continue;
       }
       assertIdFree(tx, projects, action.serverId);

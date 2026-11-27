@@ -83,7 +83,7 @@ test("an expired or canceled invitation is as good as none", async () => {
   const second = invite("again@example.com"); // a new link replaces the earlier one
   expect(org.pendingInvitation(first.id)).toBeUndefined();
   expect(org.pendingInvitation(second.id)).toBeDefined();
-  expect(org.listInvitations().map((i) => i.id)).toContain(second.id);
+  expect(org.listInvitations(ownerActor).map((i) => i.id)).toContain(second.id);
 });
 
 test("who may invite whom", async () => {
@@ -178,4 +178,30 @@ test("promoting a member to admin sends them every project again, though their c
   } finally {
     core.useSyncRole({ kind: "client" });
   }
+});
+
+test("an admin sees, cancels and replaces only their own invitations, not the owner's", () => {
+  const adminUser = org.listMembers().find((m) => m.email === "admin@example.com") as MemberRow;
+  // (demoted to member by an earlier test, so give them the invite right again as an admin)
+  org.changeRole(adminUser.userId, "admin", ownerActor);
+  const admin = org.actorFor(adminUser.userId) as Actor;
+  const ownersInvite = invite("owners-guest@example.com", "project_owner");
+  const adminsInvite = invite("admins-guest@example.com", "member", admin);
+
+  const adminSees = org.listInvitations(admin).map((i) => i.id);
+  expect(adminSees).toContain(adminsInvite.id);
+  expect(adminSees).not.toContain(ownersInvite.id);
+  expect(org.listInvitations(ownerActor).map((i) => i.id)).toEqual(
+    expect.arrayContaining([ownersInvite.id, adminsInvite.id]),
+  );
+
+  org.cancelInvitation(ownersInvite.id, admin); // not theirs: nothing happens
+  expect(org.pendingInvitation(ownersInvite.id)).toBeDefined();
+  expect(() => invite("owners-guest@example.com", "member", admin)).toThrow(/already invited/);
+  expect(org.pendingInvitation(ownersInvite.id)).toBeDefined();
+
+  org.cancelInvitation(adminsInvite.id, admin);
+  expect(org.pendingInvitation(adminsInvite.id)).toBeUndefined();
+  const replaced = invite("owners-guest@example.com", "member"); // the owner may replace anybody's
+  expect(org.pendingInvitation(replaced.id)).toBeDefined();
 });

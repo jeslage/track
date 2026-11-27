@@ -1,17 +1,15 @@
 import { clients, entries, getDb, member, projectMembers, projects, user } from "@track/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { TrackError } from "./errors";
 import { getProject } from "./projects";
 import { orgWide } from "./scope";
-import { syncRole, updateRow, updateWhere } from "./store";
-
-export type ProjectRole = "lead" | "member";
+import { renumber, syncRole } from "./store";
 
 /**
- * Makes a server send somebody rows again that their pull cursor is already past: it touches the projects, their
- * clients and the person's entries on them (an edit that changes nothing but the row's number). Without this a person
- * assigned to an existing project would never receive it. A client never needs it, so it does nothing there.
+ * Makes a server send somebody rows again that their pull cursor is already past: it renumbers the projects, their
+ * clients and the person's entries on them (not an edit: `updated_at` stays, so offline edits still win). A client
+ * never needs it, so it does nothing there.
  */
 export function redeliver(userId: string, projectIds: string[] | "all", db = getDb()) {
   if (syncRole().kind !== "server") return;
@@ -21,20 +19,23 @@ export function redeliver(userId: string, projectIds: string[] | "all", db = get
       .from(projects)
       .where(projectIds === "all" ? undefined : inArray(projects.id, projectIds))
       .all();
-    const clientIds = new Set(rows.map((r) => r.clientId).filter((id): id is string => id !== null));
-    for (const id of clientIds) updateRow(clients, id, {}, tx);
-    for (const { id } of rows) {
-      updateRow(projects, id, {}, tx);
-      updateWhere(entries, and(eq(entries.projectId, id), eq(entries.userId, userId)) as never, {}, tx);
+    const clientIds = [...new Set(rows.map((r) => r.clientId).filter((id): id is string => id !== null))];
+    if (clientIds.length) renumber(clients, inArray(clients.id, clientIds), tx);
+    if (rows.length) {
+      const ids = rows.map((r) => r.id);
+      renumber(projects, inArray(projects.id, ids), tx);
+      renumber(entries, and(inArray(entries.projectId, ids), eq(entries.userId, userId)) as SQL, tx);
     }
   });
 }
 
+export type ProjectRole = "lead" | "member";
+
 /** Puts a member on a project (as its lead or an ordinary member), or changes their role there. Server data. */
 export function assignProject(projectId: string, userId: string, role: ProjectRole = "member", actor?: Actor) {
   const who = assertCan(actor, "project:assign", { projectId });
-  if (!getProject(projectId, orgWide(who)) || !getProject(projectId, who))
-    throw new TrackError("That project doesn't exist.");
+  const project = getProject(projectId, orgWide(who));
+  if (!project || project.deletedAt || !getProject(projectId, who)) throw new TrackError("That project doesn't exist.");
   const person = getDb()
     .select()
     .from(member)
@@ -46,12 +47,18 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
     )
     .get();
   if (!person) throw new TrackError("That person isn't a member.");
-  getDb()
-    .insert(projectMembers)
-    .values({ projectId, userId, role })
-    .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role } })
-    .run();
-  redeliver(userId, [projectId]);
+  getDb().transaction((tx) => {
+    const before = tx
+      .select({ role: projectMembers.role })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+      .get();
+    tx.insert(projectMembers)
+      .values({ projectId, userId, role })
+      .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role } })
+      .run();
+    if (!before) redeliver(userId, [projectId], tx); // a role change sends nothing new
+  });
 }
 
 /** Takes a member off a project. Their entries stay; their devices stop receiving the project. */

@@ -107,6 +107,20 @@ export function updateWhere<T extends SyncedTable>(table: T, where: SQL, set: Pa
   for (const { id } of db.select({ id: t.id }).from(t).where(where).all()) updateRow(table, id, set, db);
 }
 
+/**
+ * Sends a row to devices again without editing it: a new number (a pull cursor that is past it will fetch it) and the
+ * same `updated_at`, so an offline edit made on a device before this still counts as newer. Server role only.
+ */
+export function renumber(table: SyncedTable, where: SQL, db: Db = getDb()) {
+  if (state.role.kind !== "server") return;
+  const t = asEntries(table);
+  for (const { id } of db.select({ id: t.id }).from(t).where(where).all())
+    db.update(t)
+      .set({ serverSeq: nextSeq(db), updatedAt: sql`${t.updatedAt}` })
+      .where(eq(t.id, id))
+      .run();
+}
+
 /** Soft delete: sets `deleted_at` (also the tombstone that sync sends). */
 export function softDelete(table: SyncedTable, id: string, at: string = now(), db: Db = getDb()) {
   updateRow(table, id, { deletedAt: at }, db);

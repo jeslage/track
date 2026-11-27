@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { log } from "@clack/prompts";
-import { pendingCount, resetSync } from "@track/core";
+import { forgetLinkScope, pendingCount, resetSync } from "@track/core";
 import { signOut } from "@track/sync";
 import { defineCommand } from "citty";
 import pkg from "../../package.json";
@@ -21,6 +21,7 @@ export default defineCommand({
       ? await signOut({ url: link.url, token: link.token, userAgent: `track/${pkg.version} (${hostname()})` })
       : false;
     const had = removeLink();
+    forgetLinkScope(); // not under the server's rules any more
     if (args.reset) {
       resetSync();
       log.success(`Logged out and forgot the server. ${pendingCount()} items will be uploaded to the next one.`);

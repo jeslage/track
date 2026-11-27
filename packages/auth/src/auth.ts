@@ -4,7 +4,7 @@ import { account, type Db, deviceCode, getDb, session, user, verification } from
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { asc, count } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
 
 export type AuthOptions = {
@@ -113,7 +113,12 @@ export function createAuth(options: AuthOptions) {
           after: async (created, ctx) => {
             if (userCount(db) === 1) return void (await options.onOwnerCreated?.(created.id));
             const invited = invitationFor(ctx?.headers, created.email);
-            if (invited) acceptInvitation(invited.id, created.id, db);
+            // The invitation was canceled or replaced since the gate: an account that is no member could never be
+            // removed or re-invited, so it is not kept.
+            if (!invited || !acceptInvitation(invited.id, created.id, db)) {
+              db.delete(user).where(eq(user.id, created.id)).run();
+              throw new APIError("FORBIDDEN", { message: "That invitation is no longer valid." });
+            }
           },
         },
       },

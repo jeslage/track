@@ -1,9 +1,10 @@
 import { type Client, clients, entries, getDb, type Project, projectMembers, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
+import { redeliver } from "./assignments";
 import { normalizeTags, TrackError } from "./errors";
 import { entryScope, orgWide, projectScope } from "./scope";
-import { insertRow, softDelete, updateRow, updateWhere } from "./store";
+import { insertRow, renumber, softDelete, updateRow, updateWhere } from "./store";
 
 export type ProjectWithClient = Project & { client: Client | null };
 
@@ -116,7 +117,7 @@ function checkedProjectName(name: string, actor: Actor, exceptProjectId?: string
   const trimmed = name.trim();
   if (!trimmed) throw new TrackError("Enter a name.");
   const clash = findProjectByName(trimmed, orgWide(actor)); // names are unique across the organization
-  if (clash && clash.id !== exceptProjectId) throw new TrackError(`Project '${clash.name}' already exists.`);
+  if (clash && clash.id !== exceptProjectId) throw new TrackError(`A project called '${trimmed}' already exists.`); // never the stored name: it may be one this person can't see
   return trimmed;
 }
 
@@ -164,23 +165,26 @@ export function createProject(
   const name = checkedProjectName(input.name, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId, who);
-  const project = insertRow(
-    projects,
-    {
-      name,
-      number: nextProjectNumber(input.clientId ?? null, who.userId !== null ? who.orgId : null),
-      slug: input.slug ?? null,
-      clientId: input.clientId ?? null,
-      tags: normalizeTags(input.tags),
-      plannedMinutes,
-    },
-    undefined,
-    who,
-  );
-  // Whoever can't reach every project anyway leads the one they made (owners and admins need no row).
-  if (who.userId !== null && who.assigned !== "all")
-    getDb().insert(projectMembers).values({ projectId: project.id, userId: who.userId, role: "lead" }).run();
-  return project;
+  return getDb().transaction((tx) => {
+    const project = insertRow(
+      projects,
+      {
+        name,
+        number: nextProjectNumber(input.clientId ?? null, who.userId !== null ? who.orgId : null),
+        slug: input.slug ?? null,
+        clientId: input.clientId ?? null,
+        tags: normalizeTags(input.tags),
+        plannedMinutes,
+      },
+      tx,
+      who,
+    );
+    // Whoever can't reach every project anyway leads the one they made (owners and admins need no row), in the same
+    // transaction so a pull can't see the project before its lead.
+    if (who.userId !== null && who.assigned !== "all")
+      tx.insert(projectMembers).values({ projectId: project.id, userId: who.userId, role: "lead" }).run();
+    return project;
+  });
 }
 
 export function updateProject(
@@ -202,7 +206,10 @@ export function updateProject(
   const values = moved
     ? { ...set, number: nextProjectNumber(set.clientId ?? null, who.userId !== null ? who.orgId : null) }
     : set;
-  return updateRow(projects, id, values, db);
+  const updated = updateRow(projects, id, values, db);
+  // The project's members only get the clients of their projects, so the new client has to be sent to them again.
+  if (moved && set.clientId) renumber(clients, eq(clients.id, set.clientId), db);
+  return updated;
 }
 
 /** Idempotent. Throws if the link isn't there afterwards (e.g. a stale unique index on `path` swallowed the insert). */
@@ -266,5 +273,13 @@ export function mergeProjects(from: string, into: string, actor?: Actor) {
       tx.insert(projectPaths).values({ projectId: into, path }).onConflictDoNothing().run();
     tx.delete(projectPaths).where(eq(projectPaths.projectId, from)).run();
     softDelete(projects, from, undefined, tx);
+    // People who worked on `from` now have their entries on `into`: they have to be on it to get them.
+    for (const t of tx.select().from(projectMembers).where(eq(projectMembers.projectId, from)).all()) {
+      tx.insert(projectMembers)
+        .values({ projectId: into, userId: t.userId, role: "member" })
+        .onConflictDoNothing()
+        .run();
+      redeliver(t.userId, [into], tx);
+    }
   });
 }

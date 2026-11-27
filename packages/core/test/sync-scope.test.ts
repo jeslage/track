@@ -252,7 +252,11 @@ test("assigning needs the right on that project, and a real member of the organi
   expect(() => assignProject(site.id, "bob", "member", core("ann"))).toThrow(/permission/);
   expect(() => assignProject(app.id, "bob", "member", core("pat"))).toThrow(/permission|doesn't exist/);
   expect(() => assignProject(site.id, "ghost", "member", owner)).toThrow(/isn't a member/);
-  const mine = db.select().from(projects).where(eq(projects.name, "Pat project")).get() as { id: string };
+  // "Pat project" was deleted above, and nobody can be put on a deleted project
+  const gone = db.select().from(projects).where(eq(projects.name, "Pat project")).get() as { id: string };
+  expect(() => assignProject(gone.id, "bob", "member", owner)).toThrow(/doesn't exist/);
+  pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Pat second")] });
+  const mine = db.select().from(projects).where(eq(projects.name, "Pat second")).get() as { id: string };
   assignProject(mine.id, "bob", "member", core("pat")); // a lead assigns on their own project
   expect(
     projectTeam(mine.id)
@@ -299,4 +303,92 @@ test("entries on a project the member lost don't crowd the visible ones out of a
     if (!p.hasMore) break;
   }
   expect(all).toEqual(["project", "entry"]);
+});
+
+// ---- fixes from the independent review ----
+
+test("a lead's catalog edit can't pin a far-future time, bring back a deleted project, or take another's name", () => {
+  const mine = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Led by pat")] }).projects[0]
+    ?.row as ProjectRow;
+  const pat = sync("pat"); // now it leads the project
+  const future = new Date(Date.now() + 365 * 86_400_000).toISOString();
+  const stored = pushCatalog(pat, { clients: [], projects: [{ ...mine, tags: ["x"], updatedAt: future }] });
+  expect(Date.parse(stored.projects[0]?.row.updatedAt as string)).toBeLessThan(Date.now() + 6 * 60_000);
+
+  const rename = pushCatalog(pat, {
+    clients: [],
+    projects: [{ ...mine, name: "App", updatedAt: new Date(Date.now() + 1000).toISOString() }],
+  });
+  expect(rename.rejected?.map((r) => r.table)).toEqual(["project"]); // "App" belongs to another project
+
+  removeProject_(mine.id);
+  const restore = pushCatalog(pat, {
+    clients: [],
+    projects: [{ ...mine, deletedAt: null, updatedAt: new Date(Date.now() + 2000).toISOString() }],
+  });
+  expect(restore.rejected?.length).toBe(1);
+  expect(db.select().from(projects).where(eq(projects.id, mine.id)).get()?.deletedAt).not.toBeNull();
+});
+function removeProject_(id: string) {
+  const { removeProject } = require("../src/projects") as typeof import("../src/projects");
+  removeProject(id, { withEntries: true }, owner);
+}
+
+test("moving a project to another client sends that client to the project's members", () => {
+  const beta = createClient({ name: "Beta", code: "BE" }, owner);
+  const mover = createProject({ name: "Mover" }, owner);
+  assignProject(mover.id, "ann", "member", owner);
+  const cursor = pull("ann").nextSince;
+  updateProject(mover.id, { clientId: beta.id }, owner);
+  const names_ = names(pull("ann", cursor));
+  expect(names_).toContain("client:Beta");
+  expect(names_).toContain("project:Mover");
+});
+
+test("sending rows again is not an edit: an offline edit made before it still wins", () => {
+  const p = createProject({ name: "Redeliver" }, owner);
+  const e = insertRow(entries, { projectId: p.id, startedAt: at(0), endedAt: at(5), userId: "bob" }, undefined, owner);
+  const before = db.select().from(entries).where(eq(entries.id, e.id)).get();
+  assignProject(p.id, "bob", "member", owner);
+  assignProject(p.id, "bob", "lead", owner); // a role change
+  const after = db.select().from(entries).where(eq(entries.id, e.id)).get();
+  expect(after?.updatedAt).toBe(before?.updatedAt);
+  expect(after?.serverSeq).toBeGreaterThan(before?.serverSeq as number); // but it was sent again
+  const projectAfter = db.select().from(projects).where(eq(projects.id, p.id)).get();
+  expect(projectAfter?.updatedAt).toBe(p.updatedAt);
+});
+
+test("an error about a name that exists never tells a project's real name to somebody who can't see it", () => {
+  const hidden = createProject({ name: "Secret Merger" }, owner);
+  const key = `${"INT"}-${hidden.number}`;
+  const attempt = () => createProject({ name: key }, core("pat"));
+  expect(attempt).toThrow(/already exists/);
+  expect(attempt).not.toThrow(/Secret Merger/);
+});
+
+test("merging projects gives the people on the old one the new one, so they keep their entries", () => {
+  const { mergeProjects } = require("../src/projects") as typeof import("../src/projects");
+  const from = createProject({ name: "Merge from" }, owner);
+  const into = createProject({ name: "Merge into" }, owner);
+  assignProject(from.id, "cy", "member", owner);
+  insertRow(entries, { projectId: from.id, startedAt: at(10), endedAt: at(20), userId: "cy" }, undefined, owner);
+  const cursor = pull("cy").nextSince;
+  mergeProjects(from.id, into.id, owner);
+  const after = pull("cy", cursor);
+  expect(names(after)).toContain("project:Merge into");
+  expect(names(after)).toContain(`entry:${into.id}`);
+});
+
+test("a lead moving their project to another client through the catalog sends that client to its members", () => {
+  const gamma = createClient({ name: "Gamma", code: "GA" }, owner);
+  const made = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Move me")] }).projects[0]
+    ?.row as ProjectRow;
+  assignProject(made.id, "cy", "member", owner);
+  const cursor = pull("cy").nextSince;
+  const moved = pushCatalog(sync("pat"), {
+    clients: [],
+    projects: [{ ...made, clientId: gamma.id, updatedAt: new Date(Date.now() + 1000).toISOString() }],
+  });
+  expect(moved.rejected).toEqual([]);
+  expect(names(pull("cy", cursor))).toContain("client:Gamma");
 });
