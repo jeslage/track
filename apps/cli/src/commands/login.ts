@@ -6,7 +6,7 @@ import { defineCommand } from "citty";
 import pc from "picocolors";
 import pkg from "../../package.json";
 import { openBrowser } from "../lib/browser";
-import { normalizeUrl, type ServerLink, transportFor, writeLink } from "../lib/server-link";
+import { isInsecure, normalizeUrl, type ServerLink, transportFor, writeLink } from "../lib/server-link";
 import { describeSummary, explain, runSync } from "../lib/sync";
 import { fail, guard, orFail, task } from "../lib/ui";
 
@@ -22,7 +22,8 @@ async function viaBrowser(url: string): Promise<string> {
       userAgent,
       onCode: (code) => {
         log.step(`Open ${pc.bold(code.verificationUri)} and enter the code ${pc.bold(code.userCode)}`);
-        if (openBrowser(code.verificationUriComplete)) log.info("Opening it in your browser…");
+        // The page without the code: you type it, so a code can't be slipped in through a link.
+        if (openBrowser(code.verificationUri)) log.info("Opening it in your browser…");
         s.start("Waiting for you to approve it");
       },
     });
@@ -54,6 +55,10 @@ export default defineCommand({
         ? fail("The server address is needed. Pass it, or run without --yes to be asked.")
         : guard(await text({ message: "Server address", placeholder: "https://track.example.com" })));
     const url = orFail(() => normalizeUrl(address));
+    if (isInsecure(url))
+      log.warn(
+        "This address isn't encrypted (http): your login and your data would travel in clear text. Use https if you can.",
+      );
 
     let token = args.token?.trim();
     if (!token) {

@@ -14,15 +14,14 @@ import { type DeviceCodeForm, deviceCodeForm } from "@/lib/schemas";
 type State = { step: "ask" } | { step: "done"; approved: boolean } | { step: "error"; message: string };
 
 /**
- * Where a `track login` ends: the terminal shows a code, the owner opens this page (the CLI can open it with the code
- * filled in), and approves or denies. Approving gives that machine a login of its own, which can be revoked on the
- * devices page.
+ * Where a `track login` ends: the terminal shows a code, the owner opens this page, types that code, and approves or
+ * denies. Approving gives that machine a login of its own, which can be revoked on the devices page.
  */
-export function DeviceApproval({ initialCode }: { initialCode: string }) {
+export function DeviceApproval() {
   const [state, setState] = useState<State>({ step: "ask" });
   const form = useForm<DeviceCodeForm>({
     resolver: zodResolver(deviceCodeForm) as never,
-    defaultValues: { code: initialCode },
+    defaultValues: { code: "" },
   });
 
   async function answer(approve: boolean) {
@@ -54,8 +53,8 @@ export function DeviceApproval({ initialCode }: { initialCode: string }) {
       <CardHeader>
         <CardTitle>Approve a login</CardTitle>
         <CardDescription>
-          A `track login` on one of your machines is waiting. Check that the code below is the one it shows, and only
-          approve if you started that login yourself.
+          Type the code your terminal shows for the `track login` you just started. It is never filled in for you: a
+          link from someone else could carry their code, and approving it would log their machine in as you.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -69,7 +68,7 @@ export function DeviceApproval({ initialCode }: { initialCode: string }) {
                 id="device-code"
                 className="font-mono tracking-widest uppercase"
                 autoComplete="off"
-                autoFocus={!initialCode}
+                autoFocus
                 aria-invalid={fieldState.invalid}
                 {...field}
               />

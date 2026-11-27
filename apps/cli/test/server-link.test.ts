@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "track-link-"));
 process.env.TRACK_CONFIG = join(dir, "nested", "server.json");
-const { normalizeUrl, readLink, removeLink, writeLink } = await import("../src/lib/server-link");
+const { isInsecure, normalizeUrl, readLink, removeLink, writeLink } = await import("../src/lib/server-link");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test("addresses are normalized, and anything else is refused", () => {
@@ -38,4 +38,12 @@ test("a damaged file says what to do", async () => {
   expect(() => readLink()).toThrow("track login");
   await Bun.write(process.env.TRACK_CONFIG as string, JSON.stringify({ url: 5 }));
   expect(() => readLink()).toThrow("damaged");
+});
+
+test("only an http address that isn't this machine is called insecure", () => {
+  expect(isInsecure("http://track.example.com")).toBe(true);
+  expect(isInsecure("http://192.168.1.10:3000")).toBe(true);
+  expect(isInsecure("https://track.example.com")).toBe(false);
+  expect(isInsecure("http://localhost:3001")).toBe(false);
+  expect(isInsecure("http://127.0.0.1:3001")).toBe(false);
 });

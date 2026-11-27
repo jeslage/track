@@ -176,6 +176,8 @@ export type SignInForm = z.infer<typeof signInForm>;
 
 /** The first sign-up, which makes the owner (Better Auth needs at least 8 characters). */
 export const setupForm = signInForm.extend({
+  /** From the server's log; only asked for on a server other people can reach. */
+  setupCode: z.string().trim().max(200).optional(),
   name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
   password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
 });

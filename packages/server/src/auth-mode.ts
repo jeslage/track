@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { type AuthOptions, createAuth, ownerId } from "@track/auth";
 import { adoptEntries, claimLocalRows, useSyncRole } from "@track/core";
 import type { AuthConfig } from "./config";
 import { sessionAuthenticator } from "./handler";
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 /**
  * Starts accounts mode in this process: creates the auth instance, and makes the process a sync server whose one
@@ -19,13 +22,14 @@ export function startAuthMode(
     adoptEntries(id, formerUsers);
     claimLocalRows();
   };
-  const auth = createAuth({
-    ...config,
-    ...extra,
-    onOwnerCreated: becomeOwner,
-  });
   const existing = ownerId();
+  // Until there is an owner, the first account is up for grabs by whoever gets there first. On a server other people can
+  // reach, creating it needs a code that only whoever runs the server can read (its log, or TRACK_SETUP_CODE).
+  const reachable = !LOOPBACK.has(new URL(config.baseUrl).hostname);
+  const setupCode = existing || !reachable ? undefined : (config.setupCode ?? randomBytes(9).toString("base64url"));
+  if (setupCode) console.log(`[track] Setup code for creating the first account: ${setupCode}`);
+  const auth = createAuth({ ...config, ...extra, setupCode, onOwnerCreated: becomeOwner });
   if (existing) becomeOwner(existing);
   else useSyncRole({ kind: "server", userId: null, orgId: null });
-  return { auth, authenticate: sessionAuthenticator(auth) };
+  return { auth, authenticate: sessionAuthenticator(auth), setupCode };
 }

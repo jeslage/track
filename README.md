@@ -104,10 +104,10 @@ Today a server belongs to **one person** (several devices). Invitations, organiz
 
 ### Two ways to run a server
 
-- **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
+- **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
 - **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; this is what the Docker setup below uses. The dashboard's pages have no login in this mode, so keep them private.
 
-Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` (the header your proxy puts the client's address in, e.g. `x-forwarded-for`) so the login's rate limit sees real addresses.
+Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) is shared by everyone: it can't be walked around, but anyone can use it up.
 
 ```sh
 cd apps/dashboard && bun --bun next build
@@ -140,7 +140,7 @@ track sync                           # sync now (also: --json)
 track logout                         # stop syncing and end this device's login; --reset also forgets the server
 ```
 
-With accounts, `track login` prints a code and the address to open (it opens your browser for you where it can). Check that the code matches and approve it; the terminal carries on by itself. Each login is a device named after the machine, valid for about 180 days and renewed while you use it. End one any time under **Devices** in the dashboard (the machine then says its login was revoked, in `track status` and `track whoami`, and stops trying until you log in again). `--token` still works for token servers.
+With accounts, `track login` prints a code and the address to open (it opens that page in your browser where it can). **Type the code your terminal shows** and approve it; the terminal carries on by itself. The code is never filled in from a link, so nobody can send you a link that approves their machine. An `http://` address (other than this machine) gets a warning: the login would travel unencrypted. Each login is a device named after the machine, valid for about 180 days and renewed while you use it. End one any time under **Devices** in the dashboard (the machine then says its login was revoked, in `track status` and `track whoami`, and stops trying until you log in again). `--token` still works for token servers.
 
 After `login`, every command that changes something (`start`, `stop`, `edit`, `project add`, …) syncs in the background, without waiting and without printing anything. Turn that off with `TRACK_AUTO_SYNC=0` and run `track sync` yourself. Offline is fine: changes wait and go out with the next sync.
 
@@ -173,6 +173,7 @@ All optional, set as environment variables.
 | `BETTER_AUTH_URL` | unset | **Server with accounts:** the public address, e.g. `https://track.example.com` |
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
 | `TRACK_TRUSTED_ORIGINS` | unset | **Server with accounts:** more addresses allowed to call the login endpoints, comma separated |
+| `TRACK_SETUP_CODE` | random | **Server with accounts:** the code the first account needs on a server others can reach (otherwise a random one is printed in the log) |
 | `TRACK_NO_BROWSER` | unset | `1`: `track login` only prints the address, it doesn't open a browser |
 | `TRACK_SERVER_TOKEN` | unset | **Server, simple mode:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |

@@ -1,7 +1,7 @@
 import { userCount } from "@track/auth";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
-import { accountsEnabled } from "@/lib/auth-mode";
+import { accountsEnabled, authMode } from "@/lib/auth-mode";
 import { safeNext } from "@/lib/next-path";
 import { currentSession } from "@/lib/session";
 
@@ -14,7 +14,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (await currentSession()) redirect(next);
   return (
     <main className="grid min-h-svh place-items-center p-4">
-      <LoginForm mode={userCount() === 0 ? "setup" : "signin"} next={next} />
+      <LoginForm
+        mode={userCount() === 0 ? "setup" : "signin"}
+        next={next}
+        needsSetupCode={userCount() === 0 && authMode().setupCode !== undefined}
+      />
     </main>
   );
 }

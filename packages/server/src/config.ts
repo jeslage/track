@@ -33,6 +33,8 @@ export type AuthConfig = {
   /** The header the reverse proxy puts the client's address in, for rate limiting (e.g. `x-forwarded-for`). */
   ipHeader?: string;
   trustedOrigins?: string[];
+  /** The code the first account needs; a random one is made (and shown in the log) when this is unset. */
+  setupCode?: string;
 };
 
 export const MIN_SECRET_LENGTH = 32;
@@ -82,6 +84,7 @@ export function serverModeFromEnv(env: Record<string, string | undefined> = proc
         baseUrl: url.replace(/\/+$/, ""),
         ipHeader: env.TRACK_TRUSTED_IP_HEADER?.trim() || undefined,
         trustedOrigins: origins?.length ? origins : undefined,
+        setupCode: env.TRACK_SETUP_CODE?.trim() || undefined,
       },
       formerUsers: [null, env.TRACK_SERVER_USER?.trim() || "owner"],
     };

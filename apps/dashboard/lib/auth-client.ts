@@ -3,12 +3,15 @@
 
 export type AuthResult = { ok: true } | { ok: false; error: string };
 
-async function call(path: string, init: { json?: unknown } = {}): Promise<AuthResult> {
+async function call(
+  path: string,
+  init: { json?: unknown; headers?: Record<string, string> } = {},
+): Promise<AuthResult> {
   let response: Response;
   try {
     response = await fetch(`/api/auth${path}`, {
       method: init.json === undefined ? "GET" : "POST",
-      headers: init.json === undefined ? undefined : { "content-type": "application/json" },
+      headers: init.json === undefined ? init.headers : { "content-type": "application/json", ...init.headers },
       body: init.json === undefined ? undefined : JSON.stringify(init.json),
       credentials: "same-origin",
     });
@@ -26,8 +29,12 @@ async function call(path: string, init: { json?: unknown } = {}): Promise<AuthRe
   };
 }
 
-export const signUp = (name: string, email: string, password: string) =>
-  call("/sign-up/email", { json: { name, email, password } });
+/** `setupCode` is the code from the server's log, which a server other people can reach wants for the first account. */
+export const signUp = (name: string, email: string, password: string, setupCode?: string) =>
+  call("/sign-up/email", {
+    json: { name, email, password },
+    headers: setupCode ? { "x-track-setup-code": setupCode } : undefined,
+  });
 export const signIn = (email: string, password: string) => call("/sign-in/email", { json: { email, password } });
 export const signOut = () => call("/sign-out", { json: {} });
 

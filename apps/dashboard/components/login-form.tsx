@@ -16,19 +16,30 @@ import { type SetupForm, type SignInForm, setupForm, signInForm } from "@/lib/sc
  * The login page's form. `setup` is the very first visit: it makes the owner account (nobody else can register
  * afterwards); otherwise it signs in. Both go back to `next` on success.
  */
-export function LoginForm({ mode, next }: { mode: "signin" | "setup"; next: string }) {
+export function LoginForm({
+  mode,
+  next,
+  needsSetupCode = false,
+}: {
+  mode: "signin" | "setup";
+  next: string;
+  /** The server wants the code from its log before it makes the first account. */
+  needsSetupCode?: boolean;
+}) {
   const router = useRouter();
   const setup = mode === "setup";
   const [error, setError] = useState<string | null>(null);
   const form = useForm<SetupForm>({
     resolver: zodResolver(setup ? setupForm : signInForm) as never,
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: "", password: "", setupCode: "" },
   });
 
   async function submit(values: SetupForm | SignInForm) {
     setError(null);
+    const code = (values as SetupForm).setupCode?.trim();
+    if (setup && needsSetupCode && !code) return setError("Enter the setup code from the server's log.");
     const result = setup
-      ? await signUp((values as SetupForm).name, values.email, values.password)
+      ? await signUp((values as SetupForm).name, values.email, values.password, code)
       : await signIn(values.email, values.password);
     if (!result.ok) return setError(result.error);
     router.replace(next);
@@ -100,6 +111,22 @@ export function LoginForm({ mode, next }: { mode: "signin" | "setup"; next: stri
                 </Field>
               )}
             />
+            {setup && needsSetupCode && (
+              <Controller
+                control={form.control}
+                name="setupCode"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="login-setup-code">Setup code</FieldLabel>
+                    <Input id="login-setup-code" autoComplete="off" {...field} />
+                    <FieldDescription>
+                      Printed in this server's log when it started (or the TRACK_SETUP_CODE you set). It keeps a
+                      stranger who finds a new server from making themselves its owner.
+                    </FieldDescription>
+                  </Field>
+                )}
+              />
+            )}
             {error && <FieldError>{error}</FieldError>}
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "One moment…" : setup ? "Create account" : "Sign in"}

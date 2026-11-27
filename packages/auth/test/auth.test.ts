@@ -167,3 +167,57 @@ test("sessions live in the track database, one row per login", () => {
   expect(rows.length).toBeGreaterThan(0);
   expect(rows.every((r) => r.expiresAt.getTime() > Date.now())).toBe(true);
 });
+
+async function deviceToken(cookie: string) {
+  const code = await json(await call("/device/code", { json: { client_id: "track-cli" } }));
+  await call(`/device?user_code=${code.user_code}`, { headers: { cookie } });
+  await call("/device/approve", { json: { userCode: code.user_code }, headers: { cookie } });
+  await Bun.sleep(1100);
+  return (await json(await call("/device/token", { json: grant(code.device_code) }))).access_token as string;
+}
+
+test("a device's token can sync and sign out, but can't run the account (no listing sessions, no approving new devices)", async () => {
+  const cookie = await signIn();
+  const token = await deviceToken(cookie);
+  const asDevice = { authorization: `Bearer ${token}` };
+
+  // what a stolen token must NOT be able to do: read the owner's session tokens, or mint logins that outlive revoking it
+  expect((await call("/list-sessions", { headers: asDevice })).status).toBe(403);
+  const code = await json(await call("/device/code", { json: { client_id: "track-cli" } }));
+  await call(`/device?user_code=${code.user_code}`, { headers: { cookie } });
+  expect((await call("/device/approve", { json: { userCode: code.user_code }, headers: asDevice })).status).toBe(403);
+  expect((await call("/revoke-sessions", { json: {}, headers: asDevice })).status).toBe(403);
+  expect(
+    (
+      await call("/change-password", {
+        json: { newPassword: "x".repeat(12), currentPassword: PASSWORD },
+        headers: asDevice,
+      })
+    ).status,
+  ).toBe(403);
+
+  // what it is for
+  expect((await auth.api.getSession({ headers: bearerOf(token) }))?.user.email).toBe("owner@example.com");
+  expect((await call("/get-session", { headers: asDevice })).status).toBe(200);
+  // the browser's own login still runs the account
+  expect((await call("/list-sessions", { headers: { cookie } })).status).toBe(200);
+  expect((await call("/sign-out", { json: {}, headers: asDevice })).status).toBe(200);
+});
+
+test("the rate limit can't be walked around by sending a different X-Forwarded-For each time", async () => {
+  // a server whose proxy isn't configured: no trusted header, so nobody's claim about their address is believed
+  const bare = createAuth({ secret: "test-secret-test-secret-test-secret-123456", baseUrl: BASE });
+  const statuses: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = await bare.handler(
+      new Request(`${BASE}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { origin: BASE, "content-type": "application/json", "x-forwarded-for": `203.0.113.${i}` },
+        body: JSON.stringify({ email: "owner@example.com", password: "wrong-password-xx" }),
+      }),
+    );
+    statuses.push(r.status);
+  }
+  expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
+  expect(statuses.slice(5).every((s) => s === 429)).toBe(true); // all of them, whatever address they claimed
+});

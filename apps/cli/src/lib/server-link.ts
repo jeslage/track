@@ -21,6 +21,12 @@ export function normalizeUrl(input: string): string {
   return url.origin + (url.pathname === "/" ? "" : url.pathname);
 }
 
+/** An address that isn't https and isn't this machine: what travels to it can be read on the way. */
+export function isInsecure(url: string): boolean {
+  const u = new URL(url);
+  return u.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+}
+
 /** The stored link, or undefined when this machine isn't logged in. */
 export function readLink(): ServerLink | undefined {
   let text: string;

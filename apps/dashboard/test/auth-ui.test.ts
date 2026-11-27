@@ -15,6 +15,12 @@ describe("safeNext", () => {
       "evil",
       "",
       "/a\r\nSet-Cookie: x=1",
+      "/\t/evil.com", // a browser drops the tab: this is //evil.com
+      "/\n/evil.com",
+      "/ /evil.com",
+      "/\u0000/x",
+      " /x",
+      "/x y",
     ])
       expect(safeNext(bad)).toBe("/");
     expect(safeNext(undefined)).toBe("/");

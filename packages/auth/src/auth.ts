@@ -1,7 +1,8 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { account, type Db, deviceCode, getDb, session, user, verification } from "@track/db";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
 import { asc, count } from "drizzle-orm";
 
@@ -16,6 +17,11 @@ export type AuthOptions = {
   ipHeader?: string;
   /** Called once, with the user's id, when the owner account has been created. */
   onOwnerCreated?: (userId: string) => void | Promise<void>;
+  /**
+   * Needed to create the first account (sent in the `x-track-setup-code` header), so that whoever finds a fresh server
+   * first can't make themselves its owner. Leave it out where nobody else can reach the server (localhost).
+   */
+  setupCode?: string;
   /** How often a CLI may poll while waiting for approval. Tests shorten it. */
   deviceInterval?: `${number}s`;
   /** More plugins, e.g. Next's `nextCookies()`, which has to come last. */
@@ -24,6 +30,12 @@ export type AuthOptions = {
 };
 
 const DAY = 60 * 60 * 24;
+
+/** What a device's bearer token may do on /api/auth: end its own login, and ask who it is. Everything else is the browser's. */
+const BEARER_PATHS = new Set(["/sign-out", "/get-session"]);
+
+const digest = (value: string) => createHash("sha256").update(value).digest();
+const sameSecret = (given: string, expected: string) => timingSafeEqual(digest(given), digest(expected));
 
 /** How many accounts exist. */
 export function userCount(db: Db = getDb()): number {
@@ -60,7 +72,23 @@ export function createAuth(options: AuthOptions) {
       max: 100,
       customRules: { "/sign-in/email": { window: 60, max: 5 }, "/sign-up/email": { window: 60, max: 5 } },
     },
-    advanced: { ipAddress: options.ipHeader ? { ipAddressHeaders: [options.ipHeader] } : undefined },
+    // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would
+    // otherwise believe x-forwarded-for, which anyone can send, and the rate limit could be walked around by changing it.
+    advanced: { ipAddress: { ipAddressHeaders: options.ipHeader ? [options.ipHeader] : [] } },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // A device's token is for syncing, not for running the account: with it alone nobody can list the owner's
+        // sessions (their tokens), or approve new device logins that would outlive revoking this one.
+        const authorization = ctx.headers?.get("authorization");
+        if (authorization && /^Bearer\s/i.test(authorization) && !BEARER_PATHS.has(ctx.path))
+          throw new APIError("FORBIDDEN", { message: "A device login can only sync, sign out and say who it is." });
+        if (ctx.path === "/sign-up/email" && options.setupCode && userCount(db) === 0) {
+          const given = ctx.headers?.get("x-track-setup-code") ?? "";
+          if (!sameSecret(given, options.setupCode))
+            throw new APIError("FORBIDDEN", { message: "Enter the setup code from the server's log." });
+        }
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
