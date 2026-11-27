@@ -17,6 +17,25 @@ public enum Format {
     return hours > 0 ? "\(hours)h " + String(format: "%02d", minutes % 60) + "m" : "\(minutes)m"
   }
 
+  /// "just now", "5m ago", "3h ago", "2d ago": the same words as `track status`.
+  public static func ago(since date: Date, now: Date = Date()) -> String {
+    let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+    if minutes < 1 { return "just now" }
+    if minutes < 60 { return "\(minutes)m ago" }
+    if minutes < 60 * 24 { return "\(minutes / 60)h ago" }
+    return "\(minutes / 60 / 24)d ago"
+  }
+
+  /// One line about sync for the popover and the tooltip; nil when sync isn't set up (nothing to say).
+  public static func sync(_ state: SyncState, now: Date = Date()) -> String? {
+    switch state {
+    case .notLinked: return nil
+    case .loginRevoked: return "Your login was revoked. Run `track login` in a terminal."
+    case .pending(let count): return count == 1 ? "1 change waiting to sync" : "\(count) changes waiting to sync"
+    case .upToDate(let last): return last.map { "Synced \(ago(since: $0, now: now))" } ?? "Synced"
+    }
+  }
+
   /// "#f97316" → (r, g, b) in 0...1; nil for anything that isn't a 6 digit hex color.
   public static func rgb(hex: String?) -> (r: Double, g: Double, b: Double)? {
     guard var text = hex?.trimmingCharacters(in: .whitespaces) else { return nil }

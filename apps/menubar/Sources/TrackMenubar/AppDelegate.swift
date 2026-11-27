@@ -37,14 +37,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Idle: an empty circle. Running: the client's color dot, the elapsed time.
   func updateLabel() {
     guard let button = statusItem.button else { return }
+    let revoked = store.syncState == .loginRevoked
+    // Hovering says what sync is up to; a revoked login also marks the item itself.
+    button.toolTip = Format.sync(store.syncState)
     if let running = store.snapshot.running {
       let elapsed = Format.elapsedMs(since: running.startedAt)
       // Measured: the button centers the image on its box, but the digits sit higher, so lift the dot.
       let lift: CGFloat = 1.5
       button.image = dotImage(hex: running.client?.color, lift: lift)
-      button.title = " \(Format.clock(ms: elapsed))" + (running.forgotten ? " !" : "")
+      button.title = " \(Format.clock(ms: elapsed))" + (running.forgotten ? " !" : "") + (revoked ? " ⚠︎" : "")
     } else {
-      let failing = store.binaryMissing || store.message?.isError == true
+      let failing = store.binaryMissing || store.message?.isError == true || revoked
       let symbol = failing ? "exclamationmark.circle" : "circle"
       let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "track")
       image?.isTemplate = true  // follows light and dark menu bars

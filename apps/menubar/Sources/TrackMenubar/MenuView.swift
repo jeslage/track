@@ -18,6 +18,12 @@ struct MenuView: View {
           .font(.callout).foregroundStyle(.secondary)
       } else {
         header
+        if store.syncState == .loginRevoked {
+          // Syncing has stopped and nothing else will say so: the CLI's background sync is silent.
+          Label(Format.sync(.loginRevoked) ?? "", systemImage: "exclamationmark.triangle.fill")
+            .font(.callout).foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+        }
         if let message = store.message {
           Text(message.text)
             .font(.callout)
@@ -28,6 +34,7 @@ struct MenuView: View {
         projectList
       }
       Divider()
+      syncLine
       footer
     }
     .padding(14)
@@ -115,6 +122,19 @@ struct MenuView: View {
   /// Width of the key column: the longest key, so every title starts at the same x (callout monospaced ≈ 8 pt a character).
   private var keyWidth: CGFloat {
     CGFloat(store.projects.map(\.key.count).max() ?? 5) * 8
+  }
+
+  /// Changes waiting, or when it last synced. Quiet when sync isn't set up; a revoked login has its own warning above.
+  @ViewBuilder private var syncLine: some View {
+    let state = store.syncState
+    if state != .loginRevoked, let text = Format.sync(state) {
+      let waiting: Bool = { if case .pending = state { return true } else { return false } }()
+      TimelineView(.periodic(from: .now, by: 30)) { context in
+        Label(Format.sync(state, now: context.date) ?? text, systemImage: waiting ? "arrow.up.circle" : "checkmark.icloud")
+          .font(.caption)
+          .foregroundStyle(waiting ? Color.orange : Color.secondary)
+      }
+    }
   }
 
   private var footer: some View {

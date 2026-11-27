@@ -121,3 +121,62 @@ final class Counter: @unchecked Sendable {
   func increment() { lock.lock(); count += 1; lock.unlock() }
   var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }
+
+// MARK: - Sync
+
+let statusSynced = """
+  {"sync":{"linked":true,"lastSyncedAt":"2026-11-27T10:21:00.000Z","pending":0,"authFailed":false},"running":null,"todayMs":0}
+  """
+
+@Test func decodesSyncStatus() throws {
+  let status = try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(statusSynced.utf8))
+  #expect(status.sync == SyncInfo(linked: true, lastSyncedAt: Date(timeIntervalSince1970: 1_795_774_860), pending: 0))
+  #expect(status.syncState == .upToDate(lastSyncedAt: Date(timeIntervalSince1970: 1_795_774_860)))
+}
+
+@Test func olderCLIsHaveNoSyncOrOnlyPartOfIt() throws {
+  // no sync field at all (before sync existed): nothing to show
+  let none = try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(statusIdle.utf8))
+  #expect(none.sync == nil)
+  #expect(none.syncState == .notLinked)
+  // a CLI from before `authFailed` existed: it counts as false
+  let partial = #"{"running":null,"todayMs":0,"sync":{"linked":true,"lastSyncedAt":null,"pending":3}}"#
+  let status = try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(partial.utf8))
+  #expect(status.sync?.authFailed == false)
+  #expect(status.syncState == .pending(3))
+}
+
+@Test func theMostImportantSyncStateWins() {
+  let last = Date(timeIntervalSince1970: 1_795_774_860)
+  #expect(SyncInfo(linked: true, lastSyncedAt: last, pending: 5, authFailed: true).state == .loginRevoked)  // over pending
+  #expect(SyncInfo(linked: false, lastSyncedAt: nil, pending: 5, authFailed: true).state == .loginRevoked)  // even when unlinked
+  #expect(SyncInfo(linked: false, lastSyncedAt: nil, pending: 9).state == .notLinked)  // pending means nothing then
+  #expect(SyncInfo(linked: true, lastSyncedAt: last, pending: 2).state == .pending(2))
+  #expect(SyncInfo(linked: true, lastSyncedAt: last, pending: 0).state == .upToDate(lastSyncedAt: last))
+}
+
+@Test func actionResultsCarrySyncToo() throws {
+  let json = #"{"sync":{"linked":true,"lastSyncedAt":null,"pending":1,"authFailed":true},"running":null,"todayMs":0}"#
+  let result = try TrackDecoding.decoder().decode(ActionResult.self, from: Data(json.utf8))
+  #expect(result.snapshot.syncState == .loginRevoked)
+}
+
+@Test func syncIsDescribedInWords() {
+  let now = Date(timeIntervalSince1970: 1_795_774_860 + 5 * 60)
+  let last = Date(timeIntervalSince1970: 1_795_774_860)
+  #expect(Format.sync(.notLinked) == nil)  // nothing set up, nothing to say
+  #expect(Format.sync(.upToDate(lastSyncedAt: last), now: now) == "Synced 5m ago")
+  #expect(Format.sync(.upToDate(lastSyncedAt: nil)) == "Synced")
+  #expect(Format.sync(.pending(1)) == "1 change waiting to sync")
+  #expect(Format.sync(.pending(4)) == "4 changes waiting to sync")
+  #expect(Format.sync(.loginRevoked)?.contains("track login") == true)
+}
+
+@Test func agoUsesTheCLIsWords() {
+  let t = Date(timeIntervalSince1970: 1_795_774_860)
+  #expect(Format.ago(since: t, now: t.addingTimeInterval(20)) == "just now")
+  #expect(Format.ago(since: t, now: t.addingTimeInterval(5 * 60)) == "5m ago")
+  #expect(Format.ago(since: t, now: t.addingTimeInterval(3 * 3600)) == "3h ago")
+  #expect(Format.ago(since: t, now: t.addingTimeInterval(2 * 86_400)) == "2d ago")
+  #expect(Format.ago(since: t, now: t.addingTimeInterval(-60)) == "just now")  // a clock a bit off never says "-1m ago"
+}

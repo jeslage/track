@@ -19,14 +19,64 @@ public struct RunningTimer: Codable, Equatable, Sendable {
   public let client: ClientInfo?
 }
 
+/// Team sync, from `status --json`'s `sync` field. Every field is optional on the wire, because older CLIs have
+/// none of it or only part of it (`authFailed` came last).
+public struct SyncInfo: Codable, Equatable, Sendable {
+  /// This database has synced with a server.
+  public let linked: Bool
+  public let lastSyncedAt: Date?
+  /// Changes waiting to be sent to the server.
+  public let pending: Int
+  /// The server refused this machine's login (revoked, expired): syncing has stopped until `track login`.
+  public let authFailed: Bool
+
+  public init(linked: Bool, lastSyncedAt: Date?, pending: Int, authFailed: Bool = false) {
+    self.linked = linked
+    self.lastSyncedAt = lastSyncedAt
+    self.pending = pending
+    self.authFailed = authFailed
+  }
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    linked = try container.decodeIfPresent(Bool.self, forKey: .linked) ?? false
+    lastSyncedAt = try container.decodeIfPresent(Date.self, forKey: .lastSyncedAt)
+    pending = try container.decodeIfPresent(Int.self, forKey: .pending) ?? 0
+    authFailed = try container.decodeIfPresent(Bool.self, forKey: .authFailed) ?? false
+  }
+}
+
+/// What the person should see about sync, most important first: a revoked login, then nothing set up, then
+/// changes waiting, then all good.
+public enum SyncState: Equatable, Sendable {
+  case notLinked
+  case upToDate(lastSyncedAt: Date?)
+  case pending(Int)
+  case loginRevoked
+}
+
+extension SyncInfo {
+  public var state: SyncState {
+    if authFailed { return .loginRevoked }
+    if !linked { return .notLinked }
+    if pending > 0 { return .pending(pending) }
+    return .upToDate(lastSyncedAt: lastSyncedAt)
+  }
+}
+
 public struct StatusSnapshot: Codable, Equatable, Sendable {
   public let running: RunningTimer?
   public let todayMs: Int
+  /// Absent from CLIs that predate sync.
+  public let sync: SyncInfo?
 
-  public init(running: RunningTimer?, todayMs: Int) {
+  public init(running: RunningTimer?, todayMs: Int, sync: SyncInfo? = nil) {
     self.running = running
     self.todayMs = todayMs
+    self.sync = sync
   }
+
+  public var syncState: SyncState { sync?.state ?? .notLinked }
 }
 
 public struct StoppedTimer: Codable, Equatable, Sendable {
@@ -40,9 +90,10 @@ public struct StoppedTimer: Codable, Equatable, Sendable {
 public struct ActionResult: Codable, Equatable, Sendable {
   public let running: RunningTimer?
   public let todayMs: Int
+  public let sync: SyncInfo?
   public let stopped: StoppedTimer?
 
-  public var snapshot: StatusSnapshot { StatusSnapshot(running: running, todayMs: todayMs) }
+  public var snapshot: StatusSnapshot { StatusSnapshot(running: running, todayMs: todayMs, sync: sync) }
 }
 
 public struct ProjectInfo: Codable, Equatable, Identifiable, Sendable {

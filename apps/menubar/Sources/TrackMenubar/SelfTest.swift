@@ -14,6 +14,8 @@ enum SelfTest {
         lines.append("running: \(delegate.store.snapshot.running?.key ?? "none")")
         lines.append("message: \(delegate.store.message?.text ?? "none")")
         lines.append("projects: \(delegate.store.projects.count)")
+        lines.append("sync: \(delegate.store.syncState)")
+        lines.append("tooltip: \(delegate.statusItem.button?.toolTip ?? "none")")
         delegate.statusItem.button?.performClick(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
           MainActor.assumeIsolated {

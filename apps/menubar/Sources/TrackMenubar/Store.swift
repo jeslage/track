@@ -10,6 +10,8 @@ final class Store {
   private(set) var projects: [ProjectInfo] = []
   private(set) var busy = false
   private(set) var binaryMissing = false
+  /// Sync, as of the last status: a revoked login, changes waiting, or all good.
+  var syncState: SyncState { snapshot.syncState }
   /// A failure from the CLI or a note such as "too short, discarded"; cleared by the next successful action.
   private(set) var message: Message?
 
