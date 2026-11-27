@@ -228,6 +228,13 @@ export type AssignInput = z.infer<typeof assignInput>;
 export const unassignInput = z.object({ projectId: z.string().min(1), userId: z.string().min(1) });
 export type UnassignInput = z.infer<typeof unassignInput>;
 
+// Your account (Settings).
+
+export const profileForm = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
+});
+export type ProfileForm = z.infer<typeof profileForm>;
+
 // Forgot and reset password (mail).
 
 export const forgotForm = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email address") });

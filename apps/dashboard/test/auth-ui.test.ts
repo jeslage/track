@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
-import { deviceCodeForm, forgotForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
+import { deviceCodeForm, forgotForm, profileForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
 
 describe("safeNext", () => {
   test("keeps paths on this site and drops everything else", () => {
@@ -102,5 +102,14 @@ describe("forgot and reset password forms", () => {
     expect(differ.success).toBe(false);
     expect(differ.error?.issues[0]?.path).toEqual(["confirm"]);
     expect(resetPasswordForm.safeParse({ password: "x".repeat(129), confirm: "x".repeat(129) }).success).toBe(false);
+  });
+});
+
+describe("profileForm", () => {
+  test("a name is trimmed and has 1 to 100 characters", () => {
+    expect(profileForm.parse({ name: "  Ann Example " }).name).toBe("Ann Example");
+    expect(profileForm.safeParse({ name: "   " }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "x".repeat(101) }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "x".repeat(100) }).success).toBe(true);
   });
 });

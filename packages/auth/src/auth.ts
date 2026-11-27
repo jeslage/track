@@ -176,6 +176,15 @@ export function createAuth(options: AuthOptions) {
           if (!sameSecret(given, options.setupCode))
             throw new APIError("FORBIDDEN", { message: "Enter the setup code from the server's log." });
         }
+        // Better Auth takes any name and any picture the person sends: keep names sensible (they end up in pages and
+        // mail subjects), and pictures out (nothing shows them).
+        if (ctx.path === "/sign-up/email" || ctx.path === "/update-user") {
+          const name = ctx.body?.name;
+          if (name !== undefined && (typeof name !== "string" || name.trim().length < 1 || name.length > 100))
+            throw new APIError("BAD_REQUEST", { message: "Use a name of 1 to 100 characters." });
+        }
+        if (ctx.path === "/update-user" && ctx.body?.image !== undefined && ctx.body.image !== null)
+          throw new APIError("BAD_REQUEST", { message: "Profile pictures aren't supported." });
         // The same answer for every way an invitation can be wrong (unknown, used, expired, another email).
         if (ctx.path === "/sign-up/email" && userCount(db) > 0 && !invitationFor(ctx.headers, ctx.body?.email))
           throw new APIError("FORBIDDEN", {
