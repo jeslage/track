@@ -100,11 +100,25 @@ Every project has a key like `MA-1` (client code plus a number per client). It w
 
 Your timers live in a local database on each machine and work offline. If you track on more than one machine, or want a copy on a server, run a track server and log in to it: every device then keeps the same clients, projects and entries.
 
-Today a server belongs to **one person** (several devices). Accounts, organizations and roles for teams are planned, see [docs/plans/team-sync.md](docs/plans/team-sync.md).
+Today a server belongs to **one person** (several devices). Invitations, organizations and roles for teams are planned, see [docs/plans/team-sync.md](docs/plans/team-sync.md).
 
-### Run the server (Docker, Dokploy)
+### Two ways to run a server
 
-`docker-compose.yml` runs the sync API with its database on a volume (`/data/track.db`). It needs a secret token that your devices use to log in:
+- **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
+- **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; this is what the Docker setup below uses. The dashboard's pages have no login in this mode, so keep them private.
+
+Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` (the header your proxy puts the client's address in, e.g. `x-forwarded-for`) so the login's rate limit sees real addresses.
+
+```sh
+cd apps/dashboard && bun --bun next build
+BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example.com bun --bun next start
+```
+
+`bun packages/server/src/serve.ts` is a headless variant (the sync API without the dashboard). With accounts it serves the login endpoints at `/api/auth` but has no pages, so signing up and approving a device needs the dashboard (or direct calls to those endpoints, which is what the tests do).
+
+### Run the token server in Docker (Dokploy)
+
+`docker-compose.yml` runs the sync API in token mode with its database on a volume (`/data/track.db`). It needs a secret token that your devices use to log in:
 
 ```sh
 openssl rand -hex 32                                    # the token; keep it
@@ -113,18 +127,20 @@ TRACK_SERVER_TOKEN=<the token> docker compose up -d --build
 
 In Dokploy: create a Compose service from this repo, set the environment variable `TRACK_SERVER_TOKEN` (and `TZ`, `TRACK_SERVER_USER` if you like), and add a domain that points at service `sync`, port `3000`. Your proxy provides HTTPS. Then check it: `curl https://your-domain/api/v1/me` must answer `401`.
 
-The `sync` service is the API only and safe to put on a domain, since every request needs the token. The **dashboard** is a second service that is off by default (`COMPOSE_PROFILES=dashboard`): it shows the synced data in a browser, but it has **no login yet**. Keep it private (VPN, Tailscale, an SSH tunnel), never on a public domain.
+The `sync` service is the API only and safe to put on a domain, since every request needs the token. The **dashboard** is a second service that is off by default (`COMPOSE_PROFILES=dashboard`): it shows the synced data in a browser, but in token mode its pages have **no login**. Keep it private (VPN, Tailscale, an SSH tunnel), never on a public domain. (Accounts mode for this compose file is not wired up yet.)
 
 Without Docker, `bun packages/server/src/serve.ts` runs the same API (set `TRACK_SERVER_TOKEN`, `TRACK_DB`, `PORT`). Or run the dashboard with `TRACK_SERVER_TOKEN` set and it serves the API too.
 
 ### Connect a device
 
 ```sh
-track login https://your-domain      # asks for the token, then uploads and downloads everything
+track login https://your-domain      # accounts: shows a code, you approve it in the browser; token mode: asks for the token. Then it uploads and downloads everything
 track whoami                         # which server, last sync, how much is waiting
 track sync                           # sync now (also: --json)
-track logout                         # stop syncing; --reset also forgets the server
+track logout                         # stop syncing and end this device's login; --reset also forgets the server
 ```
+
+With accounts, `track login` prints a code and the address to open (it opens your browser for you where it can). Check that the code matches and approve it; the terminal carries on by itself. Each login is a device named after the machine, valid for about 180 days and renewed while you use it. End one any time under **Devices** in the dashboard (the machine then says its login was revoked, in `track status` and `track whoami`, and stops trying until you log in again). `--token` still works for token servers.
 
 After `login`, every command that changes something (`start`, `stop`, `edit`, `project add`, …) syncs in the background, without waiting and without printing anything. Turn that off with `TRACK_AUTO_SYNC=0` and run `track sync` yourself. Offline is fine: changes wait and go out with the next sync.
 
@@ -153,14 +169,19 @@ All optional, set as environment variables.
 | `NO_COLOR` | unset | Disable colored output |
 | `TRACK_CONFIG` | `~/.config/track/server.json` | Where `track login` keeps the server address and token (readable only by you) |
 | `TRACK_AUTO_SYNC` | on | `0` turns off the background sync after commands |
-| `TRACK_SERVER_TOKEN` | unset | **Server:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
+| `BETTER_AUTH_SECRET` | unset | **Server with accounts:** at least 32 random characters. Turns accounts on |
+| `BETTER_AUTH_URL` | unset | **Server with accounts:** the public address, e.g. `https://track.example.com` |
+| `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
+| `TRACK_TRUSTED_ORIGINS` | unset | **Server with accounts:** more addresses allowed to call the login endpoints, comma separated |
+| `TRACK_NO_BROWSER` | unset | `1`: `track login` only prints the address, it doesn't open a browser |
+| `TRACK_SERVER_TOKEN` | unset | **Server, simple mode:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |
 | `TRACK_SERVER_ORG` | none | **Server:** organization id, reserved for teams |
 | `PORT` | `3100` | **Headless server:** the port (`0` picks a free one) |
 
 ## Integrations
 
-`track status --json` is the stable interface for other tools (the menu bar app uses it); it includes `sync: { linked, lastSyncedAt, pending }`. `project list --json` and `start|switch|stop --json` are machine-readable too. Shapes only ever get new fields, never renamed or removed ones. See [AGENTS.md](AGENTS.md).
+`track status --json` is the stable interface for other tools (the menu bar app uses it); it includes `sync: { linked, lastSyncedAt, pending, authFailed }`. `project list --json` and `start|switch|stop --json` are machine-readable too. Shapes only ever get new fields, never renamed or removed ones. See [AGENTS.md](AGENTS.md).
 
 ## Development
 

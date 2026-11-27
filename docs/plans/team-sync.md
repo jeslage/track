@@ -1,6 +1,6 @@
 # Plan: team server, auth and sync
 
-Status: **phase 1 is built** (one user, several devices, synced through a token-protected server). Phases 2 to 4 (real auth, organizations and roles, open source release) are not started.
+Status: **phases 1 and 2 are built** (one user, several devices, synced through a token-protected server or, with accounts, through a login). Phases 3 and 4 (organizations and roles, open source release) are not started.
 
 ## Goal
 
@@ -154,11 +154,12 @@ Each phase ships on its own and leaves the tool working.
 - ~~Docker image and compose (done in the repo) become the documented sync server.~~ Done: the default compose service is the API only; the dashboard (no login yet) is an opt-in profile. Tested in Docker, including a restart on the volume.
 - Exit criterion: two machines, one user, stay consistent through offline edits, including deletes and the running timer. **Met**, by `apps/cli/test/sync.test.ts` (real server process, two devices through the real CLI) and `packages/sync/test/simulation.test.ts`.
 
-**Phase 2: real auth**
-- Auth library, user registration (first user = owner), sessions, device login flow (own `api_tokens` table only if Better Auth's flow doesn't cover per-device, revocable tokens).
-- Dashboard login and logout, per-token revocation UI.
-- Rate limiting, hashed tokens, secure cookie setup behind a proxy.
-- Exit criterion: the dashboard is safe to expose, and each device has its own token.
+**Phase 2: real auth (one owner): done**
+- ~~Auth library, user registration (first user = owner), sessions, device login flow.~~ Done with Better Auth 1.7.28 (`@track/auth`): email and password, sign-up open exactly once, device authorization + bearer for the CLI. A spike confirmed it works on our sync bun-sqlite drizzle driver (`transaction` off), that revoking a bearer-issued session ends it at once, and that sessions carry the CLI's `User-Agent` (so no tokens table of our own was needed). Migration 0004 adds the tables.
+- ~~Dashboard login and logout, per-token revocation UI.~~ Done: `/login` (the first visit creates the owner), `/device` (approve a code), `/settings/devices` (log a device out; it only ever handles opaque ids, never tokens), sign-out in the sidebar.
+- ~~Rate limiting, secure cookie setup behind a proxy.~~ Done: rate limiting on in all environments (5 sign-in or sign-up attempts a minute, per client address; set `TRACK_TRUSTED_IP_HEADER` behind a proxy), `BETTER_AUTH_URL` and `TRACK_TRUSTED_ORIGINS` for origins and secure cookies. Sessions last 180 days, sliding.
+- ~~Exit criterion: the dashboard is safe to expose, and each device has its own token.~~ Met in accounts mode: every page, the CSV export and the live-update stream check the session (verified with a forged cookie, which gets past `proxy.ts` and is refused by the pages), and each device is its own revocable login. Verified end to end with a real dashboard build and the real CLI, and in `apps/cli/test/auth.test.ts`.
+- Not done, by design: more than one user (invitations, per-user scoping of core reads and entry mutations), password reset by email (there is no SMTP), the OS keychain for the CLI's token, accounts mode in `docker-compose.yml` (hosting is deferred). Token mode and local mode are unchanged.
 
 **Phase 3: orgs and teams**
 - Better Auth's organization plugin (orgs, members, invitations), custom roles and the permission table, enforced in core.

@@ -4,7 +4,8 @@
 #   track login https://your-domain          # on every device, with that token
 #
 # `sync` is the API only, protected by the token: this is the one to put on a domain.
-# `dashboard` (UI + the same API) has NO login yet: enable it with COMPOSE_PROFILES=dashboard and keep it private
+# `dashboard` (UI + the same API) has no login in this token mode (accounts mode isn't wired into this file yet):
+# enable it with COMPOSE_PROFILES=dashboard and keep it private
 # (VPN, Tailscale, SSH tunnel), never on a public domain.
 x-track: &track
   build: .
