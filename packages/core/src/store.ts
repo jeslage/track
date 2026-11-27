@@ -44,8 +44,21 @@ function nextSeq(db: Db): number {
   return bumped.value;
 }
 
+/**
+ * The time of a write to a row last written at `previous`: now, but always strictly later than before. Times have
+ * millisecond resolution, so without this two writes in the same millisecond would look like no change at all, and
+ * "was this row edited while it was being synced?" couldn't be answered.
+ */
+const stampAfter = (previous?: string): string => {
+  const t = now();
+  return previous !== undefined && previous >= t ? new Date(Date.parse(previous) + 1).toISOString() : t;
+};
+
 /** What every local write adds: the time, and the number (a server) or "dirty" (a client). */
-const stampOf = (db: Db) => ({ updatedAt: now(), serverSeq: role.kind === "server" ? nextSeq(db) : null });
+const stampOf = (db: Db, previous?: string) => ({
+  updatedAt: stampAfter(previous),
+  serverSeq: role.kind === "server" ? nextSeq(db) : null,
+});
 
 export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb()): Row<T> {
   const owner =
@@ -63,30 +76,20 @@ export function updateRow<T extends SyncedTable>(
   set: Partial<Insert<T>>,
   db: Db = getDb(),
 ): Row<T> {
+  const t = asEntries(table);
+  const previous = db.select({ at: t.updatedAt }).from(t).where(eq(t.id, id)).get()?.at;
   return db
-    .update(asEntries(table))
-    .set({ ...set, ...stampOf(db) } as Partial<Insert<typeof entries>>)
-    .where(eq(asEntries(table).id, id))
+    .update(t)
+    .set({ ...set, ...stampOf(db, previous) } as Partial<Insert<typeof entries>>)
+    .where(eq(t.id, id))
     .returning()
     .get() as Row<T>;
 }
 
-/** Updates every row matching `where`, e.g. all entries of a project. */
+/** Updates every row matching `where`, e.g. all entries of a project. Each row is written (and numbered) on its own. */
 export function updateWhere<T extends SyncedTable>(table: T, where: SQL, set: Partial<Insert<T>>, db: Db = getDb()) {
-  if (role.kind === "client") {
-    db.update(asEntries(table))
-      .set({ ...set, ...stampOf(db) } as Partial<Insert<typeof entries>>)
-      .where(where)
-      .run();
-    return;
-  }
-  // A server numbers every row on its own.
-  const ids = db
-    .select({ id: asEntries(table).id })
-    .from(asEntries(table))
-    .where(where)
-    .all();
-  for (const { id } of ids) updateRow(table, id, set, db);
+  const t = asEntries(table);
+  for (const { id } of db.select({ id: t.id }).from(t).where(where).all()) updateRow(table, id, set, db);
 }
 
 /** Soft delete: sets `deleted_at` (also the tombstone that sync sends). */

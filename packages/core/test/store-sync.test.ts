@@ -127,3 +127,12 @@ test("claimLocalRows does nothing on a client", () => {
   newProject("Unclaimed");
   expect(claimLocalRows()).toBe(0);
 });
+
+test("two writes to a row in the same millisecond still get different times, so an edit is always detectable", () => {
+  const p = newProject("Same millisecond");
+  const seen = new Set<string>([p.updatedAt]);
+  for (let i = 0; i < 20; i++) seen.add(updateRow(projects, p.id, { name: `Edit ${i}` }).updatedAt);
+  expect(seen.size).toBe(21); // every write a new, later time
+  const times = [...seen].sort();
+  expect(times[times.length - 1] > times[0]).toBe(true);
+});
