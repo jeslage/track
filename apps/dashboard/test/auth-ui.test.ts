@@ -119,6 +119,9 @@ describe("profileForm", () => {
     expect(profileForm.safeParse({ name: "   " }).success).toBe(false);
     expect(profileForm.safeParse({ name: "x".repeat(101) }).success).toBe(false);
     expect(profileForm.safeParse({ name: "x".repeat(100) }).success).toBe(true);
+    expect(profileForm.safeParse({ name: "\u200b" }).success).toBe(false); // a name that shows as nothing
+    expect(profileForm.safeParse({ name: "a\nb" }).success).toBe(false);
+    expect(profileForm.safeParse({ name: "山田 太郎" }).success).toBe(true);
   });
 });
 

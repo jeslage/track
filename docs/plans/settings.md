@@ -1,6 +1,12 @@
 # Plan: settings (account, password, devices)
 
-Status: **approved, being built** on `feat/settings`.
+Status: **built** (steps 0 to 6) on `feat/settings`.
+
+## What the build and the review changed
+
+- A real run caught a bug the tests missed (they stub the mail function): the notice's date used an invalid `Intl` option and threw inside the hook, so a successful password change answered 500 and logged this browser out. The date is now built by a tested `formatMailDate` in `@track/mail`, and the hook is wrapped so any failure in the mail function (even a synchronous throw) is only logged.
+- Review (independent, read-only) found and fixed: an approved-but-uncollected `track login` survived "sign out everywhere else" and "Log out all other devices" (Better Auth deletes sessions only), so those paths now delete the person's pending device codes in the `after` hook; names accepted control and zero-width characters and untrimmed spaces on direct API calls (now refused, emoji and non-Latin names fine); mail-failure log lines could carry the recipient's address (redacted); the hook's "no mail for a failed change" is pinned for 401 and 400 as well.
+- Left as is: a completed *reset* sends no notice mail (the person has the mailbox); the count in the "log out" toast is computed before the revoke (cosmetic under races).
 
 ## Context
 

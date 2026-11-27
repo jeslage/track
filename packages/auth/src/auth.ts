@@ -52,6 +52,23 @@ const BEARER_PATHS = new Set(["/sign-out", "/get-session"]);
 const digest = (value: string) => createHash("sha256").update(value).digest();
 const sameSecret = (given: string, expected: string) => timingSafeEqual(digest(given), digest(expected));
 
+/** An error's text for a log line, without any email address in it (SMTP and our own errors may echo one). */
+const redact = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/\S+@\S+/g, "…");
+
+/**
+ * A display name a person can read: 1 to 100 characters, no spaces around it, no control or invisible characters (a
+ * zero-width name would show as nothing), and at least one letter, digit or symbol. Better Auth takes anything.
+ */
+const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u2060\ufeff]/u;
+const VISIBLE = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+const goodName = (name: unknown): boolean =>
+  typeof name === "string" &&
+  name.length >= 1 &&
+  name.length <= 100 &&
+  name === name.trim() &&
+  !INVISIBLE.test(name) &&
+  VISIBLE.test(name);
+
 /** How many accounts exist. */
 export function userCount(db: Db = getDb()): number {
   return db.select({ n: count() }).from(user).get()?.n ?? 0;
@@ -136,7 +153,7 @@ export function createAuth(options: AuthOptions) {
           // them ask again at once.
           options.sendResetPassword?.({ to: who.email, name: who.name || who.email, url }).catch((e: unknown) => {
             db.delete(verification).where(eq(verification.identifier, mark)).run();
-            console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, e instanceof Error ? e.message : e);
+            console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, redact(e));
           });
         },
       }),
@@ -173,17 +190,28 @@ export function createAuth(options: AuthOptions) {
     advanced: { ipAddress: { ipAddressHeaders: options.ipHeader ? [options.ipHeader] : [] } },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== "/change-password" || !options.onPasswordChanged) return;
-        if (ctx.context.returned instanceof APIError) return; // it didn't change
+        if (ctx.context.returned instanceof APIError) return; // nothing changed
+        const body = ctx.body as { revokeOtherSessions?: boolean } | undefined;
         const who = ctx.context.newSession?.user ?? ctx.context.session?.user;
         if (!who) return;
+
+        // Ending the other logins has to end a `track login` that was approved but not collected yet as well, or it
+        // would still turn into a fresh 180 day login after the person cleaned up (Better Auth only deletes sessions).
+        const endsOtherLogins =
+          ctx.path === "/revoke-other-sessions" ||
+          ctx.path === "/revoke-sessions" ||
+          (ctx.path === "/change-password" && body?.revokeOtherSessions === true);
+        if (endsOtherLogins) db.delete(deviceCode).where(eq(deviceCode.userId, who.id)).run();
+
+        if (ctx.path !== "/change-password" || !options.onPasswordChanged) return;
         // Not awaited, and its failure is only logged: the password is changed either way.
-        options.onPasswordChanged({ to: who.email, name: who.name || who.email }).catch((e: unknown) => {
-          console.error(
-            `password-changed mail to …@${who.email.split("@")[1]} failed:`,
-            e instanceof Error ? e.message : e,
-          );
-        });
+        // (An async wrapper, so a callback that throws before returning a promise is caught as well: the password
+        // is already changed, and the request must not turn into an error.)
+        (async () => options.onPasswordChanged?.({ to: who.email, name: who.name || who.email }))().catch(
+          (e: unknown) => {
+            console.error(`password-changed mail to …@${who.email.split("@")[1]} failed:`, redact(e));
+          },
+        );
       }),
       before: createAuthMiddleware(async (ctx) => {
         // A device's token is for syncing, not for running the account: with it alone nobody can list the owner's
@@ -200,8 +228,10 @@ export function createAuth(options: AuthOptions) {
         // mail subjects), and pictures out (nothing shows them).
         if (ctx.path === "/sign-up/email" || ctx.path === "/update-user") {
           const name = ctx.body?.name;
-          if (name !== undefined && (typeof name !== "string" || name.trim().length < 1 || name.length > 100))
-            throw new APIError("BAD_REQUEST", { message: "Use a name of 1 to 100 characters." });
+          if (name !== undefined && !goodName(name))
+            throw new APIError("BAD_REQUEST", {
+              message: "Use a name of 1 to 100 characters, without control characters or spaces around it.",
+            });
         }
         if (ctx.path === "/update-user" && ctx.body?.image !== undefined && ctx.body.image !== null)
           throw new APIError("BAD_REQUEST", { message: "Profile pictures aren't supported." });

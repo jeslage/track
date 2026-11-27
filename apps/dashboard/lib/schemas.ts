@@ -232,7 +232,17 @@ export type UnassignInput = z.infer<typeof unassignInput>;
 // Your account (Settings).
 
 export const profileForm = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter your name")
+    .max(100, "Keep it under 100 characters")
+    // the server refuses these too: control and zero-width characters make a name that shows as nothing
+    .refine(
+      (v) => !/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u2060\ufeff]/u.test(v),
+      "Use letters, digits or symbols only",
+    )
+    .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "Use at least one letter or digit"),
 });
 export type ProfileForm = z.infer<typeof profileForm>;
 

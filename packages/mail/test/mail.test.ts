@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   defaultMailer,
+  formatMailDate,
   mailConfigFromEnv,
   mailEnabled,
   memoryMailer,
@@ -147,7 +148,7 @@ test("the password-changed mail says who, when, and where to reset it", async ()
     {
       to: "ann@example.com",
       name: "Ann",
-      changedAt: "27 November 2026, 15:42 CET",
+      at: new Date("2026-11-27T14:42:00Z"),
       resetLink: "https://track.example.com/forgot-password",
     },
     mailer,
@@ -156,8 +157,13 @@ test("the password-changed mail says who, when, and where to reset it", async ()
   expect(mail?.subject).toBe("Your track password was changed");
   for (const body of [mail?.html, mail?.text]) {
     expect(body).toContain("Ann");
-    expect(body).toContain("27 November 2026, 15:42 CET");
+    expect(body).toMatch(/27 November 2026\D+\d\d:\d\d \S+/); // day, time and time zone
     expect(body).toContain("https://track.example.com/forgot-password");
   }
   expect(mail?.text).toContain("If it wasn't you");
+});
+
+test("moments are written out with their time zone, and 'now' works without an argument", () => {
+  expect(formatMailDate(new Date("2026-01-05T09:07:00Z"))).toMatch(/^5 January 2026\D+\d\d:\d\d \S+$/);
+  expect(formatMailDate(new Date())).toMatch(/\d{4}\D+\d\d:\d\d/);
 });

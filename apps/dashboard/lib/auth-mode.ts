@@ -30,11 +30,6 @@ export function authMode() {
           sendPasswordChangedMail({
             to,
             name,
-            changedAt: new Date().toLocaleString("en-GB", {
-              dateStyle: "long",
-              timeStyle: "short",
-              timeZoneName: "short",
-            }),
             resetLink: `${config.baseUrl.replace(/\/+$/, "")}/forgot-password`,
           })
       : undefined,
