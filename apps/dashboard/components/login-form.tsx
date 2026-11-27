@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -20,11 +21,14 @@ export function LoginForm({
   mode,
   next,
   needsSetupCode = false,
+  canReset = false,
 }: {
   mode: "signin" | "setup";
   next: string;
   /** The server wants the code from its log before it makes the first account. */
   needsSetupCode?: boolean;
+  /** The server can mail a reset link: show "Forgot password?". */
+  canReset?: boolean;
 }) {
   const router = useRouter();
   const setup = mode === "setup";
@@ -108,6 +112,14 @@ export function LoginForm({
                   />
                   {setup && !fieldState.invalid && <FieldDescription>At least 8 characters.</FieldDescription>}
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {!setup && canReset && (
+                    <Link
+                      href="/forgot-password"
+                      className="text-muted-foreground text-sm underline underline-offset-4"
+                    >
+                      Forgot password?
+                    </Link>
+                  )}
                 </Field>
               )}
             />

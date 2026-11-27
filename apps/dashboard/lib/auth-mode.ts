@@ -1,4 +1,6 @@
 import "server-only";
+import { RESET_LINK_SECONDS } from "@track/auth";
+import { mailEnabled, sendResetPasswordMail } from "@track/mail";
 import { startAuthMode } from "@track/server";
 import { nextCookies } from "better-auth/next-js";
 import { serverMode } from "@/lib/db";
@@ -14,6 +16,13 @@ export const accountsEnabled = () => serverMode.mode === "auth";
 export function authMode() {
   if (serverMode.mode !== "auth") throw new Error("This dashboard has no accounts (BETTER_AUTH_SECRET is not set).");
   // nextCookies() must come last so cookies set by auth calls made from server actions are applied.
-  g[key] ??= startAuthMode(serverMode.config, serverMode.formerUsers, { plugins: [nextCookies()] });
+  g[key] ??= startAuthMode(serverMode.config, serverMode.formerUsers, {
+    plugins: [nextCookies()],
+    // "Forgot password" needs mail: without it that flow stays off.
+    sendResetPassword: mailEnabled()
+      ? ({ to, name, url }) =>
+          sendResetPasswordMail({ to, name, link: url, validFor: `${RESET_LINK_SECONDS / 3600} hour` })
+      : undefined,
+  });
   return g[key];
 }

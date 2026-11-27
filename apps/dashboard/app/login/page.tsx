@@ -1,4 +1,5 @@
 import { userCount } from "@track/auth";
+import { mailEnabled } from "@track/mail";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { accountsEnabled, authMode } from "@/lib/auth-mode";
@@ -17,6 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <LoginForm
         mode={userCount() === 0 ? "setup" : "signin"}
         next={next}
+        canReset={mailEnabled()}
         needsSetupCode={userCount() === 0 && authMode().setupCode !== undefined}
       />
     </main>

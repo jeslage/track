@@ -51,3 +51,11 @@ export const signUpInvited = (name: string, email: string, password: string, inv
     json: { name, email, password },
     headers: { "x-track-invitation": invitationId },
   });
+
+/** Asks for a reset mail. The server answers the same whether or not the address has an account. */
+export const requestPasswordReset = (email: string) =>
+  call("/request-password-reset", { json: { email, redirectTo: "/reset-password" } });
+
+/** Sets the new password with the token from the mailed link. */
+export const resetPassword = (token: string, newPassword: string) =>
+  call("/reset-password", { json: { token, newPassword } });
