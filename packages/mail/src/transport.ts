@@ -16,7 +16,8 @@ export class MailError extends Error {
   }
 }
 
-const ADDRESS = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
+// No parentheses or backslashes either: a mail library reads `a(b)@c.io` as a comment and delivers to `a@c.io`.
+const ADDRESS = /^[^\s@<>"',;()\\]+@[^\s@<>"',;()\\]+\.[^\s@<>"',;()\\]+$/;
 /** A subject is one line: a name with a line break in it must not be able to add headers. */
 export const oneLine = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim();
 

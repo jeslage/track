@@ -205,3 +205,8 @@ test("an admin sees, cancels and replaces only their own invitations, not the ow
   const replaced = invite("owners-guest@example.com", "member"); // the owner may replace anybody's
   expect(org.pendingInvitation(replaced.id)).toBeDefined();
 });
+
+test("an invitation can only be for an address the mail layer reads the same way", () => {
+  for (const email of ["victim(x)@x.com", "a@b.io,c@d.io", "Ann <a@b.io>", "a@b"])
+    expect(() => invite(email)).toThrow(/valid email/);
+});

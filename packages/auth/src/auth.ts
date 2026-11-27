@@ -1,10 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { account, type Db, deviceCode, getDb, session, user, verification } from "@track/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { and, asc, count, eq, gt, like, ne } from "drizzle-orm";
+import { and, asc, count, eq, gt, like } from "drizzle-orm";
 import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
 
 export type AuthOptions = {
@@ -89,28 +89,63 @@ export function createAuth(options: AuthOptions) {
       ...(options.sendResetPassword && {
         sendResetPassword: async ({ user: who, url, token }) => {
           // At most one mail every two minutes per person, so nobody can mail-bomb an address by asking over and over.
-          const recent = db
-            .select({ id: verification.id })
-            .from(verification)
-            .where(
-              and(
-                like(verification.identifier, "reset-password:%"),
-                eq(verification.value, who.id),
-                ne(verification.identifier, `reset-password:${token}`),
-                gt(verification.createdAt, new Date(Date.now() - RESET_MAIL_GAP_MS)),
-              ),
-            )
-            .all().length;
-          if (recent > 0) return;
+          // The mark is written only for a mail that goes out, in the same transaction that checks it: a request that
+          // is held back doesn't renew the wait (or anyone could keep a person from ever getting a mail), and two
+          // requests at once can't both be held back, or both go out.
+          const mark = `reset-mail:${who.id}`;
+          const mayMail = db.transaction((tx) => {
+            const recent = tx
+              .select({ id: verification.id })
+              .from(verification)
+              .where(
+                and(
+                  eq(verification.identifier, mark),
+                  gt(verification.createdAt, new Date(Date.now() - RESET_MAIL_GAP_MS)),
+                ),
+              )
+              .get();
+            if (recent) {
+              // nobody is going to get this token: don't leave a working link lying around
+              tx.delete(verification)
+                .where(eq(verification.identifier, `reset-password:${token}`))
+                .run();
+              return false;
+            }
+            tx.delete(verification).where(eq(verification.identifier, mark)).run();
+            const now = new Date();
+            tx.insert(verification)
+              .values({
+                id: randomUUID(),
+                identifier: mark,
+                value: who.id,
+                expiresAt: new Date(now.getTime() + RESET_MAIL_GAP_MS),
+                createdAt: now,
+                updatedAt: now,
+              })
+              .run();
+            return true;
+          });
+          if (!mayMail) return;
           // Not awaited: a known address would otherwise answer slower than an unknown one, which tells which
-          // addresses have accounts. A failure is logged without the address's local part or the link.
-          options
-            .sendResetPassword?.({ to: who.email, name: who.name || who.email, url })
-            .catch((e: unknown) =>
-              console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, e instanceof Error ? e.message : e),
-            );
+          // addresses have accounts. A failure is logged without the address's local part or the link, and lets
+          // them ask again at once.
+          options.sendResetPassword?.({ to: who.email, name: who.name || who.email, url }).catch((e: unknown) => {
+            db.delete(verification).where(eq(verification.identifier, mark)).run();
+            console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, e instanceof Error ? e.message : e);
+          });
         },
       }),
+      // After a reset nothing the old password (or whoever had it) set up may survive: the logins are gone already
+      // (`revokeSessionsOnPasswordReset`); also a `track login` approved but not yet collected, which would otherwise
+      // still turn into a fresh login, and the person's other unused reset links.
+      onPasswordReset: async ({ user: who }) => {
+        db.transaction((tx) => {
+          tx.delete(deviceCode).where(eq(deviceCode.userId, who.id)).run();
+          tx.delete(verification)
+            .where(and(like(verification.identifier, "reset-password:%"), eq(verification.value, who.id)))
+            .run();
+        });
+      },
     },
     session: { expiresIn: 180 * DAY, updateAge: DAY }, // a CLI isn't logged out weekly; revoke it from the devices page
     rateLimit: {
@@ -120,8 +155,10 @@ export function createAuth(options: AuthOptions) {
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 5 },
-        "/request-password-reset": { window: 60, max: 5 },
-        "/reset-password": { window: 60, max: 10 },
+        // Generous on purpose: without a trusted address header everyone shares these buckets, and a mail is already held
+        // to one per person every two minutes, and a token can't be guessed.
+        "/request-password-reset": { window: 60, max: 20 },
+        "/reset-password": { window: 60, max: 30 },
       },
     },
     // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would

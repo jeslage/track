@@ -1,6 +1,17 @@
 # Plan: email (invitations and password reset)
 
-Status: **draft for review.** Nothing here is built. It builds on phase 3 (see [team-sync.md](team-sync.md), [phase-3-teams.md](phase-3-teams.md)).
+Status: **built** (steps 1 to 6). It builds on phase 3 (see [team-sync.md](team-sync.md), [phase-3-teams.md](phase-3-teams.md)). Where it differs from the draft: the per-address limit is a mark row written only for mails that go out; the reset endpoints allow 20 and 30 requests a minute (not 5 and 10); a reset also deletes approved device codes and the person's other links; there is a startup warning when no trusted address header is set. A reviewer's findings are below.
+
+## Review (independent, read-only) found and fixed
+
+- **Throttle poisoning:** every held-back request left a fresh token row that counted as "recent", so anyone could keep a person from ever getting a reset mail by asking more often than every two minutes. Now only a mail that really goes out writes the mark, and a held-back request deletes its own unused token.
+- **Concurrent requests sent no mail** (each saw the other's row and skipped): the check and the mark are one transaction now. A failed send removes the mark, so they can ask again at once.
+- **A login approved before the reset survived it:** an approved but uncollected `track login` turned into a fresh 180 day login after the reset. A reset now deletes that person's device codes.
+- **Mailed links didn't invalidate each other:** using one link now deletes the person's other unused ones (the hand-made link already replaced earlier ones).
+- **An address the mail library reads differently:** `victim(x)@x.com` was stored as invited but mailed to `victim@x.com`. Both the invitation and the mail layer refuse parentheses and backslashes now.
+- **Shared rate-limit buckets without a trusted address header** (anyone can lock sign-in and reset for everyone): the reset limits are generous (the mail is held to one per person per two minutes and tokens can't be guessed), a reachable server without `TRACK_TRUSTED_IP_HEADER` warns at startup, and the README says so. The sign-in limit itself (5 a minute) is unchanged and still shared in that case.
+
+Checked and fine: the mailed link is never built from request data, `redirectTo` is checked by Better Auth, token entropy, single use, removed members, device tokens can't ask for a reset, the 20 an hour invitation cap, header and HTML injection, SMTP credentials not in messages, the hand-made link command.
 
 ## Goal
 

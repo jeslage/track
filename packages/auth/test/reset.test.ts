@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
-const { getDb, session, user, verification } = await import("@track/db");
+const { deviceCode, getDb, session, user, verification } = await import("@track/db");
 const { eq, like } = await import("drizzle-orm");
 const org = await import("../src");
 
@@ -198,10 +198,10 @@ test("a device's token can't ask for a reset, and the requests are rate limited"
   clearThrottle();
   const from = "10.9.9.9";
   const statuses: number[] = [];
-  for (let i = 0; i < 7; i++)
+  for (let i = 0; i < 22; i++)
     statuses.push((await call("/request-password-reset", { json: { email: "x@example.com" }, ip: from })).status);
-  expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
-  expect(statuses.slice(5)).toEqual([429, 429]);
+  expect(statuses.slice(0, 20).every((status) => status === 200)).toBe(true);
+  expect(statuses.slice(20)).toEqual([429, 429]);
 });
 
 test("a removed member has no account to reset", async () => {
@@ -232,4 +232,122 @@ test("without a mail function the reset is off, and asking leaves nothing behind
   );
   expect(answer.status).toBe(400);
   expect(tokens()).toBe(before);
+});
+
+const resetRows = (userId: string) =>
+  getDb()
+    .select()
+    .from(verification)
+    .where(like(verification.identifier, "reset-password:%"))
+    .all()
+    .filter((row) => row.value === userId);
+
+test("asking again while held back doesn't extend the wait: the mail comes two minutes after the last mail, not the last ask", async () => {
+  sent.length = 0;
+  clearThrottle();
+  await ask("ann@example.com");
+  await wait();
+  expect(sent.length).toBe(1);
+  const rowsAfterFirst = resetRows(ann.id).length;
+  for (let i = 0; i < 4; i++) {
+    expect((await ask("ann@example.com")).status).toBe(200);
+    await wait();
+  }
+  expect(sent.length).toBe(1);
+  expect(resetRows(ann.id).length).toBe(rowsAfterFirst); // held-back requests leave no working link behind
+
+  // two minutes after the mail (however many times they asked meanwhile) they can have another
+  getDb()
+    .update(verification)
+    .set({ createdAt: new Date(Date.now() - 2 * 60_000 - 1000) })
+    .run();
+  await ask("ann@example.com");
+  await wait();
+  expect(sent.length).toBe(2);
+});
+
+test("two requests at once for one address send exactly one mail", async () => {
+  sent.length = 0;
+  clearThrottle();
+  const answers = await Promise.all([ask("ann@example.com"), ask("ann@example.com"), ask("ann@example.com")]);
+  await wait();
+  expect(answers.map((a) => a.status)).toEqual([200, 200, 200]);
+  expect(sent.length).toBe(1);
+});
+
+test("a mail that couldn't be sent doesn't hold the person back", async () => {
+  const failing = org.createAuth({
+    secret: "test-secret-test-secret-test-secret-123456",
+    baseUrl: BASE,
+    ipHeader: "x-test-ip",
+    sendResetPassword: async () => {
+      throw new Error("smtp down");
+    },
+  });
+  const log = console.error;
+  console.error = () => undefined;
+  try {
+    clearThrottle();
+    await failing.handler(
+      new Request(`${BASE}/api/auth/request-password-reset`, {
+        method: "POST",
+        headers: { origin: BASE, "content-type": "application/json", "x-test-ip": "10.8.8.8" },
+        body: JSON.stringify({ email: "ann@example.com", redirectTo: "/reset-password" }),
+      }),
+    );
+    await wait();
+  } finally {
+    console.error = log;
+  }
+  sent.length = 0;
+  await ask("ann@example.com"); // at once, not after two minutes
+  await wait();
+  expect(sent.length).toBe(1);
+});
+
+test("using one link ends the person's other links, and a login approved but not yet collected", async () => {
+  sent.length = 0;
+  clearThrottle();
+  await ask("ann@example.com");
+  await wait();
+  const first = tokenOf(await openLink(sent[0]?.url as string));
+  clearThrottle();
+  await ask("ann@example.com");
+  await wait();
+  const second = tokenOf(await openLink(sent[1]?.url as string));
+  expect(first).not.toBe(second);
+
+  // somebody with the old session approved a `track login` of theirs, which has not been collected yet
+  getDb()
+    .insert(deviceCode)
+    .values({
+      id: "dc1",
+      deviceCode: "device-code-secret",
+      userCode: "ABCD1234",
+      userId: ann.id,
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+      status: "approved",
+    })
+    .run();
+  getDb()
+    .insert(deviceCode)
+    .values({
+      id: "dc2",
+      deviceCode: "other-device-code",
+      userCode: "WXYZ5678",
+      userId: owner.id,
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+      status: "approved",
+    })
+    .run();
+
+  expect((await call("/reset-password", { json: { token: second, newPassword: "after both links 1" } })).status).toBe(
+    200,
+  );
+  expect((await call("/reset-password", { json: { token: first, newPassword: "the stolen older link" } })).status).toBe(
+    400,
+  );
+  expect((await signIn("ann@example.com", "the stolen older link")).status).not.toBe(200);
+  const codes = getDb().select().from(deviceCode).all();
+  expect(codes.map((c) => c.id)).toEqual(["dc2"]); // only the person's own is gone
 });

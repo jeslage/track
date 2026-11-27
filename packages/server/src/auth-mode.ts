@@ -30,6 +30,12 @@ export function startAuthMode(
   const reachable = !LOOPBACK.has(new URL(config.baseUrl).hostname);
   const setupCode = existing || !reachable ? undefined : (config.setupCode ?? randomBytes(9).toString("base64url"));
   if (setupCode) console.log(`[track] Setup code for creating the first account: ${setupCode}`);
+  // Without a trusted address header no client address is believed, so the rate limits of sign-in, sign-up and the
+  // password reset are one bucket for everybody: whoever hammers them locks everyone else out of them.
+  if (reachable && !config.ipHeader)
+    console.warn(
+      "[track] TRACK_TRUSTED_IP_HEADER is not set: the sign-in and password-reset rate limits are shared by everyone, so anybody can lock them for all. Behind a reverse proxy, set it to the header your proxy fills with the client's address (and make sure it overwrites what the client sends).",
+    );
   const auth = createAuth({ ...config, ...extra, setupCode, onOwnerCreated: becomeOwner });
   if (existing) becomeOwner(existing);
   else useSyncRole({ kind: "server", userId: null, orgId: null });

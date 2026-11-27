@@ -122,7 +122,9 @@ export function createInvitation(input: { email: string; role: Role }, actor: Ac
   const membership = actor.userId ? membershipOf(actor.userId, db) : undefined;
   if (!membership) throw new TrackError("Only members can invite people.");
   const email = normalizeEmail(input.email);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TrackError("Enter a valid email address.");
+  // the same characters the mail layer accepts, so the address invited is the address mailed
+  if (!/^[^\s@<>"',;()\\]+@[^\s@<>"',;()\\]+\.[^\s@<>"',;()\\]+$/.test(email))
+    throw new TrackError("Enter a valid email address.");
   return db.transaction((tx) => {
     if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get())
       throw new TrackError("There is already an account with that email.");

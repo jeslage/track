@@ -91,7 +91,15 @@ test("a subject stays one line, and a bad address is refused", async () => {
   const mailer = memoryMailer();
   await sendInvitationMail({ ...invitation, inviterName: "Evil\r\nBcc: attacker@x.io" }, mailer);
   expect(mailer.outbox[0]?.subject).not.toMatch(/[\r\n]/);
-  for (const to of ["not an address", "a@b", "a@b.io,c@d.io", "Ann <a@b.io>", "a@b.io\nBcc: c@d.io"])
+  for (const to of [
+    "not an address",
+    "a@b",
+    "a@b.io,c@d.io",
+    "Ann <a@b.io>",
+    "a@b.io\nBcc: c@d.io",
+    "victim(x)@x.com", // a mail library reads this as a comment and delivers to victim@x.com
+    "a@b\\.io",
+  ])
     await expect(sendInvitationMail({ ...invitation, to }, mailer)).rejects.toThrow(/isn't an email address/);
   expect(mailer.outbox.length).toBe(1);
 });
