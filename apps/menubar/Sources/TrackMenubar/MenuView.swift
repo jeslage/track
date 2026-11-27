@@ -4,10 +4,8 @@ import TrackKit
 
 struct MenuView: View {
   let store: Store
-  @State private var description = ""
-  /// Set while the person is asked when work really ended (a forgotten timer).
-  @State private var askingStopTime = false
-  @State private var stopTime = ""
+  /// The form's text and flags (see MenuForm: `@State` can't be used without Xcode).
+  let form: MenuForm
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -60,7 +58,7 @@ struct MenuView: View {
         if let text = running.description, !text.isEmpty {
           Text(text).font(.callout).foregroundStyle(.secondary)
         }
-        let needsStopTime = running.forgotten || askingStopTime
+        let needsStopTime = running.forgotten || form.askingStopTime
         HStack {
           Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
           Spacer()
@@ -81,11 +79,11 @@ struct MenuView: View {
     VStack(alignment: .leading, spacing: 6) {
       Label("Running for a long time. Forgot to stop?", systemImage: "exclamationmark.triangle.fill")
         .font(.callout).foregroundStyle(.orange)
-      TextField("When did you stop? e.g. 17:30 (empty = now)", text: $stopTime)
+      TextField("When did you stop? e.g. 17:30 (empty = now)", text: form.binding(\.stopTime))
         .textFieldStyle(.roundedBorder)
         .onSubmit { stop() }
       HStack {
-        if askingStopTime && !running.forgotten { Button("Cancel") { askingStopTime = false } }
+        if form.askingStopTime && !running.forgotten { Button("Cancel") { form.askingStopTime = false } }
         Spacer()
         Button("Stop", action: stop).keyboardShortcut(.defaultAction)
       }
@@ -96,7 +94,7 @@ struct MenuView: View {
   private var projectList: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(store.snapshot.running == nil ? "Start" : "Switch to").font(.caption).foregroundStyle(.secondary)
-      TextField("What are you working on? (optional)", text: $description)
+      TextField("What are you working on? (optional)", text: form.binding(\.description))
         .textFieldStyle(.roundedBorder)
       if store.projects.isEmpty {
         Text("No projects yet. Create one with `track project add`.").font(.callout).foregroundStyle(.secondary)
@@ -107,7 +105,9 @@ struct MenuView: View {
               Button {
                 begin(project)
               } label: {
-                ProjectRow(project: project, keyWidth: keyWidth, current: project.key == store.snapshot.running?.key)
+                ProjectRow(
+                  project: project, keyWidth: keyWidth, current: project.key == store.snapshot.running?.key,
+                  hovering: form.hoveredKey == project.key, onHover: { form.hover(project.key, $0) })
               }
                 .buttonStyle(.plain)
             }
@@ -150,20 +150,20 @@ struct MenuView: View {
   }
 
   private func begin(_ project: ProjectInfo) {
-    let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = form.description.trimmingCharacters(in: .whitespacesAndNewlines)
     Task {
       await store.startTimer(project: project.key, description: text)
-      if store.message?.isError != true { description = "" }
+      if store.message?.isError != true { form.description = "" }
     }
   }
 
   private func stop() {
-    let at = stopTime
+    let at = form.stopTime
     Task {
       await store.stopTimer(at: at)
       if store.message?.isError != true {
-        stopTime = ""
-        askingStopTime = false
+        form.stopTime = ""
+        form.askingStopTime = false
       }
     }
   }
@@ -174,7 +174,8 @@ private struct ProjectRow: View {
   let project: ProjectInfo
   let keyWidth: CGFloat
   let current: Bool
-  @State private var hovering = false
+  let hovering: Bool
+  let onHover: (Bool) -> Void
 
   var body: some View {
     HStack(spacing: 8) {
@@ -203,6 +204,6 @@ private struct ProjectRow: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5))
     .contentShape(Rectangle())
-    .onHover { hovering = $0 }
+    .onHover(perform: onHover)
   }
 }

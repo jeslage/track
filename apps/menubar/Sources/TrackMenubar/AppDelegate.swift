@@ -5,6 +5,7 @@ import TrackKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
   let store = Store()
+  let form = MenuForm()
   private(set) var statusItem: NSStatusItem!
   private(set) var popover = NSPopover()
   private var tick: Timer?
@@ -19,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)  // no jitter while counting
     }
 
-    let content = NSHostingController(rootView: MenuView(store: store))
+    let content = NSHostingController(rootView: MenuView(store: store, form: form))
     content.sizingOptions = [.preferredContentSize]
     popover.contentViewController = content
     popover.behavior = .transient  // closes when you click elsewhere
