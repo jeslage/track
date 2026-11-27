@@ -11,6 +11,7 @@ bun run typecheck                # turbo: tsc in every package; must be clean
 bun run lint                     # biome for the whole repo; `bun run format` fixes
 bun run dev <args>               # run the CLI from source, e.g. bun run dev start
 bun run dev:dashboard            # Next.js dashboard on :3000 (TRACK_DB=... to use a temp db)
+bun run dev:dashboard:login      # the same in login (accounts) mode on :3001, against the server db (~/.local/share/track-server/track.db), never your real one
 bun run build                    # compile apps/cli/dist/track
 bun run install-bin              # build and install to ~/.local/bin/track
 bun run build:menubar            # Swift menu bar app -> apps/menubar/dist/Track.app (needs swift)

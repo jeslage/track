@@ -48,6 +48,7 @@ The dashboard is not installed as a binary. Start it from the repo:
 
 ```sh
 bun run dev:dashboard    # http://localhost:3000
+bun run dev:dashboard:login   # http://localhost:3001, with accounts, on its own server database
 ```
 
 It reads the same database as the CLI and updates live when the CLI changes something.

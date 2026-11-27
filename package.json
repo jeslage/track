@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "bun run --cwd apps/cli dev",
     "dev:dashboard": "bun run --cwd apps/dashboard dev",
+    "dev:dashboard:login": "bash scripts/dev-dashboard-login.sh",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
