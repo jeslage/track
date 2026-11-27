@@ -95,7 +95,6 @@ test("the matrix covers every permission", () => {
     "member:manage",
     "org:manage",
     "org:update", // the organization's time zone lives in @track/auth, tested there
-    "project:create-in-client", // scoped to a client: the permission by client matrix in client-members.test.ts
   ];
   const used = new Set([...mutations.flatMap(([, needs]) => needs), ...unbuilt]);
   expect([...used].sort()).toEqual((Object.keys(PERMISSIONS) as Permission[]).sort());

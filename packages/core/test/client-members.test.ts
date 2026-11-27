@@ -28,7 +28,7 @@ const db = getDb();
 db.insert(organization).values({ id: ORG, name: "track", slug: "track", createdAt: new Date() }).run();
 const people: Record<string, Role> = {
   owner: "owner",
-  pat: "project_owner",
+  pat: "member",
   lea: "member",
   ann: "member",
   bob: "member",
@@ -83,12 +83,10 @@ const B = createClient({ name: "Beta", code: "BE" }, owner);
 const a1 = createProject({ name: "A one", clientId: A.id }, owner);
 const b1 = createProject({ name: "B one", clientId: B.id }, owner);
 
-test("the reported case: a project owner who is only a member of projects of two clients can't create under them", () => {
+test("the reported case: someone who only works on projects of two clients can't create under them", () => {
   assignProject(a1.id, "pat", "member", owner);
   assignProject(b1.id, "pat", "member", owner);
-  expect(() => createProject({ name: "Sneaky A", clientId: A.id }, act("pat"))).toThrow(
-    /only create projects for clients you lead/,
-  );
+  expect(() => createProject({ name: "Sneaky A", clientId: A.id }, act("pat"))).toThrow(/except for clients you lead/);
   expect(() => createProject({ name: "Sneaky B", clientId: B.id }, act("pat"))).toThrow(/clients you lead/);
   expect(() => createProject({ name: "Sneaky internal" }, act("pat"))).toThrow(/clients you lead/);
 
@@ -100,15 +98,16 @@ test("the reported case: a project owner who is only a member of projects of two
   expect(() => createProject({ name: "Still internal" }, act("pat"))).toThrow(/clients you lead/);
 });
 
-test("canCreateProject: org-wide right, or lead of that client with the scoped right; membership alone is nothing", () => {
+test("canCreateProject: the org-wide right, or leading that client; membership alone is nothing", () => {
   expect(canCreateProject(act("owner"), B.id)).toBe(true);
   expect(canCreateProject(act("owner"), null)).toBe(true);
   expect(canCreateProject(act("pat"), A.id)).toBe(true);
   expect(canCreateProject(act("pat"), B.id)).toBe(false);
-  // a plain member who leads a client still lacks the scoped permission: leading never adds a kind of right
+  // leading a client is what allows it, whatever the person's role: lea leads A now
   assignClient(A.id, "lea", "lead", owner);
-  expect(canCreateProject(act("lea"), A.id)).toBe(false);
-  expect(() => createProject({ name: "Lea's", clientId: A.id }, act("lea"))).toThrow(/permission/);
+  expect(canCreateProject(act("lea"), A.id)).toBe(true);
+  expect(canCreateProject(act("lea"), B.id)).toBe(false);
+  expect(createProject({ name: "Lea's", clientId: A.id }, act("lea")).clientId).toBe(A.id);
   unassignClient(A.id, "lea", owner);
 });
 

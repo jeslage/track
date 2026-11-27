@@ -156,7 +156,7 @@ export const meResponse = z.object({
   label: z.string().nullish(),
   /** Stable id of the server's database, so a client notices it was pointed at a different server. */
   serverId: id,
-  /** Accounts: the organization role (owner, admin, project_owner, member). */
+  /** Accounts: the organization role (owner, admin, member). */
   role: z.string().nullish(),
   /** Accounts: what this user may do (permission names), and the projects they can work on (null = all of them). */
   permissions: z.array(z.string()).nullish(),

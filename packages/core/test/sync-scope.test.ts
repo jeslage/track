@@ -28,7 +28,7 @@ afterAll(() => useSyncRole({ kind: "client" }));
 // One organization with an owner, a project owner and two members, as the auth package would have made them.
 const db = getDb();
 db.insert(organization).values({ id: ORG, name: "track", slug: "track", createdAt: new Date() }).run();
-const people: Record<string, Role> = { owner: "owner", pat: "project_owner", ann: "member", bob: "member" };
+const people: Record<string, Role> = { owner: "owner", pat: "member", ann: "member", bob: "member" };
 for (const [id, role] of Object.entries(people)) {
   db.insert(user)
     .values({ id, name: id, email: `${id}@x.io`, createdAt: new Date(), updatedAt: new Date() })

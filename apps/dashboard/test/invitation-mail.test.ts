@@ -75,7 +75,7 @@ const idOf = (path: string) => path.replace("/invite/", "");
 test("an invitation is mailed to the invited address, with the link from the configured address", async () => {
   outbox.outbox.length = 0;
   as("owner");
-  const done = ok(await members.inviteAction({ email: "Newbie@Example.com", role: "project_owner" }));
+  const done = ok(await members.inviteAction({ email: "Newbie@Example.com", role: "admin" }));
   expect(done.mail).toEqual({ status: "sent" });
   expect(outbox.outbox.length).toBe(1);
   const mail = outbox.outbox[0];
@@ -84,7 +84,7 @@ test("an invitation is mailed to the invited address, with the link from the con
   const link = `https://track.example.com/invite/${idOf(done.path)}`; // no double slash from the trailing one
   expect(mail?.html).toContain(link);
   expect(mail?.text).toContain(link);
-  expect(mail?.text).toContain("project owner");
+  expect(mail?.text).toContain("admin");
   expect(mail?.text).toMatch(/until \d{1,2} \w+ \d{4}/);
 });
 

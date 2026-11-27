@@ -124,11 +124,10 @@ With accounts, the first account is the **owner** and the server has one organiz
 | Role | May |
 | --- | --- |
 | Owner | everything, including inviting admins, changing roles and removing people |
-| Admin | everything except managing members; invites members and project owners; sees everyone's time |
-| Project owner | create projects (under an existing client); on projects they lead: edit them, assign people, see everyone's time |
-| Member | track time on the projects they are assigned to; sees only their own entries |
+| Admin | everything except managing members; invites members; sees everyone's time |
+| Member | track time on the clients and projects they are assigned to; sees only their own entries |
 
-Whoever creates a project leads it. Assign people on the project's page (**Team**). Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once. `track` follows the role the server last reported (`track whoami` shows it): a member can't create clients or projects from the terminal (it says so), and nobody can track on a project they were taken off, though the history stays. A database belongs to one account: `track login` as someone else needs `track logout --reset` first.
+What a member may do beyond that comes from being a **lead**: a lead of a client may create projects for it, and a lead of a client or project may edit it, assign people and see everyone's time there. Whoever creates a project leads it. Owners and admins set a person's access for all clients and projects at once on the person's page (**Members**, then the name); a client's lead can add people on the client's **Team** tab, and anyone allowed to can use a project's **Team** tab. Everyone's own timer and entries are private to them; budgets and totals across people are shown only to those who may read everyone's time on that project. A device syncs only the projects its person works on, and a removed person's devices stop at once. `track` follows the role the server last reported (`track whoami` shows it): a member can't create clients or projects from the terminal (it says so), and nobody can track on a project they were taken off, though the history stays. A database belongs to one account: `track login` as someone else needs `track logout --reset` first.
 
 ### Your account
 

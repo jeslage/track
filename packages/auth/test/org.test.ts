@@ -62,18 +62,18 @@ test("nobody signs up without an invitation, however they ask", async () => {
 });
 
 test("an invitation works for its email only, once, and gives the invited role", async () => {
-  const inv = invite("Ann@Example.com", "project_owner");
+  const inv = invite("Ann@Example.com", "member");
   expect(inv.email).toBe("ann@example.com");
   await expect(signUp("mallory@example.com", inv.id)).rejects.toThrow("by invitation"); // another email
   expect(org.pendingInvitation(inv.id)).toBeDefined(); // a failed attempt doesn't use it up
 
   const ann = (await signUp("ann@example.com", inv.id)).user;
-  expect(org.membershipOf(ann.id)).toMatchObject({ role: "project_owner", orgId: org.membershipOf(owner.id)?.orgId });
+  expect(org.membershipOf(ann.id)).toMatchObject({ role: "member", orgId: org.membershipOf(owner.id)?.orgId });
   expect(org.pendingInvitation(inv.id)).toBeUndefined();
   await expect(signUp("ann@example.com", inv.id)).rejects.toThrow(); // used twice
   await expect(signUp("again@example.com", inv.id)).rejects.toThrow("by invitation");
   const annActor = org.actorFor(ann.id) as Actor;
-  expect([...annActor.permissions].sort()).toEqual(["entry:track", "project:create-in-client"]);
+  expect([...annActor.permissions].sort()).toEqual(["entry:track"]);
 });
 
 test("an expired or canceled invitation is as good as none", async () => {
@@ -104,7 +104,7 @@ test("who may invite whom", async () => {
   expect(() => invite("x@example.com", "member", bobActor)).toThrow(/permission/);
   expect(() => invite("x@example.com", "owner")).toThrow(/one owner/);
   expect(() => invite("x@example.com", "admin", admin)).toThrow(/permission/); // only the owner makes admins
-  expect(invite("y@example.com", "project_owner", admin).role).toBe("project_owner");
+  expect(invite("y@example.com", "member", admin).role).toBe("member");
   expect(() => invite("bob@example.com")).toThrow(/already an account/);
   expect(() => invite("not an email")).toThrow(/valid email/);
 });
@@ -129,7 +129,7 @@ test("an actor's projects come from the assignments, and owners and admins reach
 });
 
 test("working for a client reaches all its projects, later ones too, and leading it leads them", async () => {
-  const eve = (await signUp("eve@example.com", invite("eve@example.com", "project_owner").id)).user;
+  const eve = (await signUp("eve@example.com", invite("eve@example.com", "member").id)).user;
   const acme = core.createClient({ name: "Eve Co" }, ownerActor);
   const first = core.createProject({ name: "Eve one", clientId: acme.id }, ownerActor);
   getDb().insert(clientMembers).values({ clientId: acme.id, userId: eve.id, role: "lead" }).run();
@@ -215,7 +215,7 @@ test("an admin sees, cancels and replaces only their own invitations, not the ow
   // (demoted to member by an earlier test, so give them the invite right again as an admin)
   org.changeRole(adminUser.userId, "admin", ownerActor);
   const admin = org.actorFor(adminUser.userId) as Actor;
-  const ownersInvite = invite("owners-guest@example.com", "project_owner");
+  const ownersInvite = invite("owners-guest@example.com", "admin");
   const adminsInvite = invite("admins-guest@example.com", "member", admin);
 
   const adminSees = org.listInvitations(admin).map((i) => i.id);

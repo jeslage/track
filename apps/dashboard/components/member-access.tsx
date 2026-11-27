@@ -100,8 +100,8 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
           <CardTitle>Access</CardTitle>
           <CardDescription>
             A client covers all its projects, including new ones. Set a project on its own when the person shouldn't see
-            the whole client. A lead edits and reads everyone's time there
-            {view.role === "project_owner" ? ", and can create projects for a client they lead." : "."}
+            the whole client. A lead edits and reads everyone's time there, and may create projects for a client they
+            lead.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

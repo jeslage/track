@@ -254,7 +254,7 @@ export const organization = sqliteTable("organization", {
   metadata: text("metadata"),
 });
 
-/** A person's place in an organization, with an organization-wide role (owner, admin, project owner, member). */
+/** A person's place in an organization, with an organization-wide role (owner, admin, member). */
 export const member = sqliteTable(
   "member",
   {

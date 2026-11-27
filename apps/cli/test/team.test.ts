@@ -155,7 +155,7 @@ test("an owner and two invited people sign up, and each gets a device", async ()
   ownerActor = auth.actorFor(ownerId) as import("@track/core").Actor;
 
   for (const [who, role] of [
-    ["pat", "project_owner"],
+    ["pat", "member"],
     ["ann", "member"],
   ] as const) {
     const invitation = auth.createInvitation({ email: `${who}@x.io`, role }, ownerActor);

@@ -44,7 +44,7 @@ export type Capabilities = {
   canTrack: boolean;
   /** The organization-wide right: under any client, or none. Otherwise see `createInClients`. */
   canCreateProject: boolean;
-  /** Clients the person leads and may create projects under (a project owner's reach). */
+  /** Clients the person leads and may create projects under (a lead's reach). */
   createInClients: string[];
   canManageClients: boolean;
   canInvite: boolean;
