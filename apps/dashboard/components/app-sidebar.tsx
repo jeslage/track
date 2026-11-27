@@ -2,18 +2,30 @@
 
 import {
   BuildingsIcon,
+  CaretUpDownIcon,
+  DevicesIcon,
   FileTextIcon,
   FolderSimpleIcon,
-  GearSixIcon,
+  SignOutIcon,
   SquaresFourIcon,
   TimerIcon,
+  UserIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
-import { SignOutButton } from "@/components/sign-out-button";
+import { useSignOut } from "@/components/sign-out-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -41,6 +53,52 @@ const items = [
   { href: "/reports", label: "Reports", icon: FileTextIcon },
 ];
 
+function initials(name: string | null, email: string) {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? email).slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/** The signed-in person: an avatar that opens their account links and sign out. */
+function AccountMenu({ account }: { account: { email: string; name: string | null } }) {
+  const router = useRouter();
+  const { pending, run } = useSignOut();
+  return (
+    <SidebarMenu className="border-t pt-2">
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className={ITEM} disabled={pending} />}>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground text-xs">
+              {initials(account.name, account.email)}
+            </span>
+            <span className="grid min-w-0 flex-1 text-left leading-tight">
+              {account.name && <span className="truncate font-medium text-sm">{account.name}</span>}
+              <span className="truncate text-muted-foreground text-xs">{account.email}</span>
+            </span>
+            <CaretUpDownIcon className="ml-auto shrink-0" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="min-w-56">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate">{account.email}</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push("/settings/account")}>
+              <UserIcon /> Account
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push("/settings/devices")}>
+              <DevicesIcon /> Devices
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={run}>
+              <SignOutIcon /> Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
 /** `children` is shown at the bottom (the start-timer button). */
 export function AppSidebar({
   children,
@@ -48,7 +106,7 @@ export function AppSidebar({
   showMembers = false,
 }: {
   children?: ReactNode;
-  account?: { email: string };
+  account?: { email: string; name: string | null };
   /** The signed-in person may invite people, so the Members page is theirs. */
   showMembers?: boolean;
 }) {
@@ -85,26 +143,7 @@ export function AppSidebar({
       {(children || account) && (
         <SidebarFooter className="gap-2 p-3">
           {children}
-          {account && (
-            <div className="space-y-1 border-t pt-2">
-              <div className="truncate px-2 text-muted-foreground text-xs" title={account.email}>
-                {account.email}
-              </div>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    render={<Link href="/settings/account" />}
-                    isActive={pathname === "/settings" || pathname.startsWith("/settings/")}
-                    className={ITEM}
-                  >
-                    <GearSixIcon />
-                    <span>Settings</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-              <SignOutButton className="w-full justify-start" />
-            </div>
-          )}
+          {account && <AccountMenu account={account} />}
         </SidebarFooter>
       )}
     </Sidebar>

@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         >
           <SidebarProvider>
             <AppSidebar
-              account={session.email ? { email: session.email } : undefined}
+              account={session.email ? { email: session.email, name: session.name ?? null } : undefined}
               showMembers={accountsEnabled() && can(session.actor, "member:invite")}
             >
               <StartTimer />

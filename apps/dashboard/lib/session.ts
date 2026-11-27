@@ -10,6 +10,8 @@ export type Session = {
   actor: Actor;
   /** The signed-in account's email; null when there are no accounts. */
   email: string | null;
+  /** The account's display name, when there is one. */
+  name?: string | null;
   /** Identifies this browser's login among the owner's devices. */
   token: string | null;
 };
@@ -23,7 +25,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
   const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(await headers()) });
   // Signed in but no longer a member (removed): the same as signed out.
   const actor = found ? actorFor(found.user.id) : undefined;
-  return found && actor ? { actor, email: found.user.email, token: found.session.token } : null;
+  return found && actor ? { actor, email: found.user.email, name: found.user.name, token: found.session.token } : null;
 });
 
 /** The session, or a redirect to the login page (back here afterwards). The check every page makes first. */
