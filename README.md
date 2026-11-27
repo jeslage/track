@@ -47,8 +47,8 @@ bun run install-menubar  # builds and installs /Applications/Track.app
 The dashboard is not installed as a binary. Start it from the repo:
 
 ```sh
-bun run dev:dashboard         # http://localhost:3001, with login, on its own server database (see scripts/dev-dashboard-login.sh)
-bun run dev:dashboard:local   # http://localhost:3000, no login, on your real local database
+bun run dev:dashboard         # http://localhost:3001; reads apps/dashboard/.env.local (TRACK_DB, BETTER_AUTH_SECRET, BETTER_AUTH_URL) for login mode
+bun run dev:dashboard:local   # no login, on your real local database (ignores .env.local)
 ```
 
 It reads the same database as the CLI and updates live when the CLI changes something.

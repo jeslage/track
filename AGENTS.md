@@ -10,8 +10,8 @@ bun run test                     # turbo: tests in every package
 bun run typecheck                # turbo: tsc in every package; must be clean
 bun run lint                     # biome for the whole repo; `bun run format` fixes
 bun run dev <args>               # run the CLI from source, e.g. bun run dev start
-bun run dev:dashboard            # Next.js dashboard in login (accounts) mode on :3001, against the server db (~/.local/share/track-server/track.db), never your real one (alias: dev:dashboard:login)
-bun run dev:dashboard:local      # plain local mode on :3000, no login, your real db (TRACK_DB=... to use a temp db)
+bun run dev:dashboard            # Next.js dashboard on :3001, in whatever mode apps/dashboard/.env.local sets: login (accounts) mode against the server db (~/.local/share/track-server/track.db), never your real one. .env.local is git-ignored; it holds TRACK_DB, BETTER_AUTH_SECRET and BETTER_AUTH_URL (the URL must match the port)
+bun run dev:dashboard:local      # plain local mode, no login, your real db: blanks those settings for the run
 bun run build                    # compile apps/cli/dist/track
 bun run install-bin              # build and install to ~/.local/bin/track
 bun run build:menubar            # Swift menu bar app -> apps/menubar/dist/Track.app (needs swift)

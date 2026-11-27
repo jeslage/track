@@ -10,9 +10,8 @@
   ],
   "scripts": {
     "dev": "bun run --cwd apps/cli dev",
-    "dev:dashboard": "bash scripts/dev-dashboard-login.sh",
-    "dev:dashboard:login": "bash scripts/dev-dashboard-login.sh",
-    "dev:dashboard:local": "bun run --cwd apps/dashboard dev",
+    "dev:dashboard": "bun run --cwd apps/dashboard dev -p 3001",
+    "dev:dashboard:local": "BETTER_AUTH_SECRET= BETTER_AUTH_URL= TRACK_SERVER_TOKEN= TRACK_DB= bun run --cwd apps/dashboard dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
