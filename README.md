@@ -194,6 +194,8 @@ All optional, set as environment variables.
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
 | `TRACK_TRUSTED_ORIGINS` | unset | **Server with accounts:** more addresses allowed to call the login endpoints, comma separated |
 | `TRACK_SETUP_CODE` | random | **Server with accounts:** the code the first account needs on a server others can reach (otherwise a random one is printed in the log) |
+| `TRACK_SMTP_URL` | unset | **Server with accounts:** the SMTP server for mail, e.g. `smtps://user:pass@smtp.example.com:465` (needs `TRACK_MAIL_FROM` too; mail is off without both) |
+| `TRACK_MAIL_FROM` | unset | **Server with accounts:** the sender, e.g. `track <track@example.com>` |
 | `TRACK_NO_BROWSER` | unset | `1`: `track login` only prints the address, it doesn't open a browser |
 | `TRACK_SERVER_TOKEN` | unset | **Server, simple mode:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |
@@ -222,7 +224,11 @@ bun run test             # tests in every package
 bun run typecheck
 bun run lint             # bun run format fixes
 bun run db:generate      # after editing packages/db/src/schema.ts
+bun run dev:mail         # Mailpit in Docker: catches mail at http://localhost:8125 (SMTP on localhost:1125)
+bun run mail:preview     # the email templates in a browser, http://localhost:3030
 ```
+
+For mail while developing, start Mailpit and put `TRACK_SMTP_URL=smtp://localhost:1125` and `TRACK_MAIL_FROM=track <track@localhost>` in `apps/dashboard/.env.local`. The ports are not Mailpit's usual 1025 and 8025 on purpose (DDEV and MailHog hold those); `MAILPIT_SMTP_PORT` and `MAILPIT_UI_PORT` move them. It listens on localhost only.
 
 Tests use a temporary database and never touch your real one. Architecture notes and conventions for contributors and coding agents are in [AGENTS.md](AGENTS.md). Commits follow Conventional Commits; formatting is Biome.
 

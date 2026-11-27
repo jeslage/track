@@ -12,6 +12,8 @@ bun run lint                     # biome for the whole repo; `bun run format` fi
 bun run dev <args>               # run the CLI from source, e.g. bun run dev start
 bun run dev:dashboard            # Next.js dashboard on :3001, in whatever mode apps/dashboard/.env.local sets: login (accounts) mode against the server db (~/.local/share/track-server/track.db), never your real one. .env.local is git-ignored; it holds TRACK_DB, BETTER_AUTH_SECRET and BETTER_AUTH_URL (the URL must match the port)
 bun run dev:dashboard:local      # plain local mode, no login, your real db: blanks those settings for the run
+bun run dev:mail                 # Mailpit (docker-compose.dev.yml): SMTP localhost:1125, UI http://localhost:8125; ports avoid DDEV's 8025
+bun run mail:preview             # react-email preview of the templates on :3030
 bun run build                    # compile apps/cli/dist/track
 bun run install-bin              # build and install to ~/.local/bin/track
 bun run build:menubar            # Swift menu bar app -> apps/menubar/dist/Track.app (needs swift)

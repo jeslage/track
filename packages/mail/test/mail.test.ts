@@ -105,3 +105,29 @@ test("without settings there is a clear error, and an SMTP failure says why with
   expect(failure.message).toMatch(/Couldn't send the mail/);
   expect(failure.message).not.toContain("secret-pw");
 });
+
+// Against a real SMTP server: `bun run dev:mail`, then
+//   MAILPIT_SMTP=smtp://localhost:1125 MAILPIT_API=http://localhost:8125 bun test packages/mail
+test.skipIf(!process.env.MAILPIT_SMTP || !process.env.MAILPIT_API)(
+  "a mail really arrives in Mailpit, whole",
+  async () => {
+    const api = process.env.MAILPIT_API as string;
+    const to = `ann-${Date.now()}@example.com`;
+    await sendInvitationMail(
+      { ...invitation, to },
+      smtpMailer({ url: process.env.MAILPIT_SMTP as string, from: "track <track@localhost>" }),
+    );
+    const list = (await (await fetch(`${api}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as {
+      messages: { ID: string; Subject: string }[];
+    };
+    expect(list.messages.length).toBe(1);
+    const message = (await (await fetch(`${api}/api/v1/message/${list.messages[0]?.ID}`)).json()) as {
+      HTML: string;
+      Text: string;
+      From: { Address: string };
+    };
+    expect(message.From.Address).toBe("track@localhost");
+    expect(message.HTML).toContain(link);
+    expect(message.Text).toContain(link);
+  },
+);

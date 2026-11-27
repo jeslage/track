@@ -12,6 +12,8 @@
     "dev": "bun run --cwd apps/cli dev",
     "dev:dashboard": "bun run --cwd apps/dashboard dev -p 3001",
     "dev:dashboard:local": "BETTER_AUTH_SECRET= BETTER_AUTH_URL= TRACK_SERVER_TOKEN= TRACK_DB= bun run --cwd apps/dashboard dev",
+    "dev:mail": "docker compose -f docker-compose.dev.yml up -d",
+    "dev:mail:stop": "docker compose -f docker-compose.dev.yml down",
     "mail:preview": "bun run --cwd packages/mail preview",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

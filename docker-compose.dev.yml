@@ -1,0 +1,25 @@
+# Development helpers. Today: Mailpit, a mail catcher, so invitation and password-reset mails can be tried without a
+# real mail account. Nothing here is for hosting (that is docker-compose.yml).
+#
+#   bun run dev:mail         # start it
+#   bun run dev:mail:stop    # stop it (the mails it caught are gone: they are kept in memory only)
+#
+# Then give the dashboard (e.g. in apps/dashboard/.env.local):
+#   TRACK_SMTP_URL=smtp://localhost:1125
+#   TRACK_MAIL_FROM=track <track@localhost>
+# and read the mails at http://localhost:8125.
+#
+# The ports are not Mailpit's usual 1025 and 8025, which DDEV, MailHog and friends like to hold; set
+# MAILPIT_SMTP_PORT and MAILPIT_UI_PORT to move them.
+name: track-dev
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    ports:
+      # Loopback only: it takes any mail from anyone without a login, so it must not be reachable from the network.
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1125}:1025" # SMTP
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8125}:8025" # web UI and API
+    environment:
+      MP_MAX_MESSAGES: "500"
