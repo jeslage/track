@@ -6,6 +6,7 @@ import { RevokeDeviceButton } from "@/components/revoke-device-button";
 import { RevokeOthersButton } from "@/components/revoke-others-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authMode } from "@/lib/auth-mode";
 import { describeUserAgent } from "@/lib/devices";
 import { requireSession } from "@/lib/session";
@@ -32,39 +33,46 @@ export default async function Page() {
     .sort((a, b) => Number(b.current) - Number(a.current) || b.updatedAt.getTime() - a.updatedAt.getTime());
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-xl text-muted-foreground text-sm">
+    <Card>
+      <CardHeader>
+        <CardTitle>Devices</CardTitle>
+        <CardDescription>
           Everything signed in as {session.email}: this browser, and each machine that ran <code>track login</code>.
-          Logging a device out stops its sync at once. To change your password, see Account.
-        </p>
-        {devices.length > 1 && <RevokeOthersButton count={devices.length - 1} />}
-      </div>
-      {devices.length === 0 ? (
-        <EmptyState title="No devices" />
-      ) : (
-        <ul className="divide-y rounded-lg border">
-          {devices.map((d) => (
-            <li key={d.id} className="flex items-center gap-3 p-4">
-              {d.kind === "cli" ? (
-                <LaptopIcon className="size-5 shrink-0" />
-              ) : (
-                <GlobeIcon className="size-5 shrink-0" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 font-medium">
-                  <span className="truncate">{d.name}</span>
-                  {d.current && <Badge variant="secondary">This browser</Badge>}
+          Logging a device out stops its sync at once.
+        </CardDescription>
+        {devices.length > 1 && (
+          <CardAction>
+            <RevokeOthersButton count={devices.length - 1} />
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent>
+        {devices.length === 0 ? (
+          <EmptyState title="No devices" />
+        ) : (
+          <ul className="divide-y">
+            {devices.map((d) => (
+              <li key={d.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                {d.kind === "cli" ? (
+                  <LaptopIcon className="size-5 shrink-0" />
+                ) : (
+                  <GlobeIcon className="size-5 shrink-0" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 font-medium">
+                    <span className="truncate">{d.name}</span>
+                    {d.current && <Badge variant="secondary">This browser</Badge>}
+                  </div>
+                  <div className="text-muted-foreground text-sm">
+                    Logged in {when(d.createdAt)} · last active {when(d.updatedAt)} · valid until {when(d.expiresAt)}
+                  </div>
                 </div>
-                <div className="text-muted-foreground text-sm">
-                  Logged in {when(d.createdAt)} · last active {when(d.updatedAt)} · valid until {when(d.expiresAt)}
-                </div>
-              </div>
-              {d.current ? <SignOutButton /> : <RevokeDeviceButton id={d.id} name={d.name} />}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+                {d.current ? <SignOutButton /> : <RevokeDeviceButton id={d.id} name={d.name} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -1,13 +1,15 @@
 import { memberName, membershipOf, organizationName } from "@track/auth";
 import { ROLE_LABELS } from "@track/core/pure";
-import { ChangePasswordFormCard } from "@/components/change-password-form";
+import { mailEnabled } from "@track/mail";
+import { PasswordCard } from "@/components/password-card";
 import { ProfileFormCard } from "@/components/profile-form";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Who you are on this server. */
+/** Who you are on this server, in cards: your profile, your password, and what the owner set for you. */
 export default async function Page() {
   const session = await requireSession("/settings/account");
   const membership = session.actor.userId ? membershipOf(session.actor.userId) : undefined;
@@ -17,30 +19,40 @@ export default async function Page() {
     ["Organization", organizationName()],
   ];
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <h2 className="font-medium">Profile</h2>
-        <ProfileFormCard name={session.actor.userId ? memberName(session.actor.userId) : ""} />
-      </section>
-      <section className="space-y-3">
-        <h2 className="font-medium">Password</h2>
-        <ChangePasswordFormCard />
-      </section>
-      <section className="space-y-3">
-        <h2 className="font-medium">Account</h2>
-        <dl className="divide-y rounded-lg border text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex items-center gap-4 p-3">
-              <dt className="w-32 shrink-0 text-muted-foreground">{label}</dt>
-              <dd className="min-w-0 flex-1 truncate">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-muted-foreground text-sm">
-          Your role is set by the owner. To change your email address, ask the owner to remove you and invite the new
-          one.
-        </p>
-      </section>
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>
+            What the people you work with see: on entries, in Members and in invitation mails.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ProfileFormCard name={session.actor.userId ? memberName(session.actor.userId) : ""} />
+        </CardContent>
+      </Card>
+
+      <PasswordCard email={session.email ?? ""} mailOn={mailEnabled()} />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Account</CardTitle>
+          <CardDescription>
+            Your role is set by the owner. To change your email address, ask the owner to remove you and invite the new
+            one.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y text-sm">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                <dt className="w-32 shrink-0 text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 flex-1 truncate">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
     </div>
   );
 }

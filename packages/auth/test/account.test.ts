@@ -99,160 +99,34 @@ test("a device's token can't change the account, and without a login nothing cha
   expect(nameOf(ann.id)).toBe("x".repeat(100));
 });
 
-// ---- changing your password ----
+// ---- a password is never changed from a signed-in session ----
 
-const NEW = "a brand new passphrase";
-const change = (cookie: string, body: Record<string, unknown>, extra: Record<string, string> = {}) =>
-  call("/change-password", { json: body, headers: { cookie, ...extra } });
-const sessionOf = async (cookie: string) => auth.api.getSession({ headers: new Headers({ cookie }) });
-
-test("a wrong current password changes nothing", async () => {
+test("a signed-in session can't change the password at all, even with the right current password", async () => {
   const cookie = cookieOf(await signIn("ann@example.com"));
-  const refused = await change(cookie, { currentPassword: "not my password", newPassword: NEW });
-  expect(refused.status).toBe(400);
-  expect(((await refused.json()) as { message: string }).message).toMatch(/invalid password|incorrect/i); // what the form looks for
+  const body = { currentPassword: PASSWORD, newPassword: "a brand new passphrase", revokeOtherSessions: true };
+  const refused = await call("/change-password", { json: body, headers: { cookie } });
+  expect(refused.status).toBe(403);
+  expect(((await refused.json()) as { message: string }).message).toContain("link we email you");
   expect((await signIn("ann@example.com")).status).toBe(200); // still the old one
-  expect((await signIn("ann@example.com", NEW)).status).not.toBe(200);
-});
-
-test("a too short new password is refused", async () => {
-  const cookie = cookieOf(await signIn("ann@example.com"));
-  expect((await change(cookie, { currentPassword: PASSWORD, newPassword: "short" })).status).toBe(400);
-  expect((await signIn("ann@example.com")).status).toBe(200);
-});
-
-test("changing it keeps your other logins unless you ask to end them", async () => {
-  const here = cookieOf(await signIn("ann@example.com"));
-  const other = cookieOf(await signIn("ann@example.com"));
+  expect((await signIn("ann@example.com", "a brand new passphrase")).status).not.toBe(200);
+  expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull(); // nothing was ended either
+  // not with a device token, and not without a login
   const device = (await signIn("ann@example.com")).headers.get("set-auth-token") as string;
-
-  const changed = await change(here, { currentPassword: PASSWORD, newPassword: NEW, revokeOtherSessions: false });
-  expect(changed.status).toBe(200);
-  expect((await signIn("ann@example.com", NEW)).status).toBe(200);
-  expect((await signIn("ann@example.com", PASSWORD)).status).not.toBe(200);
-  expect(await sessionOf(other)).not.toBeNull();
-  expect(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${device}` }) })).not.toBeNull();
-});
-
-test("with 'sign out everywhere else' every other login ends, devices too, and this browser carries on", async () => {
-  const here = cookieOf(await signIn("ann@example.com", NEW));
-  const other = cookieOf(await signIn("ann@example.com", NEW));
-  const device = (await signIn("ann@example.com", NEW)).headers.get("set-auth-token") as string;
-  const ownersSession = cookieOf(await signIn("owner@example.com"));
-
-  const changed = await change(here, {
-    currentPassword: NEW,
-    newPassword: "yet another passphrase",
-    revokeOtherSessions: true,
-  });
-  expect(changed.status).toBe(200);
-  expect(await sessionOf(other)).toBeNull();
-  expect(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${device}` }) })).toBeNull();
-  expect(await sessionOf(cookieOf(changed))).not.toBeNull(); // the answer carries this browser's new login
-  expect(await sessionOf(ownersSession)).not.toBeNull(); // nobody else's
-});
-
-test("a device's token can't change the password, and the guesses are limited", async () => {
-  const device = (await signIn("ann@example.com", "yet another passphrase")).headers.get("set-auth-token") as string;
-  const viaDevice = await change(
-    "",
-    { currentPassword: "yet another passphrase", newPassword: NEW },
-    { authorization: `Bearer ${device}` },
+  expect((await call("/change-password", { json: body, headers: { authorization: `Bearer ${device}` } })).status).toBe(
+    403,
   );
-  expect(viaDevice.status).toBe(403);
-
-  const cookie = cookieOf(await signIn("ann@example.com", "yet another passphrase"));
-  const from = { "x-test-ip": "10.99.99.99" };
-  const statuses: number[] = [];
-  for (let i = 0; i < 7; i++)
-    statuses.push((await change(cookie, { currentPassword: `wrong guess ${i}`, newPassword: NEW }, from)).status);
-  expect(statuses.slice(0, 5).every((s) => s === 400)).toBe(true);
-  expect(statuses.slice(5)).toEqual([429, 429]);
-});
-
-// ---- the notice mail ----
-
-test("a changed password is told to the person, and only a change that happened", async () => {
-  const told: { to: string; name: string }[] = [];
-  let failing = false;
-  const withNotice = org.createAuth({
-    secret: "test-secret-test-secret-test-secret-123456",
-    baseUrl: BASE,
-    ipHeader: "x-test-ip",
-    // not async: a callback that throws before it returns anything must not break the request either
-    onPasswordChanged: (who) => {
-      told.push(who);
-      if (failing) throw new Error("formatting broke");
-      return Promise.resolve();
-    },
-  });
-  const go = (path: string, json: unknown, headers: Record<string, string> = {}) =>
-    withNotice.handler(
-      new Request(`${BASE}/api/auth${path}`, {
-        method: "POST",
-        headers: { origin: BASE, "content-type": "application/json", "x-test-ip": `10.55.0.${++ip}`, ...headers },
-        body: JSON.stringify(json),
-      }),
-    );
-  const cookie = cookieOf(await go("/sign-in/email", { email: "owner@example.com", password: PASSWORD }));
-  const wait = () => new Promise((r) => setTimeout(r, 20));
-
-  // a wrong current password: nothing changed, nothing said
-  expect((await go("/change-password", { currentPassword: "wrong one", newPassword: NEW }, { cookie })).status).toBe(
-    400,
-  );
-  // no login at all, and a new password the server refuses: nothing changed either
-  expect((await go("/change-password", { currentPassword: PASSWORD, newPassword: NEW })).status).toBe(401);
-  expect((await go("/change-password", { currentPassword: PASSWORD, newPassword: "short" }, { cookie })).status).toBe(
-    400,
-  );
-  await wait();
-  expect(told).toEqual([]);
-
-  const changed = await go("/change-password", { currentPassword: PASSWORD, newPassword: NEW }, { cookie });
-  expect(changed.status).toBe(200);
-  await wait();
-  expect(told).toEqual([{ to: "owner@example.com", name: "Olivia" }]);
-
-  // a mail that can't be sent doesn't undo the change
-  failing = true;
-  const log = console.error;
-  console.error = () => undefined;
-  try {
-    const again = await go(
-      "/change-password",
-      { currentPassword: NEW, newPassword: "a third passphrase 3" },
-      { cookie },
-    );
-    expect(again.status).toBe(200);
-    await wait();
-  } finally {
-    console.error = log;
-  }
-  expect(told.length).toBe(2);
-  expect((await signIn("owner@example.com", "a third passphrase 3")).status).toBe(200);
-});
-
-test("without a notice function a password change just works", async () => {
-  const cookie = cookieOf(await signIn("ann@example.com", "yet another passphrase"));
-  expect(
-    (
-      await change(
-        cookie,
-        { currentPassword: "yet another passphrase", newPassword: "plain change 4" },
-        { "x-test-ip": "10.66.0.1" },
-      )
-    ).status,
-  ).toBe(200);
+  expect((await call("/change-password", { json: body })).status).toBe(403);
 });
 
 // ---- logging out the other devices ----
 
+const sessionOf = async (cookie: string) => auth.api.getSession({ headers: new Headers({ cookie }) });
+
 test("'log out all other devices' ends every other login of yours and keeps this one; a device token can't do it", async () => {
-  const here = cookieOf(await signIn("owner@example.com", "a third passphrase 3"));
-  const elsewhere = cookieOf(await signIn("owner@example.com", "a third passphrase 3"));
-  const device = (await signIn("owner@example.com", "a third passphrase 3")).headers.get("set-auth-token") as string;
-  const annsSession = cookieOf(await signIn("ann@example.com", "plain change 4"));
+  const here = cookieOf(await signIn("owner@example.com", PASSWORD));
+  const elsewhere = cookieOf(await signIn("owner@example.com", PASSWORD));
+  const device = (await signIn("owner@example.com", PASSWORD)).headers.get("set-auth-token") as string;
+  const annsSession = cookieOf(await signIn("ann@example.com", PASSWORD));
 
   const viaDevice = await call("/revoke-other-sessions", { json: {}, headers: { authorization: `Bearer ${device}` } });
   expect(viaDevice.status).toBe(403);
@@ -266,7 +140,7 @@ test("'log out all other devices' ends every other login of yours and keeps this
 });
 
 test("emoji and non-Latin names are fine, including joined emoji", async () => {
-  const cookie = cookieOf(await signIn("ann@example.com", "plain change 4"));
+  const cookie = cookieOf(await signIn("ann@example.com", PASSWORD));
   for (const name of ["Zoë Müller", "山田 太郎", "🙂", "👨\u200d👩\u200d👧 Family"])
     expect((await call("/update-user", { json: { name }, headers: { cookie } })).status).toBe(200);
 });
@@ -293,40 +167,23 @@ const collect = (deviceCode: string) =>
   });
 
 test("ending the other logins also ends a device login that was approved but not collected", async () => {
-  const PW = "plain change 4";
-  const here = cookieOf(await signIn("ann@example.com", PW));
-  const attacker = cookieOf(await signIn("ann@example.com", PW));
-  const pending = await approvedDeviceCode(attacker);
-
-  // changing the password without ending the others leaves it (that is what the switch is for)
-  const keep = await change(here, { currentPassword: PW, newPassword: "plain change 5", revokeOtherSessions: false });
-  expect(keep.status).toBe(200);
-  const after = cookieOf(await signIn("ann@example.com", "plain change 5"));
-  const kept = await approvedDeviceCode(after);
-
-  expect(
-    (
-      await change(after, {
-        currentPassword: "plain change 5",
-        newPassword: "plain change 6",
-        revokeOtherSessions: true,
-      })
-    ).status,
-  ).toBe(200);
-  expect((await collect(pending)).status).not.toBe(200);
-  expect((await collect(kept)).status).not.toBe(200);
-
-  // and the same for "log out all other devices"
-  const mine = cookieOf(await signIn("ann@example.com", "plain change 6"));
-  const hijacked = cookieOf(await signIn("ann@example.com", "plain change 6"));
-  const another = await approvedDeviceCode(hijacked);
+  const PW = PASSWORD;
+  const mine = cookieOf(await signIn("ann@example.com", PW));
+  const hijacked = cookieOf(await signIn("ann@example.com", PW));
+  const pending = await approvedDeviceCode(hijacked);
   expect((await call("/revoke-other-sessions", { json: {}, headers: { cookie: mine } })).status).toBe(200);
-  expect((await collect(another)).status).not.toBe(200);
+  expect((await collect(pending)).status).not.toBe(200);
+
+  // "log out everywhere" (revoke-sessions) does the same
+  const other = cookieOf(await signIn("ann@example.com", PW));
+  const again = await approvedDeviceCode(other);
+  expect((await call("/revoke-sessions", { json: {}, headers: { cookie: mine } })).status).toBe(200);
+  expect((await collect(again)).status).not.toBe(200);
 
   // somebody else's approved code is not touched
-  const ownersCookie = cookieOf(await signIn("owner@example.com", "a third passphrase 3"));
+  const ownersCookie = cookieOf(await signIn("owner@example.com"));
   const ownersCode = await approvedDeviceCode(ownersCookie);
-  const annAgain = cookieOf(await signIn("ann@example.com", "plain change 6"));
+  const annAgain = cookieOf(await signIn("ann@example.com", PW));
   await call("/revoke-other-sessions", { json: {}, headers: { cookie: annAgain } });
   expect((await collect(ownersCode)).status).toBe(200);
 });

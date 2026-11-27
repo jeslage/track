@@ -2,6 +2,10 @@
 
 Status: **built** (steps 0 to 6) on `feat/settings`.
 
+## Changed afterwards: the password goes through the mailed link only
+
+The in-Settings change-password form (current password, new password, a "sign out everywhere else" switch) and its "your password was changed" notice mail were **removed**, on the owner's rule that a hijacked account must not be able to change its password from the UI. Now `/change-password` is refused for every caller; the Password card has one button, **Email me a link**, which sends the existing reset mail (one use, one hour, ends every login of that person) and the new password is chosen on `/reset-password`. Without mail the card says so (the operator's `bun run server:reset-password` is the way). The cards (Profile, Password, Account; Devices) separate the settings. The sections below describe the first version; the form, the rate-limit rule for `/change-password` and the notice mail no longer exist.
+
 ## What the build and the review changed
 
 - A real run caught a bug the tests missed (they stub the mail function): the notice's date used an invalid `Intl` option and threw inside the hook, so a successful password change answered 500 and logged this browser out. The date is now built by a tested `formatMailDate` in `@track/mail`, and the hook is wrapped so any failure in the mail function (even a synchronous throw) is only logged.

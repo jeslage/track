@@ -246,18 +246,6 @@ export const profileForm = z.object({
 });
 export type ProfileForm = z.infer<typeof profileForm>;
 
-export const changePasswordForm = z
-  .object({
-    current: z.string().min(1, "Enter your current password").max(128),
-    password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
-    confirm: z.string(),
-    /** End every other login too (other browsers and `track login` devices). */
-    signOutElsewhere: z.boolean(),
-  })
-  .refine((v) => v.password === v.confirm, { message: "The two passwords differ", path: ["confirm"] })
-  .refine((v) => v.password !== v.current, { message: "That is your current password", path: ["password"] });
-export type ChangePasswordForm = z.infer<typeof changePasswordForm>;
-
 // Forgot and reset password (mail).
 
 export const forgotForm = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email address") });

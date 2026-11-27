@@ -28,11 +28,6 @@ export type AuthOptions = {
    * way back for somebody who lost their password is being removed and invited again.
    */
   sendResetPassword?: (input: { to: string; name: string; url: string }) => Promise<void>;
-  /**
-   * Called after somebody changed their password while signed in: tells them by mail, so a change they didn't make
-   * is noticed. A failure is logged and never undoes the change.
-   */
-  onPasswordChanged?: (input: { to: string; name: string }) => Promise<void>;
   /** How often a CLI may poll while waiting for approval. Tests shorten it. */
   deviceInterval?: `${number}s`;
   /** More plugins, e.g. Next's `nextCookies()`, which has to come last. */
@@ -181,8 +176,6 @@ export function createAuth(options: AuthOptions) {
         // to one per person every two minutes, and a token can't be guessed.
         "/request-password-reset": { window: 60, max: 20 },
         "/reset-password": { window: 60, max: 30 },
-        // A hijacked browser session must not be able to guess the current password online without limit.
-        "/change-password": { window: 60, max: 5 },
       },
     },
     // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would
@@ -191,29 +184,19 @@ export function createAuth(options: AuthOptions) {
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.context.returned instanceof APIError) return; // nothing changed
-        const body = ctx.body as { revokeOtherSessions?: boolean } | undefined;
-        const who = ctx.context.newSession?.user ?? ctx.context.session?.user;
-        if (!who) return;
-
         // Ending the other logins has to end a `track login` that was approved but not collected yet as well, or it
         // would still turn into a fresh 180 day login after the person cleaned up (Better Auth only deletes sessions).
-        const endsOtherLogins =
-          ctx.path === "/revoke-other-sessions" ||
-          ctx.path === "/revoke-sessions" ||
-          (ctx.path === "/change-password" && body?.revokeOtherSessions === true);
-        if (endsOtherLogins) db.delete(deviceCode).where(eq(deviceCode.userId, who.id)).run();
-
-        if (ctx.path !== "/change-password" || !options.onPasswordChanged) return;
-        // Not awaited, and its failure is only logged: the password is changed either way.
-        // (An async wrapper, so a callback that throws before returning a promise is caught as well: the password
-        // is already changed, and the request must not turn into an error.)
-        (async () => options.onPasswordChanged?.({ to: who.email, name: who.name || who.email }))().catch(
-          (e: unknown) => {
-            console.error(`password-changed mail to …@${who.email.split("@")[1]} failed:`, redact(e));
-          },
-        );
+        if (ctx.path !== "/revoke-other-sessions" && ctx.path !== "/revoke-sessions") return;
+        const who = ctx.context.session?.user;
+        if (who) db.delete(deviceCode).where(eq(deviceCode.userId, who.id)).run();
       }),
       before: createAuthMiddleware(async (ctx) => {
+        // A password is never changed from a signed-in session, so a hijacked session can't change it: the only way is
+        // the link mailed to the account's address (the reset flow), or one the server's operator makes by hand.
+        if (ctx.path === "/change-password")
+          throw new APIError("FORBIDDEN", {
+            message: "Passwords are changed with a link we email you: use Change password in Settings.",
+          });
         // A device's token is for syncing, not for running the account: with it alone nobody can list the owner's
         // sessions (their tokens), or approve new device logins that would outlive revoking this one.
         const authorization = ctx.headers?.get("authorization");
