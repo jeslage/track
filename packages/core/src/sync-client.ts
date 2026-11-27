@@ -47,6 +47,30 @@ export const syncState = (): SyncState => ({
   authFailed: getMeta(KEYS.authFailed) ?? null,
 });
 
+/**
+ * How this device syncs while logged in. `online` (the default): commands pull first and push at once, so a timer
+ * started in the dashboard shows up here and one started here shows up there; offline they work on the local copy.
+ * `local`: commands only touch the local database and a background sync follows changes. `TRACK_SYNC_MODE` wins.
+ * Kept outside `KEYS`, so `logout --reset` doesn't forget the choice.
+ */
+export type SyncMode = "online" | "local";
+const MODE_KEY = "sync.mode";
+
+export function syncMode(): SyncMode {
+  const raw = process.env.TRACK_SYNC_MODE ?? getMeta(MODE_KEY);
+  return raw === "local" ? "local" : "online";
+}
+export const setSyncMode = (mode: SyncMode) => setMeta(MODE_KEY, mode);
+
+const OFFLINE_KEY = "sync.offlineUntil";
+/** A failed online attempt: commands skip the network until then (an unreachable server shouldn't slow every command). */
+export const markOffline = (until: Date) => setMeta(OFFLINE_KEY, until.toISOString());
+export const clearOffline = () => deleteMeta(OFFLINE_KEY);
+export const offlineUntil = (): Date | undefined => {
+  const raw = getMeta(OFFLINE_KEY);
+  return raw ? new Date(raw) : undefined;
+};
+
 /** What the server last said this person may do, kept so commands can check it offline. */
 type LinkScope = { role: string | null; permissions: string[]; projects: string[] | null; led: string[] };
 

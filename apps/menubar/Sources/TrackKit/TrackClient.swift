@@ -20,7 +20,8 @@ public enum TrackClientError: LocalizedError, Equatable {
 /// Runs the `track` CLI with `--json`. All rules stay in the CLI; this only invokes it and decodes the result.
 public struct TrackClient: Sendable {
   public let binary: URL
-  public var timeout: TimeInterval = 5
+  /// Long enough for the CLI to sync first (online mode waits up to a few seconds for the server per command).
+  public var timeout: TimeInterval = 12
 
   public init(binary: URL) { self.binary = binary }
 

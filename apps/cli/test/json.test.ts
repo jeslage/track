@@ -46,7 +46,7 @@ test("status --json always has running (null when idle) and todayMs", async () =
   expect(json).toEqual({
     running: null,
     todayMs: 0,
-    sync: { linked: false, lastSyncedAt: null, pending: 0, authFailed: false },
+    sync: { linked: false, lastSyncedAt: null, pending: 0, authFailed: false, mode: "online" },
   });
 });
 
