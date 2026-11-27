@@ -207,3 +207,60 @@ test("the config needs a long enough token and has defaults", () => {
     orgId: "team",
   });
 });
+
+test("a function authenticator decides per request who is calling, and users stay apart", async () => {
+  const actors: Record<string, { userId: string; orgId: null; label: string }> = {
+    "token-a": { userId: "user-a", orgId: null, label: "a@example.com" },
+    "token-b": { userId: "user-b", orgId: null, label: "b@example.com" },
+  };
+  const multi = createSyncHandler(
+    (request) => actors[request.headers.get("authorization")?.replace("Bearer ", "") ?? ""],
+  );
+  const as = (token: string | null, path: string, body?: unknown) =>
+    multi(
+      new Request(`http://localhost${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          [PROTOCOL_HEADER]: String(PROTOCOL_VERSION),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    );
+
+  expect((await as(null, "/api/v1/me")).status).toBe(401);
+  expect((await as("token-x", "/api/v1/me")).status).toBe(401);
+  expect(await read(await as("token-a", "/api/v1/me"))).toMatchObject({ userId: "user-a", label: "a@example.com" });
+  expect(await read(await as("token-b", "/api/v1/me"))).toMatchObject({ userId: "user-b", label: "b@example.com" });
+
+  // both push an entry on the same project
+  await as("token-a", "/api/v1/sync/catalog", {
+    protocol: 1,
+    clients: [],
+    projects: [project({ id: "shared-project", name: "Shared" })],
+  });
+  const pushA = await read(
+    await as("token-a", "/api/v1/sync/push", { protocol: 1, entries: [entry({ id: "entry-a" })] }),
+  );
+  expect(pushA.results[0].row.userId).toBe("user-a");
+  const pushB = await read(
+    await as("token-b", "/api/v1/sync/push", { protocol: 1, entries: [entry({ id: "entry-b" })] }),
+  );
+  expect(pushB.results[0].row.userId).toBe("user-b");
+
+  const idsOf = async (token: string) =>
+    (await read(await as(token, "/api/v1/sync/pull?since=0"))).changes
+      .filter((c: { table: string }) => c.table === "entry")
+      .map((c: { row: { id: string } }) => c.row.id);
+  expect(await idsOf("token-a")).toEqual(["entry-a"]);
+  expect(await idsOf("token-b")).toEqual(["entry-b"]);
+
+  // B can't overwrite A's entry by pushing the same id
+  const hijack = await read(
+    await as("token-b", "/api/v1/sync/push", {
+      protocol: 1,
+      entries: [entry({ id: "entry-a", description: "taken over", updatedAt: at(190) })],
+    }),
+  );
+  expect(hijack.results[0]).toMatchObject({ status: "rejected", reason: "forbidden" });
+});

@@ -17,7 +17,10 @@ type Insert<T extends SyncedTable> = T["$inferInsert"];
 type Row<T extends SyncedTable> = T["$inferSelect"];
 
 /** Whether this process owns the numbering (a server) or only follows it (a client). */
-export type SyncRole = { kind: "client" } | { kind: "server"; userId: string; orgId: string | null };
+export type SyncRole =
+  | { kind: "client" }
+  /** `userId` is null on a server that has no owner yet (nobody can write until it has). */
+  | { kind: "server"; userId: string | null; orgId: string | null };
 
 let role: SyncRole = { kind: "client" };
 

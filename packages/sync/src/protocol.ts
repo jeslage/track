@@ -148,6 +148,8 @@ export const meResponse = z.object({
   protocol: z.number().int().positive(),
   userId: id,
   orgId: text,
+  /** What to call this user (their email), when the server knows. */
+  label: z.string().nullish(),
   /** Stable id of the server's database, so a client notices it was pointed at a different server. */
   serverId: id,
 });

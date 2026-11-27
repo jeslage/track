@@ -14,9 +14,11 @@
   "dependencies": {
     "@track/core": "workspace:*",
     "@track/db": "workspace:*",
-    "@track/sync": "workspace:*"
+    "@track/sync": "workspace:*",
+    "@track/auth": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5"
+    "@types/bun": "^1.4.5",
+    "drizzle-orm": "^0.45.4"
   }
 }

@@ -11,6 +11,34 @@ import {
 } from "@track/sync";
 import type { ServerConfig } from "./config";
 
+/** Decides who a request is from: the actor, or undefined for "nobody" (a 401). */
+export type Authenticator = (request: Request) => SyncActor | undefined | Promise<SyncActor | undefined>;
+
+const bearerOf = (request: Request) => request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+
+/** The shared-secret mode: whoever sends the token is the server's one user. */
+export function tokenAuthenticator(config: ServerConfig): Authenticator {
+  const actor: SyncActor = { userId: config.userId, orgId: config.orgId };
+  return (request) => {
+    const bearer = bearerOf(request);
+    return bearer && sameToken(bearer, config.token) ? actor : undefined;
+  };
+}
+
+/**
+ * The account mode: a bearer token that is a live login (the CLI's device login). Only the bearer header counts, never
+ * a cookie, so a web page can't make the API act on someone's browser login.
+ */
+export function sessionAuthenticator(auth: {
+  api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
+}): Authenticator {
+  return async (request) => {
+    if (!bearerOf(request)) return undefined;
+    const session = await auth.api.getSession({ headers: request.headers });
+    return session ? { userId: session.user.id, orgId: null, label: session.user.email ?? null } : undefined;
+  };
+}
+
 /** Largest request body accepted. A full push is 200 entries, well under this. */
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const DEFAULT_PAGE = 500;
@@ -36,8 +64,8 @@ const fail = (status: number, body: ApiError) => json(body, status);
  * The process must be a sync server (`useSyncRole`); `onChange` is called after anything was written, e.g. to tell
  * open dashboard tabs.
  */
-export function createSyncHandler(config: ServerConfig, hooks: { onChange?: () => void } = {}) {
-  const actor: SyncActor = { userId: config.userId, orgId: config.orgId };
+export function createSyncHandler(who: ServerConfig | Authenticator, hooks: { onChange?: () => void } = {}) {
+  const authenticate = typeof who === "function" ? who : tokenAuthenticator(who);
 
   return async function handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -52,16 +80,21 @@ export function createSyncHandler(config: ServerConfig, hooks: { onChange?: () =
     if (!method) return fail(404, { error: "Not found.", code: "not_found" });
     if (request.method !== method) return fail(405, { error: `Use ${method}.`, code: "bad_request" });
 
-    const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-    if (!bearer || !sameToken(bearer, config.token))
-      return fail(401, { error: "Wrong or missing token.", code: "unauthorized" });
+    const actor = await authenticate(request);
+    if (!actor) return fail(401, { error: "Wrong or missing token.", code: "unauthorized" });
 
     const mismatch = protocolError(request.headers.get(PROTOCOL_HEADER));
     if (mismatch) return fail(mismatch.status, mismatch.body);
 
     try {
       if (route === "/api/v1/me")
-        return json({ protocol: PROTOCOL_VERSION, userId: actor.userId, orgId: actor.orgId, serverId: serverId() });
+        return json({
+          protocol: PROTOCOL_VERSION,
+          userId: actor.userId,
+          orgId: actor.orgId,
+          label: actor.label ?? null,
+          serverId: serverId(),
+        });
 
       if (route === "/api/v1/sync/pull") {
         const since = Number(url.searchParams.get("since") ?? 0);

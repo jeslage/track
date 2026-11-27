@@ -109,12 +109,14 @@
       "name": "@track/server",
       "version": "0.1.0",
       "dependencies": {
+        "@track/auth": "workspace:*",
         "@track/core": "workspace:*",
         "@track/db": "workspace:*",
         "@track/sync": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
+        "drizzle-orm": "^0.45.4",
       },
     },
     "packages/sync": {

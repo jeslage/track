@@ -2,7 +2,12 @@ import type { EntryRow, PushNote, RejectReason } from "./protocol";
 import { isRunning, resolveRunning } from "./running";
 
 /** Who is pushing: the authenticated user and their organization (null on a single-user server without one). */
-export type SyncActor = { userId: string; orgId: string | null };
+export type SyncActor = {
+  userId: string;
+  orgId: string | null;
+  /** What to call this user (their email), for `whoami`; the id means nothing to a person. */
+  label?: string | null;
+};
 
 /** What the server does with one pushed entry. The caller stores it (assigning `serverSeq`) and answers. */
 export type PushDecision =
