@@ -29,13 +29,20 @@ export function tokenAuthenticator(config: ServerConfig): Authenticator {
  * The account mode: a bearer token that is a live login (the CLI's device login). Only the bearer header counts, never
  * a cookie, so a web page can't make the API act on someone's browser login.
  */
-export function sessionAuthenticator(auth: {
-  api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
-}): Authenticator {
+export function sessionAuthenticator(
+  auth: {
+    api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
+  },
+  /** Where the account belongs, asked on every request: a person who was removed stops syncing at once. */
+  membership: (userId: string) => { orgId: string } | undefined,
+): Authenticator {
   return async (request) => {
     if (!bearerOf(request)) return undefined;
     const session = await auth.api.getSession({ headers: request.headers });
-    return session ? { userId: session.user.id, orgId: null, label: session.user.email ?? null } : undefined;
+    const member = session ? membership(session.user.id) : undefined;
+    return session && member
+      ? { userId: session.user.id, orgId: member.orgId, label: session.user.email ?? null }
+      : undefined;
   };
 }
 

@@ -79,7 +79,13 @@ test("having only some of the needed permissions is not enough", () => {
 
 test("the matrix covers every permission", () => {
   // Read permissions, and ones whose mutation is not built yet, have no row (the scope tests cover them).
-  const unbuilt: Permission[] = ["entry:read-all", "project:assign"];
+  const unbuilt: Permission[] = [
+    "entry:read-all",
+    "project:assign",
+    "member:invite", // the member functions live in @track/auth, and are tested there
+    "member:manage",
+    "org:manage",
+  ];
   const used = new Set([...mutations.flatMap(([, needs]) => needs), ...unbuilt]);
   expect([...used].sort()).toEqual((Object.keys(PERMISSIONS) as Permission[]).sort());
 });

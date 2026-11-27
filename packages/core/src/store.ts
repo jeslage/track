@@ -159,6 +159,24 @@ export function claimLocalRows(db: Db = getDb()): number {
 }
 
 /**
+ * Rows that belong to no organization yet (a server's data from before it had one) join `orgId`. Each is renumbered,
+ * so devices pull them again under it. Idempotent; returns how many rows changed. Server role only.
+ */
+export function adoptOrganization(orgId: string, db: Db = getDb()): number {
+  if (state.role.kind !== "server") return 0;
+  let adopted = 0;
+  db.transaction((tx) => {
+    for (const table of [clients, projects, entries] as const) {
+      const t = asEntries(table);
+      const where = isNull(t.orgId);
+      adopted += tx.select({ id: t.id }).from(t).where(where).all().length;
+      updateWhere(table, where, { orgId }, tx);
+    }
+  });
+  return adopted;
+}
+
+/**
  * Gives a client or project another id (the server matched it to one it already has, or it was renamed there) and
  * repoints everything that referenced it: a client's projects, a project's entries and directory links. If a row with
  * the new id exists already, the old row is merged into it and removed instead. Not an edit: no time, no number.

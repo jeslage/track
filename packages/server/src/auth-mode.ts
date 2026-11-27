@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { type AuthOptions, createAuth, ownerId } from "@track/auth";
-import { adoptEntries, claimLocalRows, useSyncRole } from "@track/core";
+import { type AuthOptions, createAuth, ensureOrganization, membershipOf, ownerId } from "@track/auth";
+import { adoptEntries, adoptOrganization, claimLocalRows, useSyncRole } from "@track/core";
 import type { AuthConfig } from "./config";
 import { sessionAuthenticator } from "./handler";
 
@@ -18,8 +18,10 @@ export function startAuthMode(
   extra: Pick<AuthOptions, "plugins" | "deviceInterval"> = {},
 ) {
   const becomeOwner = (id: string) => {
-    useSyncRole({ kind: "server", userId: id, orgId: null });
+    const orgId = ensureOrganization(id);
+    useSyncRole({ kind: "server", userId: id, orgId });
     adoptEntries(id, formerUsers);
+    adoptOrganization(orgId); // data from before the organization existed joins it (and is renumbered for devices)
     claimLocalRows();
   };
   const existing = ownerId();
@@ -31,5 +33,5 @@ export function startAuthMode(
   const auth = createAuth({ ...config, ...extra, setupCode, onOwnerCreated: becomeOwner });
   if (existing) becomeOwner(existing);
   else useSyncRole({ kind: "server", userId: null, orgId: null });
-  return { auth, authenticate: sessionAuthenticator(auth), setupCode };
+  return { auth, authenticate: sessionAuthenticator(auth, (userId) => membershipOf(userId)), setupCode };
 }

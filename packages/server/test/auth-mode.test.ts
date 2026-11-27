@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
-const { entries, getDb } = await import("@track/db");
+const { entries, getDb, projects } = await import("@track/db");
 const core = await import("@track/core");
 const { PROTOCOL_HEADER, PROTOCOL_VERSION } = await import("@track/sync");
 const { eq } = await import("drizzle-orm");
@@ -65,10 +65,20 @@ test("the first account becomes the owner and takes over what the server had", a
     body: { name: "Owner", email: "owner@example.com", password: PASSWORD },
   });
 
-  expect(core.syncRole()).toEqual({ kind: "server", userId: user.id, orgId: null });
+  expect(core.syncRole()).toEqual({ kind: "server", userId: user.id, orgId: expect.any(String) });
   const after = [rowOf(legacy.id), rowOf(orphan.id)];
   expect(after.map((e) => e?.userId)).toEqual([user.id, user.id]); // "owner" and nobody both became this account
   for (const [i, e] of after.entries()) expect(e?.serverSeq as number).toBeGreaterThan(before[i]); // devices pull them again
+  // everything the server had before it had an organization joins it
+  const orgId = (core.syncRole() as { orgId: string }).orgId;
+  expect(after.map((e) => e?.orgId)).toEqual([orgId, orgId]);
+  expect(
+    getDb()
+      .select()
+      .from(projects)
+      .all()
+      .map((p) => p.orgId),
+  ).toEqual([orgId]);
 });
 
 test("the CLI logs in through the device flow and its bearer token opens the sync API", async () => {
@@ -94,7 +104,7 @@ test("the CLI logs in through the device flow and its bearer token opens the syn
   bearer = token.access_token;
 
   const me = await json(await api("/api/v1/me", { authorization: `Bearer ${bearer}` }));
-  expect([me.label, me.orgId]).toEqual(["owner@example.com", null]);
+  expect([me.label, typeof me.orgId]).toEqual(["owner@example.com", "string"]); // the owner's organization
   expect(me.userId).not.toBe("owner");
 
   const pulled = await json(await api("/api/v1/sync/pull?since=0", { authorization: `Bearer ${bearer}` }));

@@ -1,0 +1,215 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+  type Actor,
+  assertCan,
+  isRole,
+  permissionsForRole,
+  type Role,
+  reachesEverything,
+  TrackError,
+} from "@track/core";
+import { account, type Db, getDb, invitation, member, organization, projectMembers, session, user } from "@track/db";
+import { and, asc, eq, gt } from "drizzle-orm";
+
+/**
+ * The organization of a server and its members, written by us rather than through Better Auth's organization plugin:
+ * the plugin's accept-invitation isn't atomic on our synchronous driver, and we need the sign-up gate, the removal
+ * that ends sessions, and the actor with its project scope in any case. The tables are the plugin's, so adopting it
+ * later changes no data. One organization per server.
+ */
+const INVITATION_DAYS = 7;
+export const INVITATION_HEADER = "x-track-invitation";
+
+export type Membership = { memberId: string; orgId: string; userId: string; role: Role };
+
+const asRole = (value: string | null): Role => (isRole(value) ? value : "member");
+
+/** The server's organization, created on first use, with the owner as its owner. Idempotent; returns its id. */
+export function ensureOrganization(ownerUserId: string, db: Db = getDb()): string {
+  return db.transaction((tx) => {
+    let org = tx.select().from(organization).orderBy(asc(organization.createdAt)).get();
+    if (!org)
+      org = tx
+        .insert(organization)
+        .values({ id: randomUUID(), name: "track", slug: "track", createdAt: new Date() })
+        .returning()
+        .get();
+    const existing = tx
+      .select()
+      .from(member)
+      .where(and(eq(member.organizationId, org.id), eq(member.userId, ownerUserId)))
+      .get();
+    if (!existing)
+      tx.insert(member)
+        .values({ id: randomUUID(), organizationId: org.id, userId: ownerUserId, role: "owner", createdAt: new Date() })
+        .run();
+    return org.id;
+  });
+}
+
+/** Where a person belongs, or undefined when they are no member (then they can do nothing). */
+export function membershipOf(userId: string, db: Db = getDb()): Membership | undefined {
+  const row = db.select().from(member).where(eq(member.userId, userId)).get();
+  return row && { memberId: row.id, orgId: row.organizationId, userId: row.userId, role: asRole(row.role) };
+}
+
+export type MemberRow = Membership & { name: string; email: string };
+
+export function listMembers(db: Db = getDb()): MemberRow[] {
+  return db
+    .select({ m: member, name: user.name, email: user.email })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .orderBy(asc(member.createdAt), asc(member.id))
+    .all()
+    .map(({ m, name, email }) => ({
+      memberId: m.id,
+      orgId: m.organizationId,
+      userId: m.userId,
+      role: asRole(m.role),
+      name,
+      email,
+    }));
+}
+
+/**
+ * Who a member is for core: the role's permissions, and which projects they work on and lead. Owners and admins reach
+ * every project; anyone else only those they were assigned to (`project_members`). Undefined for a non-member.
+ */
+export function actorFor(userId: string, db: Db = getDb()): Actor | undefined {
+  const membership = membershipOf(userId, db);
+  if (!membership) return undefined;
+  const rows = db
+    .select({ projectId: projectMembers.projectId, role: projectMembers.role })
+    .from(projectMembers)
+    .where(eq(projectMembers.userId, userId))
+    .all();
+  return {
+    userId,
+    orgId: membership.orgId,
+    permissions: permissionsForRole(membership.role),
+    assigned: reachesEverything(membership.role) ? "all" : new Set(rows.map((r) => r.projectId)),
+    led: new Set(rows.filter((r) => r.role === "lead").map((r) => r.projectId)),
+  };
+}
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+export type Invitation = typeof invitation.$inferSelect;
+
+/**
+ * A link for somebody to join. The invitation's id is the secret (long and random); whoever has the link and signs
+ * up with this email gets the role. A new invitation for the same email replaces the earlier pending one.
+ * Only an owner may invite admins; nobody is invited as owner.
+ */
+export function createInvitation(input: { email: string; role: Role }, actor: Actor, db: Db = getDb()): Invitation {
+  assertCan(actor, "member:invite");
+  if (input.role === "owner") throw new TrackError("There is one owner. Invite an admin instead.");
+  if (input.role === "admin") assertCan(actor, "member:manage");
+  const membership = actor.userId ? membershipOf(actor.userId, db) : undefined;
+  if (!membership) throw new TrackError("Only members can invite people.");
+  const email = normalizeEmail(input.email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TrackError("Enter a valid email address.");
+  return db.transaction((tx) => {
+    if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get())
+      throw new TrackError("There is already an account with that email.");
+    tx.update(invitation)
+      .set({ status: "canceled" })
+      .where(and(eq(invitation.email, email), eq(invitation.status, "pending")))
+      .run();
+    return tx
+      .insert(invitation)
+      .values({
+        id: randomBytes(24).toString("base64url"),
+        organizationId: membership.orgId,
+        email,
+        role: input.role,
+        inviterId: membership.userId,
+        expiresAt: new Date(Date.now() + INVITATION_DAYS * 86_400_000),
+      })
+      .returning()
+      .get();
+  });
+}
+
+export function listInvitations(db: Db = getDb()): Invitation[] {
+  return db
+    .select()
+    .from(invitation)
+    .where(and(eq(invitation.status, "pending"), gt(invitation.expiresAt, new Date())))
+    .orderBy(asc(invitation.createdAt))
+    .all();
+}
+
+/** A pending, unexpired invitation, or undefined (used, canceled, expired or unknown: the same answer). */
+export function pendingInvitation(id: string, db: Db = getDb()): Invitation | undefined {
+  const found = db
+    .select()
+    .from(invitation)
+    .where(and(eq(invitation.id, id), eq(invitation.status, "pending")))
+    .get();
+  return found && found.expiresAt.getTime() > Date.now() ? found : undefined;
+}
+
+export function cancelInvitation(id: string, actor: Actor, db: Db = getDb()) {
+  assertCan(actor, "member:invite");
+  db.update(invitation)
+    .set({ status: "canceled" })
+    .where(and(eq(invitation.id, id), eq(invitation.status, "pending")))
+    .run();
+}
+
+/**
+ * Called once the invited person's account exists: they become a member with the invited role and the invitation is
+ * used up, together. Returns false when the invitation was already used (nothing is joined then).
+ */
+export function acceptInvitation(id: string, userId: string, db: Db = getDb()): boolean {
+  return db.transaction((tx) => {
+    const used = tx
+      .update(invitation)
+      .set({ status: "accepted" })
+      .where(and(eq(invitation.id, id), eq(invitation.status, "pending")))
+      .returning()
+      .get();
+    if (!used) return false;
+    tx.insert(member)
+      .values({
+        id: randomUUID(),
+        organizationId: used.organizationId,
+        userId,
+        role: asRole(used.role),
+        createdAt: new Date(),
+      })
+      .run();
+    return true;
+  });
+}
+
+/**
+ * Takes a person out of the organization: their account, logins (so every device stops syncing at once) and project
+ * assignments go. Their entries stay, so the time already tracked still counts. The owner can't be removed, and
+ * nobody removes themselves (that would leave the organization without a way in). They can be invited again.
+ */
+export function removeMember(userId: string, actor: Actor, db: Db = getDb()) {
+  assertCan(actor, "member:manage");
+  if (userId === actor.userId) throw new TrackError("You can't remove yourself.");
+  const target = membershipOf(userId, db);
+  if (!target) throw new TrackError("That person isn't a member.");
+  if (target.role === "owner") throw new TrackError("The owner can't be removed.");
+  db.transaction((tx) => {
+    tx.delete(session).where(eq(session.userId, userId)).run();
+    tx.delete(projectMembers).where(eq(projectMembers.userId, userId)).run();
+    tx.delete(member).where(eq(member.userId, userId)).run();
+    tx.delete(account).where(eq(account.userId, userId)).run();
+    tx.delete(user).where(eq(user.id, userId)).run();
+  });
+}
+
+export function changeRole(userId: string, role: Role, actor: Actor, db: Db = getDb()) {
+  assertCan(actor, "member:manage");
+  if (role === "owner") throw new TrackError("There is one owner.");
+  const target = membershipOf(userId, db);
+  if (!target) throw new TrackError("That person isn't a member.");
+  if (target.role === "owner") throw new TrackError("The owner's role can't be changed.");
+  db.update(member).set({ role }).where(eq(member.userId, userId)).run();
+}

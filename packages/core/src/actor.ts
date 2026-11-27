@@ -16,6 +16,9 @@ export const PERMISSIONS = {
   "client:manage": "manage clients",
   "entry:read-all": "see everyone's entries",
   "project:assign": "assign people to projects",
+  "member:invite": "invite people",
+  "member:manage": "manage members",
+  "org:manage": "manage the organization",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
