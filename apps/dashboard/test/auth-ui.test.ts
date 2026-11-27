@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
+import { type TokenMemo, takeResetToken } from "../lib/reset-token";
 import { deviceCodeForm, forgotForm, profileForm, resetPasswordForm, setupForm, signInForm } from "../lib/schemas";
 
 describe("safeNext", () => {
@@ -114,5 +115,29 @@ describe("profileForm", () => {
     expect(profileForm.safeParse({ name: "\u200b" }).success).toBe(false); // a name that shows as nothing
     expect(profileForm.safeParse({ name: "a\nb" }).success).toBe(false);
     expect(profileForm.safeParse({ name: "山田 太郎" }).success).toBe(true);
+  });
+});
+
+describe("takeResetToken", () => {
+  const fresh = (): TokenMemo => ({ done: false, token: null });
+
+  test("reads the token from the address", () => {
+    expect(takeResetToken("?token=abc123", fresh())).toBe("abc123");
+  });
+
+  test("a second read, after the page removed the token from the address bar, still has it (React runs effects twice in development)", () => {
+    const memo = fresh();
+    expect(takeResetToken("?token=abc123", memo)).toBe("abc123");
+    expect(takeResetToken("", memo)).toBe("abc123");
+    expect(takeResetToken("", memo)).toBe("abc123");
+  });
+
+  test("no token, or an error from the server, means a link that doesn't work, and stays so", () => {
+    expect(takeResetToken("", fresh())).toBeNull();
+    expect(takeResetToken("?error=INVALID_TOKEN", fresh())).toBeNull();
+    expect(takeResetToken("?token=abc&error=INVALID_TOKEN", fresh())).toBeNull();
+    const memo = fresh();
+    takeResetToken("?error=INVALID_TOKEN", memo);
+    expect(takeResetToken("?token=late", memo)).toBeNull();
   });
 });
