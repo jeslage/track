@@ -64,6 +64,55 @@ const goodName = (name: unknown): boolean =>
   !INVISIBLE.test(name) &&
   VISIBLE.test(name);
 
+const RESET_MARK = (userId: string) => `reset-mail:${userId}`;
+
+/**
+ * Lets one reset mail through per person every two minutes, so nobody can mail-bomb an address by asking over and
+ * over. The mark is written only for a mail that goes out, in the same transaction that checks it: a request that is
+ * held back doesn't renew the wait (or anyone could keep a person from ever getting a mail), and two requests at once
+ * can't both be held back, or both go out. `since` says when the last one went out.
+ */
+export function reserveResetMail(userId: string, db: Db = getDb()): { ok: true } | { ok: false; since: Date } {
+  return db.transaction((tx) => {
+    const recent = tx
+      .select({ at: verification.createdAt })
+      .from(verification)
+      .where(
+        and(
+          eq(verification.identifier, RESET_MARK(userId)),
+          gt(verification.createdAt, new Date(Date.now() - RESET_MAIL_GAP_MS)),
+        ),
+      )
+      .get();
+    if (recent) return { ok: false as const, since: recent.at };
+    tx.delete(verification)
+      .where(eq(verification.identifier, RESET_MARK(userId)))
+      .run();
+    const now = new Date();
+    tx.insert(verification)
+      .values({
+        id: randomUUID(),
+        identifier: RESET_MARK(userId),
+        value: userId,
+        expiresAt: new Date(now.getTime() + RESET_MAIL_GAP_MS),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    return { ok: true as const };
+  });
+}
+
+/** A mail that couldn't be sent doesn't hold the person back: they can ask again at once. */
+export function releaseResetMail(userId: string, db: Db = getDb()) {
+  db.delete(verification)
+    .where(eq(verification.identifier, RESET_MARK(userId)))
+    .run();
+}
+
+/** How soon another reset mail may go out, as a time. */
+export const resetMailRetryAt = (since: Date) => new Date(since.getTime() + RESET_MAIL_GAP_MS);
+
 /** How many accounts exist. */
 export function userCount(db: Db = getDb()): number {
   return db.select({ n: count() }).from(user).get()?.n ?? 0;
@@ -109,45 +158,19 @@ export function createAuth(options: AuthOptions) {
           // The mark is written only for a mail that goes out, in the same transaction that checks it: a request that
           // is held back doesn't renew the wait (or anyone could keep a person from ever getting a mail), and two
           // requests at once can't both be held back, or both go out.
-          const mark = `reset-mail:${who.id}`;
-          const mayMail = db.transaction((tx) => {
-            const recent = tx
-              .select({ id: verification.id })
-              .from(verification)
-              .where(
-                and(
-                  eq(verification.identifier, mark),
-                  gt(verification.createdAt, new Date(Date.now() - RESET_MAIL_GAP_MS)),
-                ),
-              )
-              .get();
-            if (recent) {
-              // nobody is going to get this token: don't leave a working link lying around
-              tx.delete(verification)
-                .where(eq(verification.identifier, `reset-password:${token}`))
-                .run();
-              return false;
-            }
-            tx.delete(verification).where(eq(verification.identifier, mark)).run();
-            const now = new Date();
-            tx.insert(verification)
-              .values({
-                id: randomUUID(),
-                identifier: mark,
-                value: who.id,
-                expiresAt: new Date(now.getTime() + RESET_MAIL_GAP_MS),
-                createdAt: now,
-                updatedAt: now,
-              })
+          const gate = reserveResetMail(who.id, db);
+          if (!gate.ok) {
+            // nobody is going to get this token: don't leave a working link lying around
+            db.delete(verification)
+              .where(eq(verification.identifier, `reset-password:${token}`))
               .run();
-            return true;
-          });
-          if (!mayMail) return;
+            return;
+          }
           // Not awaited: a known address would otherwise answer slower than an unknown one, which tells which
           // addresses have accounts. A failure is logged without the address's local part or the link, and lets
           // them ask again at once.
           options.sendResetPassword?.({ to: who.email, name: who.name || who.email, url }).catch((e: unknown) => {
-            db.delete(verification).where(eq(verification.identifier, mark)).run();
+            releaseResetMail(who.id, db);
             console.error(`reset mail to …@${who.email.split("@")[1]} failed:`, redact(e));
           });
         },

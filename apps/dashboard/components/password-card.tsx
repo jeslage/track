@@ -4,7 +4,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { requestPasswordReset } from "@/lib/auth-client";
+import { emailPasswordLinkAction } from "@/lib/actions/account";
 
 /**
  * Change your password: by a link mailed to your address, never from the signed-in session alone, so a hijacked
@@ -18,7 +18,7 @@ export function PasswordCard({ email, mailOn }: { email: string; mailOn: boolean
   async function send() {
     setError(null);
     setState("sending");
-    const result = await requestPasswordReset(email);
+    const result = await emailPasswordLinkAction();
     if (!result.ok) {
       setError(result.error);
       return setState("idle");
@@ -43,17 +43,16 @@ export function PasswordCard({ email, mailOn }: { email: string; mailOn: boolean
               The link works once and for an hour. When you use it, you are signed out everywhere, this browser and
               every machine that ran <code>track login</code>, and sign in again with the new password.
             </p>
-            {state === "sent" ? (
+            {state === "sent" && (
               <p className="text-sm" role="status">
-                If your mail is working, a link is on its way to <strong>{email}</strong>. It can take a minute; you can
-                ask again after two.
+                A link is on its way to <strong>{email}</strong>. It can take a minute; if it doesn't arrive, check your
+                spam folder, and you can ask again after two minutes.
               </p>
-            ) : (
-              <Button variant="outline" onClick={send} disabled={state === "sending"}>
-                <EnvelopeSimpleIcon data-icon="inline-start" />
-                {state === "sending" ? "Sending…" : "Email me a link"}
-              </Button>
             )}
+            <Button variant="outline" onClick={send} disabled={state === "sending"}>
+              <EnvelopeSimpleIcon data-icon="inline-start" />
+              {state === "sending" ? "Sending…" : state === "sent" ? "Send it again" : "Email me a link"}
+            </Button>
             {error && <p className="text-destructive text-sm">{error}</p>}
           </>
         ) : (

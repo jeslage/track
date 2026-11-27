@@ -316,3 +316,8 @@ export function reserveInvitationMail(actor: Actor, db: Db = getDb()) {
       .run();
   });
 }
+
+/** The address of an account. */
+export function emailOf(userId: string, db: Db = getDb()): string | undefined {
+  return db.select({ email: user.email }).from(user).where(eq(user.id, userId)).get()?.email;
+}
