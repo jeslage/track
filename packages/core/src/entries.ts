@@ -3,27 +3,43 @@ import { and, desc, eq, gte, isNull, like, lt } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { normalizeTags, TrackError } from "./errors";
 import { getProject, type ProjectWithClient, projectLabel } from "./projects";
+import { entryScope, ownsEntry } from "./scope";
 import { insertRow, softDelete, updateRow } from "./store";
 
 export type EntryWithProject = Entry & { project: ProjectWithClient };
 
 const withProject = { project: { with: { client: true } } } as const;
 
-export function runningEntry(): EntryWithProject | undefined {
+/** The running timer. A timer is personal: a scoped actor only ever sees its own. */
+export function runningEntry(actor?: Actor): EntryWithProject | undefined {
   return getDb()
     .query.entries.findFirst({
-      where: and(isNull(entries.endedAt), isNull(entries.deletedAt)),
+      where: and(isNull(entries.endedAt), isNull(entries.deletedAt), entryScope(actor, { mine: true })),
       with: withProject,
     })
     .sync();
 }
 
 /** The project an entry can be tracked on: it exists, isn't deleted and isn't archived. */
-function assertTrackable(projectId: string): ProjectWithClient {
-  const project = getProject(projectId);
+function assertTrackable(projectId: string, actor: Actor): ProjectWithClient {
+  const project = getProject(projectId, actor); // a project the actor isn't assigned to doesn't exist for it
   if (!project || project.deletedAt) throw new TrackError("That project doesn't exist.");
   if (project.archived) throw new TrackError(`${projectLabel(project)} is archived.`);
   return project;
+}
+
+/**
+ * An entry the actor may change: its own, or (for a scoped actor) one that doesn't exist, so nothing is revealed
+ * about other people's entries. Deleted ones only with `deleted: "maybe"` (undo).
+ */
+function ownEntry(id: string, actor: Actor, missing: string, options: { deleted?: "maybe" } = {}): Entry {
+  const current = getDb()
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, id), options.deleted ? undefined : isNull(entries.deletedAt)))
+    .get();
+  if (!current || !ownsEntry(actor, current)) throw new TrackError(missing);
+  return current;
 }
 
 /** Entries can't end before they start. */
@@ -41,17 +57,22 @@ export function startEntry(
   },
   actor?: Actor,
 ): Entry {
-  assertCan(actor, "entry:track");
-  assertTrackable(input.projectId);
-  const running = runningEntry();
+  const who = assertCan(actor, "entry:track");
+  assertTrackable(input.projectId, who);
+  const running = runningEntry(who);
   if (running) throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`);
-  return insertRow(entries, {
-    projectId: input.projectId,
-    description: input.description || null,
-    startedAt: input.startedAt.toISOString(),
-    branch: input.branch ?? null,
-    tags: normalizeTags(input.tags),
-  });
+  return insertRow(
+    entries,
+    {
+      projectId: input.projectId,
+      description: input.description || null,
+      startedAt: input.startedAt.toISOString(),
+      branch: input.branch ?? null,
+      tags: normalizeTags(input.tags),
+    },
+    undefined,
+    who,
+  );
 }
 
 /** A finished entry added by hand, e.g. `track add 1h30`. */
@@ -65,23 +86,28 @@ export function addEntry(
   },
   actor?: Actor,
 ): Entry {
-  assertCan(actor, "entry:track");
-  assertTrackable(input.projectId);
+  const who = assertCan(actor, "entry:track");
+  assertTrackable(input.projectId, who);
   assertOrdered(input.startedAt.toISOString(), input.endedAt.toISOString());
   if (input.endedAt.getTime() > Date.now() + 1000) throw new TrackError("That would end in the future.");
-  const running = runningEntry();
+  const running = runningEntry(who);
   if (running && input.endedAt > new Date(running.startedAt))
     throw new TrackError(
       `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
     );
-  return insertRow(entries, {
-    projectId: input.projectId,
-    description: input.description || null,
-    startedAt: input.startedAt.toISOString(),
-    endedAt: input.endedAt.toISOString(),
-    tags: normalizeTags(input.tags),
-    source: "manual",
-  });
+  return insertRow(
+    entries,
+    {
+      projectId: input.projectId,
+      description: input.description || null,
+      startedAt: input.startedAt.toISOString(),
+      endedAt: input.endedAt.toISOString(),
+      tags: normalizeTags(input.tags),
+      source: "manual",
+    },
+    undefined,
+    who,
+  );
 }
 
 /** A timer running longer than this is probably forgotten: $TRACK_FORGOTTEN_HOURS, default 10. */
@@ -100,11 +126,11 @@ export function minEntryMs(): number {
   return (seconds >= 0 ? seconds : 60) * 1000;
 }
 
-/** An entry by full id or unique id prefix. */
-export function getEntry(idOrPrefix: string): EntryWithProject | undefined {
+/** An entry by full id or unique id prefix (among the ones the actor may read). */
+export function getEntry(idOrPrefix: string, actor?: Actor): EntryWithProject | undefined {
   const matches = getDb()
     .query.entries.findMany({
-      where: and(like(entries.id, `${idOrPrefix}%`), isNull(entries.deletedAt)),
+      where: and(like(entries.id, `${idOrPrefix}%`), isNull(entries.deletedAt), entryScope(actor)),
       with: withProject,
     })
     .sync();
@@ -116,14 +142,9 @@ export function updateEntry(
   set: Partial<Pick<Entry, "projectId" | "description" | "startedAt" | "endedAt" | "tags">>,
   actor?: Actor,
 ): Entry {
-  assertCan(actor, "entry:track");
-  const current = getDb()
-    .select()
-    .from(entries)
-    .where(and(eq(entries.id, id), isNull(entries.deletedAt)))
-    .get();
-  if (!current) throw new TrackError("That entry doesn't exist.");
-  if (set.projectId && set.projectId !== current.projectId) assertTrackable(set.projectId);
+  const who = assertCan(actor, "entry:track");
+  const current = ownEntry(id, who, "That entry doesn't exist.");
+  if (set.projectId && set.projectId !== current.projectId) assertTrackable(set.projectId, who);
   if (set.endedAt && !current.endedAt) throw new TrackError("This entry is still running. Stop it first.");
   assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
   const values = set.tags ? { ...set, tags: normalizeTags(set.tags) } : set;
@@ -131,30 +152,25 @@ export function updateEntry(
 }
 
 export function deleteEntry(id: string, actor?: Actor) {
-  assertCan(actor, "entry:track");
+  const who = assertCan(actor, "entry:track");
+  ownEntry(id, who, "That entry doesn't exist.", { deleted: "maybe" });
   softDelete(entries, id);
 }
 
 /** Undoes `deleteEntry`. A deleted running timer can't come back while another one runs. */
 export function restoreEntry(id: string, actor?: Actor): Entry {
-  assertCan(actor, "entry:track");
+  const who = assertCan(actor, "entry:track");
   const db = getDb();
-  const current = db.select().from(entries).where(eq(entries.id, id)).get();
-  if (!current) throw new TrackError("That entry doesn't exist.");
+  const current = ownEntry(id, who, "That entry doesn't exist.", { deleted: "maybe" });
   if (!current.deletedAt) return current;
-  const running = current.endedAt ? undefined : runningEntry();
+  const running = current.endedAt ? undefined : runningEntry(who);
   if (running) throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`);
   return updateRow(entries, id, { deletedAt: null }, db);
 }
 
 export function stopEntry(id: string, endedAt: Date, actor?: Actor): Entry {
-  assertCan(actor, "entry:track");
-  const current = getDb()
-    .select()
-    .from(entries)
-    .where(and(eq(entries.id, id), isNull(entries.deletedAt)))
-    .get();
-  if (!current) throw new TrackError("That timer doesn't exist.");
+  const who = assertCan(actor, "entry:track");
+  const current = ownEntry(id, who, "That timer doesn't exist.");
   if (current.endedAt) throw new TrackError("That timer is already stopped.");
   assertOrdered(current.startedAt, endedAt.toISOString());
   if (endedAt.getTime() > Date.now() + 1000) throw new TrackError("The stop time is in the future.");
@@ -187,20 +203,29 @@ export function switchEntry(
 ): { started: Entry; stopped?: { entry: Entry; discarded: boolean } } {
   const who = assertCan(actor, "entry:track");
   return getDb().transaction(() => {
-    const running = runningEntry();
+    const running = runningEntry(who);
     const stopped = running ? finishEntry(running.id, input.stopAt ?? input.startedAt, who) : undefined;
     return { started: startEntry(input, who), stopped };
   });
 }
 
-/** Entries that started in [from, to), newest first (a running entry is included). */
-export function entriesBetween(from: Date, to: Date): EntryWithProject[] {
+/**
+ * Entries that started in [from, to), newest first (a running entry is included): the ones the actor may read, or
+ * with `mine` only its own (a person's own day, as opposed to a team view).
+ */
+export function entriesBetween(
+  from: Date,
+  to: Date,
+  actor?: Actor,
+  options: { mine?: boolean } = {},
+): EntryWithProject[] {
   return getDb()
     .query.entries.findMany({
       where: and(
         isNull(entries.deletedAt),
         gte(entries.startedAt, from.toISOString()),
         lt(entries.startedAt, to.toISOString()),
+        entryScope(actor, options),
       ),
       with: withProject,
       orderBy: desc(entries.startedAt),
@@ -208,12 +233,12 @@ export function entriesBetween(from: Date, to: Date): EntryWithProject[] {
     .sync();
 }
 
-/** Total tracked time of a project (a running timer counts up to now). */
-export function projectTotalMs(projectId: string, now = new Date()): number {
+/** Total tracked time of a project (a running timer counts up to now), counting the entries the actor may read. */
+export function projectTotalMs(projectId: string, now = new Date(), actor?: Actor): number {
   return getDb()
     .select({ startedAt: entries.startedAt, endedAt: entries.endedAt })
     .from(entries)
-    .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
+    .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt), entryScope(actor)))
     .all()
     .reduce((sum, e) => sum + durationMs(e, now), 0);
 }

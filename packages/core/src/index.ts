@@ -9,6 +9,7 @@ export * from "./paths";
 export * from "./projects";
 export * from "./pure";
 export * from "./run";
+export { isScoped, orgWide } from "./scope";
 export * from "./status";
 export { adoptEntries, claimLocalRows, type SyncRole, syncRole, useSyncRole } from "./store";
 export * from "./sync-client";

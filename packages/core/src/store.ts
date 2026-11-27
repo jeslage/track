@@ -1,5 +1,6 @@
 import { clients, type Db, entries, getDb, projects, syncSeq } from "@track/db";
 import { eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { Actor } from "./actor";
 import { state } from "./state";
 
 /**
@@ -62,11 +63,21 @@ const stampOf = (db: Db, previous?: string) => ({
   serverSeq: state.role.kind === "server" ? nextSeq(db) : null,
 });
 
-export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb()): Row<T> {
-  const owner =
+/**
+ * Inserts a row. On a server it is stamped with the acting account (`who`, when it has one) and otherwise with the
+ * server's own user and organization (token mode, the local actor).
+ */
+export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb(), who?: Actor): Row<T> {
+  const account = who && who.userId !== null ? { orgId: who.orgId, userId: who.userId } : undefined;
+  const roleOwner =
     state.role.kind === "server"
-      ? { orgId: state.role.orgId, ...(table === entries ? { userId: state.role.userId } : {}) }
-      : {};
+      ? { orgId: state.role.orgId, userId: state.role.userId }
+      : { orgId: undefined, userId: undefined };
+  const stamp = account ?? roleOwner;
+  const owner = {
+    ...(stamp.orgId !== undefined ? { orgId: stamp.orgId } : {}),
+    ...(table === entries && stamp.userId !== undefined ? { userId: stamp.userId } : {}),
+  };
   return db
     .insert(asEntries(table))
     .values({ ...owner, ...values, ...stampOf(db) } as Insert<typeof entries>)

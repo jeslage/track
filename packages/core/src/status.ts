@@ -1,8 +1,10 @@
 import { entries, getDb } from "@track/db";
-import { isNull, max } from "drizzle-orm";
+import { and, isNull, max } from "drizzle-orm";
+import type { Actor } from "./actor";
 import { clientColorHex } from "./colors";
 import { durationMs, entriesBetween, isForgotten, runningEntry } from "./entries";
 import { listProjects, type ProjectWithClient, projectKey } from "./projects";
+import { entryScope } from "./scope";
 import { pendingCount, syncState } from "./sync-client";
 import { startOfDay } from "./time";
 
@@ -24,10 +26,11 @@ export type StatusSnapshot = {
   sync: { linked: boolean; lastSyncedAt: string | null; pending: number; authFailed: boolean };
 };
 
-export function statusSnapshot(now = new Date()): StatusSnapshot {
-  const running = runningEntry();
+/** Your own timer and day: a scoped actor never sees anyone else's here. */
+export function statusSnapshot(now = new Date(), actor?: Actor): StatusSnapshot {
+  const running = runningEntry(actor);
   const today = startOfDay(now);
-  const todayMs = entriesBetween(today, new Date(today.getTime() + 36e5 * 25)).reduce(
+  const todayMs = entriesBetween(today, new Date(today.getTime() + 36e5 * 25), actor, { mine: true }).reduce(
     (sum, e) => sum + durationMs(e, now),
     0,
   );
@@ -58,18 +61,18 @@ export const clientSummary = (p: ProjectWithClient): ClientSummary | null =>
   p.client && { name: p.client.name, color: clientColorHex(p.client.color) ?? null };
 
 /** Projects, most recently tracked first; never-tracked ones follow alphabetically. */
-export function projectsByRecency(includeArchived = false): ProjectWithClient[] {
+export function projectsByRecency(includeArchived = false, actor?: Actor): ProjectWithClient[] {
   const lastUsed = new Map(
     getDb()
       .select({ projectId: entries.projectId, last: max(entries.startedAt) })
       .from(entries)
-      .where(isNull(entries.deletedAt))
+      .where(and(isNull(entries.deletedAt), entryScope(actor)))
       .groupBy(entries.projectId)
       .all()
       .map((r) => [r.projectId, r.last ?? ""] as const),
   );
   // listProjects is ordered by name and the sort is stable, so ties (never used) stay alphabetical
-  return listProjects(includeArchived).sort((a, b) =>
+  return listProjects(includeArchived, actor).sort((a, b) =>
     (lastUsed.get(b.id) ?? "").localeCompare(lastUsed.get(a.id) ?? ""),
   );
 }
