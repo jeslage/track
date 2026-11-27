@@ -1,0 +1,40 @@
+import { workdayHours } from "@track/core";
+import type { ReactNode } from "react";
+import { AppSidebar } from "@/components/app-sidebar";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ClientEditorProvider } from "@/components/client-editor";
+import { EntryEditorProvider } from "@/components/entry-editor";
+import { ProjectEditorProvider } from "@/components/project-editor";
+import { StartTimer } from "@/components/start-timer";
+import { StatusBar } from "@/components/status-bar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
+import { currentSession } from "@/lib/session";
+
+// The status bar reads the database, so never prerender the layout.
+export const dynamic = "force-dynamic";
+
+/** The app: sidebar, status bar and the editors every page shares. Not around /login and /device (see the root layout). */
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  // Without a session nothing of the app is shown, and none of its data is read: the pages redirect to the login.
+  const session = await currentSession();
+  if (!session) return children;
+  return (
+    <EntryEditorProvider projects={getTrackableProjects()}>
+      <ClientEditorProvider palette={getClientPalette()}>
+        <ProjectEditorProvider clients={getClientChoices()} targets={getMergeTargets()} hoursPerDay={workdayHours()}>
+          <SidebarProvider>
+            <AppSidebar account={session.email ? { email: session.email } : undefined}>
+              <StartTimer />
+            </AppSidebar>
+            <SidebarInset>
+              <div className="flex-1">{children}</div>
+              <AutoRefresh />
+              <StatusBar />
+            </SidebarInset>
+          </SidebarProvider>
+        </ProjectEditorProvider>
+      </ClientEditorProvider>
+    </EntryEditorProvider>
+  );
+}

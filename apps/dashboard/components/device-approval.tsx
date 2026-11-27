@@ -1,91 +1,77 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon } from "@phosphor-icons/react";
+import { REGEXP_ONLY_DIGITS_AND_CHARS } from "input-otp";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
 import { answerDevice } from "@/lib/auth-client";
-import { type DeviceCodeForm, deviceCodeForm } from "@/lib/schemas";
+import { cleanDeviceCode, DEVICE_CODE_LENGTH } from "@/lib/devices";
 
-type State = { step: "ask" } | { step: "done"; approved: boolean } | { step: "error"; message: string };
+type State = { step: "typing" } | { step: "checking" } | { step: "done" } | { step: "error"; message: string };
 
 /**
- * Where a `track login` ends: the terminal shows a code, the owner opens this page, types that code, and approves or
- * denies. Approving gives that machine a login of its own, which can be revoked on the devices page.
+ * Where a `track login` ends, on a page of its own: the terminal shows a code, the owner types it here, and the login
+ * is approved the moment the last character is in. The code is only ever typed (or pasted), never taken from the
+ * address: a link someone else sends must not be able to pre-load their code. That machine then has a login of its own,
+ * which can be ended on the devices page.
  */
 export function DeviceApproval() {
-  const [state, setState] = useState<State>({ step: "ask" });
-  const form = useForm<DeviceCodeForm>({
-    resolver: zodResolver(deviceCodeForm) as never,
-    defaultValues: { code: "" },
-  });
+  const [state, setState] = useState<State>({ step: "typing" });
+  const [value, setValue] = useState("");
 
-  async function answer(approve: boolean) {
-    const parsed = deviceCodeForm.safeParse(form.getValues());
-    if (!parsed.success) return void form.trigger();
-    const result = await answerDevice(parsed.data.code, approve);
-    setState(result.ok ? { step: "done", approved: approve } : { step: "error", message: result.error });
+  async function submit(code: string) {
+    setState({ step: "checking" });
+    const result = await answerDevice(cleanDeviceCode(code), true);
+    if (result.ok) return setState({ step: "done" });
+    setValue("");
+    setState({ step: "error", message: result.error });
   }
 
   if (state.step === "done")
     return (
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {state.approved ? <CheckCircleIcon className="size-5 text-primary" /> : <XCircleIcon className="size-5" />}
-            {state.approved ? "Approved" : "Denied"}
-          </CardTitle>
-          <CardDescription>
-            {state.approved
-              ? "Go back to your terminal: `track login` carries on by itself. You can close this tab."
-              : "That login was denied. Nothing was shared."}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <main className="grid min-h-svh place-items-center p-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <CheckCircleIcon className="size-12 text-primary" weight="fill" />
+          <h1 className="font-semibold text-xl">Approved</h1>
+          <p className="text-muted-foreground text-sm">Go back to your terminal. You can close this tab.</p>
+        </div>
+      </main>
     );
 
+  const slots = Array.from({ length: DEVICE_CODE_LENGTH }, (_, n) => n);
+  const half = DEVICE_CODE_LENGTH / 2;
+  const slot = "size-12 font-mono text-lg";
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <CardTitle>Approve a login</CardTitle>
-        <CardDescription>
-          Type the code your terminal shows for the `track login` you just started. It is never filled in for you: a
-          link from someone else could carry their code, and approving it would log their machine in as you.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Controller
-          control={form.control}
-          name="code"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="device-code">Code</FieldLabel>
-              <Input
-                id="device-code"
-                className="font-mono tracking-widest uppercase"
-                autoComplete="off"
-                autoFocus
-                aria-invalid={fieldState.invalid}
-                {...field}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-        {state.step === "error" && <p className="text-destructive text-sm">{state.message}</p>}
-        <div className="flex gap-2">
-          <Button onClick={() => answer(true)} disabled={form.formState.isSubmitting}>
-            Approve
-          </Button>
-          <Button variant="outline" onClick={() => answer(false)} disabled={form.formState.isSubmitting}>
-            Deny
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+    <main className="grid min-h-svh place-items-center p-4">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <h1 className="font-semibold text-xl">Enter the code from your terminal</h1>
+        <InputOTP
+          autoFocus
+          maxLength={DEVICE_CODE_LENGTH}
+          pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
+          pasteTransformer={cleanDeviceCode}
+          value={value}
+          onChange={(next) => setValue(cleanDeviceCode(next))}
+          onComplete={submit}
+          disabled={state.step === "checking"}
+          aria-label="Device code"
+        >
+          <InputOTPGroup>
+            {slots.slice(0, half).map((index) => (
+              <InputOTPSlot key={index} index={index} className={slot} aria-invalid={state.step === "error"} />
+            ))}
+          </InputOTPGroup>
+          <InputOTPSeparator />
+          <InputOTPGroup>
+            {slots.slice(half).map((index) => (
+              <InputOTPSlot key={index} index={index} className={slot} aria-invalid={state.step === "error"} />
+            ))}
+          </InputOTPGroup>
+        </InputOTP>
+        <p className="min-h-5 text-destructive text-sm" aria-live="polite">
+          {state.step === "error" ? state.message : ""}
+        </p>
+      </div>
+    </main>
   );
 }

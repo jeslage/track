@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { describeUserAgent } from "../lib/devices";
+import { cleanDeviceCode, describeUserAgent } from "../lib/devices";
 import { safeNext } from "../lib/next-path";
 import { deviceCodeForm, setupForm, signInForm } from "../lib/schemas";
 
@@ -76,5 +76,14 @@ describe("forms", () => {
     expect(deviceCodeForm.parse({ code: " abcd-1234 " }).code).toBe("ABCD1234");
     expect(deviceCodeForm.safeParse({ code: "" }).success).toBe(false);
     expect(deviceCodeForm.safeParse({ code: "no!" }).success).toBe(false);
+  });
+});
+
+describe("cleanDeviceCode", () => {
+  test("case, spaces and dashes don't matter, so a pasted code works", () => {
+    expect(cleanDeviceCode("abcd-1234")).toBe("ABCD1234");
+    expect(cleanDeviceCode(" ABCD 1234 ")).toBe("ABCD1234");
+    expect(cleanDeviceCode("ab\ncd1234")).toBe("ABCD1234");
+    expect(cleanDeviceCode("!?")).toBe("");
   });
 });
