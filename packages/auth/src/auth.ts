@@ -4,7 +4,8 @@ import { account, type Db, deviceCode, getDb, session, user, verification } from
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { asc, count } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
+import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
 
 export type AuthOptions = {
   /** At least 32 random characters (`openssl rand -hex 32`). */
@@ -52,11 +53,17 @@ export function ownerId(db: Db = getDb()): string | undefined {
  * in through the device flow (the owner approves a code in the browser) and gets a long-lived bearer token. Each such
  * login is a row in `session` with the machine's `User-Agent`, so it can be listed and revoked.
  *
- * Sign-up is open exactly once: the first account is the owner, after that nobody can register (more people come
- * with invitations, later).
+ * Sign-up is open exactly once: the first account is the owner. After that nobody can register without an invitation
+ * (`createInvitation`): the sign-up must carry its id in the `x-track-invitation` header, and use the invited email.
  */
 export function createAuth(options: AuthOptions) {
   const db = options.db ?? getDb();
+  /** The pending invitation this sign-up carries, if its email is the one invited. */
+  const invitationFor = (headers: Headers | undefined, email: unknown) => {
+    const id = headers?.get(INVITATION_HEADER);
+    const found = id ? pendingInvitation(id, db) : undefined;
+    return found && typeof email === "string" && found.email === email.trim().toLowerCase() ? found : undefined;
+  };
   return betterAuth({
     secret: options.secret,
     baseURL: options.baseUrl,
@@ -87,17 +94,31 @@ export function createAuth(options: AuthOptions) {
           if (!sameSecret(given, options.setupCode))
             throw new APIError("FORBIDDEN", { message: "Enter the setup code from the server's log." });
         }
+        // The same answer for every way an invitation can be wrong (unknown, used, expired, another email).
+        if (ctx.path === "/sign-up/email" && userCount(db) > 0 && !invitationFor(ctx.headers, ctx.body?.email))
+          throw new APIError("FORBIDDEN", {
+            message: "Sign-up is by invitation. Ask the owner for an invitation link.",
+          });
       }),
     },
     databaseHooks: {
       user: {
         create: {
-          before: async () => {
-            if (userCount(db) > 0)
-              throw new APIError("FORBIDDEN", { message: "Sign-up is closed: this server has an owner." });
+          before: async (created, ctx) => {
+            if (userCount(db) > 0 && !invitationFor(ctx?.headers, created.email))
+              throw new APIError("FORBIDDEN", {
+                message: "Sign-up is by invitation. Ask the owner for an invitation link.",
+              });
           },
-          after: async (created) => {
-            await options.onOwnerCreated?.(created.id);
+          after: async (created, ctx) => {
+            if (userCount(db) === 1) return void (await options.onOwnerCreated?.(created.id));
+            const invited = invitationFor(ctx?.headers, created.email);
+            // The invitation was canceled or replaced since the gate: an account that is no member could never be
+            // removed or re-invited, so it is not kept.
+            if (!invited || !acceptInvitation(invited.id, created.id, db)) {
+              db.delete(user).where(eq(user.id, created.id)).run();
+              throw new APIError("FORBIDDEN", { message: "That invitation is no longer valid." });
+            }
           },
         },
       },

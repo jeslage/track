@@ -7,10 +7,14 @@ import { StopTimerButton } from "@/components/stop-timer-button";
 import { TimerDialog } from "@/components/timer-dialog";
 import { Button } from "@/components/ui/button";
 import { getRunningTimers, getTrackableProjects } from "@/lib/data";
+import { currentSession } from "@/lib/session";
 
 /** Bottom bar on every page while a timer is running; renders nothing when idle. */
-export function StatusBar() {
-  const [timer, ...others] = getRunningTimers();
+export async function StatusBar() {
+  const session = await currentSession();
+  if (!session) return null;
+  const { actor } = session;
+  const [timer, ...others] = getRunningTimers(actor);
 
   if (!timer) return null;
 
@@ -43,7 +47,7 @@ export function StatusBar() {
       <div className="flex shrink-0 items-center gap-2">
         <TimerDialog
           mode="switch"
-          projects={getTrackableProjects()}
+          projects={getTrackableProjects(actor)}
           forgotten={timer.forgotten ? { label: `${timer.key} ${timer.project}` } : undefined}
           trigger={
             <Button variant="secondary" size="icon-lg">

@@ -52,6 +52,10 @@ export type ManagedProject = EditableProject & {
   archived: boolean;
   entries: number;
   tracked?: string;
+  /** What this person may do; menu items they can't use are left out. */
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canAssign?: boolean;
 };
 
 /**
@@ -117,23 +121,29 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
           <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => editor.edit(project)}>
-            <PencilSimpleIcon /> Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={archive}>
-            {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "Archive"}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => {
-              setTyped("");
-              setDeleteError(undefined);
-              setInto("");
-              setConfirmingDelete(true);
-            }}
-          >
-            <TrashIcon /> Delete
-          </DropdownMenuItem>
+          {project.canEdit !== false && (
+            <>
+              <DropdownMenuItem onClick={() => editor.edit(project)}>
+                <PencilSimpleIcon /> Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={archive}>
+                {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "Archive"}
+              </DropdownMenuItem>
+            </>
+          )}
+          {project.canDelete !== false && (
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                setTyped("");
+                setDeleteError(undefined);
+                setInto("");
+                setConfirmingDelete(true);
+              }}
+            >
+              <TrashIcon /> Delete
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

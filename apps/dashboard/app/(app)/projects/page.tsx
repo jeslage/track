@@ -11,7 +11,7 @@ import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { readColumnVisibility } from "@/lib/column-visibility";
-import { getProjects, getRunningTimers } from "@/lib/data";
+import { getCapabilities, getProjects, getRunningTimers } from "@/lib/data";
 import { firstValues } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
@@ -31,9 +31,10 @@ const COLUMNS: ColumnSpec[] = [
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  await requireSession();
-  const projects = getProjects();
-  const [running] = getRunningTimers();
+  const { actor } = await requireSession();
+  const projects = getProjects(actor);
+  const can = getCapabilities(actor);
+  const [running] = getRunningTimers(actor);
   const sort = parseSort(firstValues(await searchParams), ["key", "name", "client", "progress"], DEFAULT_SORT);
   const sorted = sortRows(
     projects,
@@ -85,7 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <div className="space-y-4">
             <TableToolbar
               start={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
-              end={<AddProjectButton />}
+              end={can.canCreateProject ? <AddProjectButton /> : undefined}
             />
             <EmptyState title="No projects yet" description="Add your first project to start tracking." />
           </div>
@@ -98,7 +99,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             sort={sort}
             defaultSort={DEFAULT_SORT}
             toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
-            toolbarEnd={<AddProjectButton />}
+            toolbarEnd={can.canCreateProject ? <AddProjectButton /> : undefined}
           />
         )}
       </div>

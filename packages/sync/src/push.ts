@@ -1,12 +1,26 @@
 import type { EntryRow, PushNote, RejectReason } from "./protocol";
 import { isRunning, resolveRunning } from "./running";
 
+/** What a member may do, as the server resolved it for this request. */
+export type SyncScope = {
+  /** Permission names (core's), e.g. `entry:track`, `project:create`. */
+  permissions: string[];
+  /** The projects they may work on: "all" for owners and admins, otherwise the assigned ones. */
+  projects: string[] | "all";
+  /** The projects they lead (they may edit those). */
+  led: string[];
+};
+
 /** Who is pushing: the authenticated user and their organization (null on a single-user server without one). */
 export type SyncActor = {
   userId: string;
   orgId: string | null;
   /** What to call this user (their email), for `whoami`; the id means nothing to a person. */
   label?: string | null;
+  /** Their organization role, for `whoami`. */
+  role?: string;
+  /** Their role's rights and projects. Without it (the shared-token server's one user) they may do everything. */
+  scope?: SyncScope;
 };
 
 /** What the server does with one pushed entry. The caller stores it (assigning `serverSeq`) and answers. */
@@ -40,6 +54,7 @@ const foreign = (row: Pick<EntryRow, "userId" | "orgId">, actor: SyncActor) =>
  * The server's rules for one pushed entry, as a pure function of the facts the caller looked up:
  * - `stored`: the server's row with this id, if any.
  * - `parentKnown`: the project exists on the server (a deleted project still counts).
+ * - `allowed`: this user may track on it (assigned, and allowed to track at all); default true.
  * - `otherRunning`: the user's running entry on the server, if any (the caller may pass the entry itself).
  * - `now`: the server's time (ISO), used for clamping and for rows the server changes.
  *
@@ -51,6 +66,7 @@ export function resolveEntryPush(input: {
   stored: EntryRow | undefined;
   actor: SyncActor;
   parentKnown: boolean;
+  allowed?: boolean;
   otherRunning: EntryRow | undefined;
   now: string;
 }): PushDecision {
@@ -61,6 +77,7 @@ export function resolveEntryPush(input: {
     ms(incoming.startedAt) > ms(now) + FUTURE_TOLERANCE_MS;
   if (impossible) return { kind: "reject", reason: "invalid" };
   if (!parentKnown) return { kind: "reject", reason: "missing_parent" };
+  if (input.allowed === false) return { kind: "reject", reason: "forbidden" };
 
   const tooFarAhead = ms(incoming.updatedAt) > ms(now) + FUTURE_TOLERANCE_MS;
   let row: EntryRow = {

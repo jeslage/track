@@ -1,0 +1,2 @@
+DROP INDEX `projects_org_internal_number`;--> statement-breakpoint
+CREATE UNIQUE INDEX `projects_org_internal_number` ON `projects` (case when "org_id" is null then '' else "org_id" end,`number`) WHERE "projects"."client_id" IS NULL AND "projects"."number" > 0;

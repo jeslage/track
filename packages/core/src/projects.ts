@@ -1,8 +1,10 @@
-import { type Client, clients, entries, getDb, type Project, projectPaths, projects } from "@track/db";
+import { type Client, clients, entries, getDb, type Project, projectMembers, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
+import { redeliver } from "./assignments";
 import { normalizeTags, TrackError } from "./errors";
-import { insertRow, softDelete, updateRow, updateWhere } from "./store";
+import { entryScope, orgWide, projectScope } from "./scope";
+import { insertRow, renumber, softDelete, updateRow, updateWhere } from "./store";
 
 export type ProjectWithClient = Project & { client: Client | null };
 
@@ -19,25 +21,35 @@ export const projectKey = (p: { number: number; client: { code: string | null } 
 export const projectLabel = (p: ProjectWithClient) => `${projectKey(p)} ${p.name}`;
 
 /** Next free number for a client (null = no client). Deleted projects keep theirs, so numbers are never reused. */
-export function nextProjectNumber(clientId: string | null): number {
+export function nextProjectNumber(clientId: string | null, orgId?: string | null): number {
   const row = getDb()
     .select({ n: max(projects.number) })
     .from(projects)
-    .where(clientId ? eq(projects.clientId, clientId) : isNull(projects.clientId))
+    .where(
+      and(
+        clientId ? eq(projects.clientId, clientId) : isNull(projects.clientId),
+        orgId ? eq(projects.orgId, orgId) : undefined,
+      ),
+    )
     .get();
   return (row?.n ?? 0) + 1;
 }
 
-export function getProject(id: string): ProjectWithClient | undefined {
+/** A project by id; a scoped actor only gets the ones it may see. */
+export function getProject(id: string, actor?: Actor): ProjectWithClient | undefined {
   return getDb()
-    .query.projects.findFirst({ where: eq(projects.id, id), with: withClient })
+    .query.projects.findFirst({ where: and(eq(projects.id, id), projectScope(actor)), with: withClient })
     .sync();
 }
 
-export function listProjects(includeArchived = false): ProjectWithClient[] {
+export function listProjects(includeArchived = false, actor?: Actor): ProjectWithClient[] {
   return getDb()
     .query.projects.findMany({
-      where: and(isNull(projects.deletedAt), includeArchived ? undefined : isNull(projects.archived)),
+      where: and(
+        isNull(projects.deletedAt),
+        includeArchived ? undefined : isNull(projects.archived),
+        projectScope(actor),
+      ),
       with: withClient,
       orderBy: projects.name,
     })
@@ -45,9 +57,9 @@ export function listProjects(includeArchived = false): ProjectWithClient[] {
 }
 
 /** By key (MA-1), name or origin slug, case-insensitive. */
-export function findProjectByName(name: string): ProjectWithClient | undefined {
+export function findProjectByName(name: string, actor?: Actor): ProjectWithClient | undefined {
   const lower = name.toLowerCase();
-  return listProjects(true).find(
+  return listProjects(true, actor).find(
     (p) => projectKey(p).toLowerCase() === lower || p.name.toLowerCase() === lower || p.slug?.toLowerCase() === lower,
   );
 }
@@ -101,25 +113,31 @@ export function pathsOf(projectId: string): string[] {
 }
 
 /** A trimmed, non-empty project name no other project has (also not as a key or slug). */
-function checkedProjectName(name: string, exceptProjectId?: string): string {
+function checkedProjectName(name: string, actor: Actor, exceptProjectId?: string): string {
   const trimmed = name.trim();
   if (!trimmed) throw new TrackError("Enter a name.");
-  const clash = findProjectByName(trimmed);
-  if (clash && clash.id !== exceptProjectId) throw new TrackError(`Project '${clash.name}' already exists.`);
+  const clash = findProjectByName(trimmed, orgWide(actor)); // names are unique across the organization
+  if (clash && clash.id !== exceptProjectId) throw new TrackError(`A project called '${trimmed}' already exists.`); // never the stored name: it may be one this person can't see
   return trimmed;
 }
 
-function assertClientExists(clientId: string) {
+function assertClientExists(clientId: string, actor: Actor) {
   const client = getDb()
     .select({ id: clients.id })
     .from(clients)
-    .where(and(eq(clients.id, clientId), isNull(clients.deletedAt)))
+    .where(
+      and(
+        eq(clients.id, clientId),
+        isNull(clients.deletedAt),
+        actor.userId !== null && actor.orgId ? eq(clients.orgId, actor.orgId) : undefined,
+      ),
+    )
     .get();
   if (!client) throw new TrackError("That client doesn't exist.");
 }
 
-const activeProject = (id: string) => {
-  const project = getProject(id);
+const activeProject = (id: string, actor: Actor) => {
+  const project = getProject(id, actor);
   return project && !project.deletedAt ? project : undefined;
 };
 
@@ -143,17 +161,29 @@ export function createProject(
   },
   actor?: Actor,
 ): Project {
-  assertCan(actor, "project:create");
-  const name = checkedProjectName(input.name);
+  const who = assertCan(actor, "project:create");
+  const name = checkedProjectName(input.name, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
-  if (input.clientId) assertClientExists(input.clientId);
-  return insertRow(projects, {
-    name,
-    number: nextProjectNumber(input.clientId ?? null),
-    slug: input.slug ?? null,
-    clientId: input.clientId ?? null,
-    tags: normalizeTags(input.tags),
-    plannedMinutes,
+  if (input.clientId) assertClientExists(input.clientId, who);
+  return getDb().transaction((tx) => {
+    const project = insertRow(
+      projects,
+      {
+        name,
+        number: nextProjectNumber(input.clientId ?? null, who.userId !== null ? who.orgId : null),
+        slug: input.slug ?? null,
+        clientId: input.clientId ?? null,
+        tags: normalizeTags(input.tags),
+        plannedMinutes,
+      },
+      tx,
+      who,
+    );
+    // Whoever can't reach every project anyway leads the one they made (owners and admins need no row), in the same
+    // transaction so a pull can't see the project before its lead.
+    if (who.userId !== null && who.assigned !== "all")
+      tx.insert(projectMembers).values({ projectId: project.id, userId: who.userId, role: "lead" }).run();
+    return project;
   });
 }
 
@@ -162,10 +192,10 @@ export function updateProject(
   set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes">>,
   actor?: Actor,
 ): Project {
-  assertCan(actor, "project:update");
-  if (!activeProject(id)) throw new TrackError("That project doesn't exist.");
-  if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, id) };
-  if (set.clientId) assertClientExists(set.clientId);
+  const who = assertCan(actor, "project:update", { projectId: id });
+  if (!activeProject(id, who)) throw new TrackError("That project doesn't exist.");
+  if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, who, id) };
+  if (set.clientId) assertClientExists(set.clientId, who);
   if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
   if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
   const db = getDb();
@@ -173,8 +203,13 @@ export function updateProject(
   const moved =
     set.clientId !== undefined &&
     set.clientId !== db.select().from(projects).where(eq(projects.id, id)).get()?.clientId;
-  const values = moved ? { ...set, number: nextProjectNumber(set.clientId ?? null) } : set;
-  return updateRow(projects, id, values, db);
+  const values = moved
+    ? { ...set, number: nextProjectNumber(set.clientId ?? null, who.userId !== null ? who.orgId : null) }
+    : set;
+  const updated = updateRow(projects, id, values, db);
+  // The project's members only get the clients of their projects, so the new client has to be sent to them again.
+  if (moved && set.clientId) renumber(clients, eq(clients.id, set.clientId), db);
+  return updated;
 }
 
 /** Idempotent. Throws if the link isn't there afterwards (e.g. a stale unique index on `path` swallowed the insert). */
@@ -197,11 +232,12 @@ export function unlinkPath(projectId: string, path: string) {
     .run();
 }
 
-export const entryCount = (projectId: string): number =>
+/** Live entries of a project (with an actor, only the ones it may read). */
+export const entryCount = (projectId: string, actor?: Actor): number =>
   getDb()
     .select({ id: entries.id })
     .from(entries)
-    .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
+    .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt), entryScope(actor)))
     .all().length;
 
 /**
@@ -209,10 +245,10 @@ export const entryCount = (projectId: string): number =>
  * its entries along with it. All soft deletes; entries deleted earlier keep their original deletion time.
  */
 export function removeProject(id: string, options: { withEntries?: boolean } = {}, actor?: Actor) {
-  assertCan(actor, "project:delete");
-  const project = activeProject(id);
+  const who = assertCan(actor, "project:delete");
+  const project = activeProject(id, who);
   if (!project) throw new TrackError("That project doesn't exist.");
-  const n = entryCount(id);
+  const n = entryCount(id); // everyone's: removing a project affects all of them
   if (n && !options.withEntries)
     throw new TrackError(`${project.name} has ${n} entries. Archive it or merge it into another project.`);
   const now = new Date().toISOString();
@@ -226,10 +262,10 @@ export function removeProject(id: string, options: { withEntries?: boolean } = {
 
 /** Moves entries and directory links of `from` onto `into`, then removes `from`. */
 export function mergeProjects(from: string, into: string, actor?: Actor) {
-  assertCan(actor, "project:update");
-  assertCan(actor, "project:delete");
+  const who = assertCan(actor, "project:update");
+  assertCan(who, "project:delete");
   if (from === into) throw new TrackError("Pick two different projects.");
-  if (!activeProject(from) || !activeProject(into)) throw new TrackError("That project doesn't exist.");
+  if (!activeProject(from, who) || !activeProject(into, who)) throw new TrackError("That project doesn't exist.");
   const db = getDb();
   db.transaction((tx) => {
     updateWhere(entries, eq(entries.projectId, from), { projectId: into }, tx);
@@ -237,5 +273,13 @@ export function mergeProjects(from: string, into: string, actor?: Actor) {
       tx.insert(projectPaths).values({ projectId: into, path }).onConflictDoNothing().run();
     tx.delete(projectPaths).where(eq(projectPaths.projectId, from)).run();
     softDelete(projects, from, undefined, tx);
+    // People who worked on `from` now have their entries on `into`: they have to be on it to get them.
+    for (const t of tx.select().from(projectMembers).where(eq(projectMembers.projectId, from)).all()) {
+      tx.insert(projectMembers)
+        .values({ projectId: into, userId: t.userId, role: "member" })
+        .onConflictDoNothing()
+        .run();
+      redeliver(t.userId, [into], tx);
+    }
   });
 }

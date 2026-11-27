@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { pullChanges, pushCatalog, pushEntries, serverId, TrackError } from "@track/core";
+import { type Actor, pullChanges, pushCatalog, pushEntries, scopeSummary, serverId, TrackError } from "@track/core";
 import {
   type ApiError,
   catalogRequest,
@@ -29,13 +29,30 @@ export function tokenAuthenticator(config: ServerConfig): Authenticator {
  * The account mode: a bearer token that is a live login (the CLI's device login). Only the bearer header counts, never
  * a cookie, so a web page can't make the API act on someone's browser login.
  */
-export function sessionAuthenticator(auth: {
-  api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
-}): Authenticator {
+export function sessionAuthenticator(
+  auth: {
+    api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
+  },
+  /** Who the account is in the organization, asked on every request: a person who was removed stops syncing at once. */
+  resolve: (userId: string) => { actor: Actor; role: string } | undefined,
+): Authenticator {
   return async (request) => {
     if (!bearerOf(request)) return undefined;
     const session = await auth.api.getSession({ headers: request.headers });
-    return session ? { userId: session.user.id, orgId: null, label: session.user.email ?? null } : undefined;
+    const member = session ? resolve(session.user.id) : undefined;
+    if (!session || !member) return undefined;
+    const { actor } = member;
+    return {
+      userId: session.user.id,
+      orgId: actor.orgId,
+      label: session.user.email ?? null,
+      role: member.role,
+      scope: {
+        permissions: [...actor.permissions],
+        projects: actor.assigned === "all" ? "all" : [...actor.assigned],
+        led: [...actor.led],
+      },
+    };
   };
 }
 
@@ -94,6 +111,8 @@ export function createSyncHandler(who: ServerConfig | Authenticator, hooks: { on
           orgId: actor.orgId,
           label: actor.label ?? null,
           serverId: serverId(),
+          role: actor.role ?? null,
+          ...scopeSummary(actor),
         });
 
       if (route === "/api/v1/sync/pull") {

@@ -92,14 +92,14 @@ type Deleted = { message: string /** Key of the project the entries moved to, if
  */
 export async function deleteProjectAction(input: DeleteProjectInput): Promise<ActionResult<Deleted>> {
   return runAction(deleteProjectInput, input, (v, actor) => {
-    const project = getProject(v.id);
+    const project = getProject(v.id, actor);
     if (!project) throw new TrackError("That project doesn't exist.");
     const n = entryCount(v.id);
     const entries = `${n} ${n === 1 ? "entry" : "entries"}`;
 
     if (v.mergeInto) {
-      const key = keyOf(v.mergeInto);
       mergeProjects(v.id, v.mergeInto, actor); // moves entries and links, then removes the old project
+      const key = keyOf(v.mergeInto); // after, so a refused merge says nothing about the target
       return { message: `Moved ${entries} to ${key} and deleted ${project.name}`, mergedInto: key };
     }
     if (n > 0 && !isDeleteProjectPhrase(v.confirm)) throw new TrackError(`Type "${DELETE_PROJECT_PHRASE}" to confirm.`);

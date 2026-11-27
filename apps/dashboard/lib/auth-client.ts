@@ -44,3 +44,10 @@ export async function answerDevice(userCode: string, approve: boolean): Promise<
   if (!claimed.ok) return claimed;
   return call(approve ? "/device/approve" : "/device/deny", { json: { userCode } });
 }
+
+/** Joins through an invitation link: the invitation's id travels in a header, and the email must be the invited one. */
+export const signUpInvited = (name: string, email: string, password: string, invitationId: string) =>
+  call("/sign-up/email", {
+    json: { name, email, password },
+    headers: { "x-track-invitation": invitationId },
+  });

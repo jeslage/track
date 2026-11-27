@@ -1,5 +1,6 @@
 "use server";
 
+import { cookieOnlyHeaders } from "@track/auth";
 import { TrackError } from "@track/core";
 import { headers } from "next/headers";
 import type { ActionResult } from "@/lib/action-result";
@@ -15,10 +16,10 @@ import { type RevokeDeviceInput, revokeDeviceInput } from "@/lib/schemas";
 export async function revokeDeviceAction(input: RevokeDeviceInput): Promise<ActionResult<{ message: string }>> {
   return runAction(revokeDeviceInput, input, async () => {
     const { auth } = authMode();
-    const sessions = await auth.api.listSessions({ headers: await headers() });
+    const sessions = await auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
     const device = sessions.find((s) => s.id === input.id);
     if (!device) throw new TrackError("That device is already logged out.");
-    await auth.api.revokeSession({ body: { token: device.token }, headers: await headers() });
+    await auth.api.revokeSession({ body: { token: device.token }, headers: cookieOnlyHeaders(await headers()) });
     return { message: `Logged out ${describeUserAgent(device.userAgent).name}` };
   });
 }

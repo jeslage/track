@@ -11,12 +11,13 @@ const text = (body: string, status: number) =>
 
 /** `GET /reports/export?client=<code|all>&month=YYYY-MM` → a CSV download of that report's entries. */
 export async function GET(request: Request) {
-  if (!(await currentSession())) return text("Sign in first.", 401);
+  const session = await currentSession();
+  if (!session) return text("Sign in first.", 401);
   const query = Object.fromEntries(new URL(request.url).searchParams);
   const parsed = reportParams.safeParse(query);
   if (!parsed.success) return text(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"), 400);
 
-  const report = getReport(parsed.data);
+  const report = getReport(session.actor, parsed.data);
   if (!report) return text(`Unknown client "${parsed.data.client}"`, 404);
 
   const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");

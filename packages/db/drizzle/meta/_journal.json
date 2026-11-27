@@ -36,6 +36,20 @@
       "when": 1795771069630,
       "tag": "0004_better_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795778967955,
+      "tag": "0005_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795779015350,
+      "tag": "0006_internal_number_index",
+      "breakpoints": true
     }
   ]
 }

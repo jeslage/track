@@ -1,4 +1,4 @@
-import { pendingCount, syncState } from "@track/core";
+import { linkRole, pendingCount, ROLE_LABELS, type Role, syncState } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { readLink, transportFor } from "../lib/server-link";
@@ -32,6 +32,7 @@ export default defineCommand({
           userId: me?.userId ?? null,
           orgId: me?.orgId ?? null,
           label: me?.label ?? null,
+          role: me?.role ?? linkRole(),
           error: problem ?? null,
           authFailed: state.authFailed !== null,
           ...local,
@@ -42,6 +43,8 @@ export default defineCommand({
     console.log(
       `${me ? pc.green("●") : pc.yellow("●")} ${pc.bold(new URL(link.url).host)}${me ? ` as ${pc.bold(me.label ?? me.userId)}` : ""}`,
     );
+    const role = me?.role ?? linkRole();
+    if (role) console.log(`  role: ${ROLE_LABELS[role as Role] ?? role}`);
     if (problem) console.log(pc.yellow(`  ${problem}`));
     console.log(`  last synced ${ago(local.lastSyncedAt)} · ${local.pending} waiting to sync`);
   },

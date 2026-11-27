@@ -1,0 +1,207 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
+const { useBunSqlite } = await import("@track/db/bun");
+const { getDb, invitation, member, projectMembers, projects, session, user } = await import("@track/db");
+const core = await import("@track/core");
+const { eq } = await import("drizzle-orm");
+const org = await import("../src");
+
+type Actor = import("@track/core").Actor;
+type Role = import("@track/core").Role;
+type MemberRow = import("../src").MemberRow;
+
+useBunSqlite();
+getDb();
+
+const BASE = "http://localhost:3778";
+const PASSWORD = "correct horse battery";
+const auth = org.createAuth({
+  secret: "test-secret-test-secret-test-secret-123456",
+  baseUrl: BASE,
+  ipHeader: "x-test-ip",
+  onOwnerCreated: (id) => void org.ensureOrganization(id),
+});
+const signUp = (email: string, invitationId?: string, headers: Record<string, string> = {}) =>
+  auth.api.signUpEmail({
+    body: { name: email.split("@")[0] as string, email, password: PASSWORD },
+    headers: new Headers({ ...(invitationId ? { [org.INVITATION_HEADER]: invitationId } : {}), ...headers }),
+  });
+
+const owner = (await signUp("owner@example.com")).user;
+const ownerActor = org.actorFor(owner.id) as Actor;
+const invite = (email: string, role: Role = "member", by: Actor = ownerActor) =>
+  org.createInvitation({ email, role }, by);
+const project = (name: string) => core.createProject({ name }, ownerActor);
+
+test("the first account is the owner of the organization, and acts with every permission", () => {
+  expect(org.membershipOf(owner.id)).toMatchObject({ role: "owner", userId: owner.id });
+  expect(org.ensureOrganization(owner.id)).toBe(org.membershipOf(owner.id)?.orgId as string); // idempotent
+  expect(getDb().select().from(member).all().length).toBe(1);
+  expect(ownerActor.permissions.has("member:manage")).toBe(true);
+  expect(ownerActor.assigned).toBe("all");
+});
+
+test("nobody signs up without an invitation, however they ask", async () => {
+  await expect(signUp("nobody@example.com")).rejects.toThrow("by invitation");
+  await expect(signUp("nobody@example.com", "not-an-invitation")).rejects.toThrow("by invitation");
+  expect(org.userCount()).toBe(1);
+});
+
+test("an invitation works for its email only, once, and gives the invited role", async () => {
+  const inv = invite("Ann@Example.com", "project_owner");
+  expect(inv.email).toBe("ann@example.com");
+  await expect(signUp("mallory@example.com", inv.id)).rejects.toThrow("by invitation"); // another email
+  expect(org.pendingInvitation(inv.id)).toBeDefined(); // a failed attempt doesn't use it up
+
+  const ann = (await signUp("ann@example.com", inv.id)).user;
+  expect(org.membershipOf(ann.id)).toMatchObject({ role: "project_owner", orgId: org.membershipOf(owner.id)?.orgId });
+  expect(org.pendingInvitation(inv.id)).toBeUndefined();
+  await expect(signUp("ann@example.com", inv.id)).rejects.toThrow(); // used twice
+  await expect(signUp("again@example.com", inv.id)).rejects.toThrow("by invitation");
+  const annActor = org.actorFor(ann.id) as Actor;
+  expect([...annActor.permissions].sort()).toEqual(["entry:track", "project:create"]);
+});
+
+test("an expired or canceled invitation is as good as none", async () => {
+  const old = invite("old@example.com");
+  getDb()
+    .update(invitation)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(invitation.id, old.id))
+    .run();
+  await expect(signUp("old@example.com", old.id)).rejects.toThrow("by invitation");
+
+  const canceled = invite("canceled@example.com");
+  org.cancelInvitation(canceled.id, ownerActor);
+  await expect(signUp("canceled@example.com", canceled.id)).rejects.toThrow("by invitation");
+
+  const first = invite("again@example.com");
+  const second = invite("again@example.com"); // a new link replaces the earlier one
+  expect(org.pendingInvitation(first.id)).toBeUndefined();
+  expect(org.pendingInvitation(second.id)).toBeDefined();
+  expect(org.listInvitations(ownerActor).map((i) => i.id)).toContain(second.id);
+});
+
+test("who may invite whom", async () => {
+  const bob = (await signUp("bob@example.com", invite("bob@example.com", "member").id)).user;
+  const adminUser = (await signUp("admin@example.com", invite("admin@example.com", "admin").id)).user;
+  const admin = org.actorFor(adminUser.id) as Actor;
+  const bobActor = org.actorFor(bob.id) as Actor;
+  expect(() => invite("x@example.com", "member", bobActor)).toThrow(/permission/);
+  expect(() => invite("x@example.com", "owner")).toThrow(/one owner/);
+  expect(() => invite("x@example.com", "admin", admin)).toThrow(/permission/); // only the owner makes admins
+  expect(invite("y@example.com", "project_owner", admin).role).toBe("project_owner");
+  expect(() => invite("bob@example.com")).toThrow(/already an account/);
+  expect(() => invite("not an email")).toThrow(/valid email/);
+});
+
+test("an actor's projects come from the assignments, and owners and admins reach everything", async () => {
+  const carl = (await signUp("carl@example.com", invite("carl@example.com").id)).user;
+  const [a, b] = [project("Proj A"), project("Proj B")];
+  getDb()
+    .insert(projectMembers)
+    .values([
+      { projectId: a.id, userId: carl.id, role: "lead" },
+      { projectId: b.id, userId: carl.id, role: "member" },
+    ])
+    .run();
+  const actor = org.actorFor(carl.id) as Actor;
+  expect(actor.assigned).toEqual(new Set([a.id, b.id]));
+  expect(actor.led).toEqual(new Set([a.id]));
+  expect(core.can(actor, "project:update", { projectId: a.id })).toBe(true);
+  expect(core.can(actor, "project:update", { projectId: b.id })).toBe(false);
+  expect(core.listProjects(false, actor).map((p) => p.name)).toEqual(["Proj A", "Proj B"]);
+  expect(org.actorFor("nobody")).toBeUndefined();
+});
+
+test("removing a member ends their logins and assignments, keeps their time, and lets them be invited again", async () => {
+  const dan = (await signUp("dan@example.com", invite("dan@example.com").id)).user;
+  const proj = project("Dan's project");
+  getDb().insert(projectMembers).values({ projectId: proj.id, userId: dan.id }).run();
+  const danActor = org.actorFor(dan.id) as Actor;
+  core.addEntry(
+    { projectId: proj.id, startedAt: new Date(Date.now() - 7_200_000), endedAt: new Date(Date.now() - 3_600_000) },
+    danActor,
+  );
+  expect(getDb().select().from(session).where(eq(session.userId, dan.id)).all().length).toBeGreaterThan(0);
+
+  expect(() => org.removeMember(dan.id, danActor)).toThrow(/permission/);
+  org.removeMember(dan.id, ownerActor);
+  expect(getDb().select().from(session).where(eq(session.userId, dan.id)).all()).toEqual([]);
+  expect(getDb().select().from(projectMembers).where(eq(projectMembers.userId, dan.id)).all()).toEqual([]);
+  expect(org.membershipOf(dan.id)).toBeUndefined();
+  expect(org.actorFor(dan.id)).toBeUndefined();
+  expect(getDb().select().from(user).where(eq(user.id, dan.id)).all()).toEqual([]);
+  // the time already tracked stays
+  expect(
+    core.entriesBetween(new Date(0), new Date(Date.now() + 1e9), ownerActor).some((e) => e.userId === dan.id),
+  ).toBe(true);
+  // and the same person can be invited again
+  const back = (await signUp("dan@example.com", invite("dan@example.com").id)).user;
+  expect(org.membershipOf(back.id)?.role).toBe("member");
+});
+
+test("the owner can't be removed or demoted, nobody removes themselves, roles change", async () => {
+  const adminUser = org.listMembers().find((m) => m.role === "admin") as MemberRow;
+  const admin = org.actorFor(adminUser.userId) as Actor;
+  expect(() => org.removeMember(owner.id, admin)).toThrow(/permission/);
+  expect(() => org.removeMember(owner.id, ownerActor)).toThrow(/yourself/);
+  const manager: Actor = {
+    ...admin,
+    userId: "someone-else",
+    permissions: new Set([...admin.permissions, "member:manage"]),
+  };
+  expect(() => org.removeMember(owner.id, manager)).toThrow(/owner can't be removed/); // not even by a manager
+  expect(() => org.changeRole(owner.id, "member", ownerActor)).toThrow(/owner's role/);
+  expect(() => org.changeRole(adminUser.userId, "owner", ownerActor)).toThrow(/one owner/);
+  org.changeRole(adminUser.userId, "member", ownerActor);
+  expect(org.membershipOf(adminUser.userId)?.role).toBe("member");
+  expect(() => org.removeMember("ghost", ownerActor)).toThrow(/isn't a member/);
+});
+
+test("promoting a member to admin sends them every project again, though their cursor is past them", () => {
+  core.useSyncRole({ kind: "server", userId: owner.id, orgId: org.membershipOf(owner.id)?.orgId as string });
+  try {
+    const seqOf = (id: string) => getDb().select().from(projects).where(eq(projects.id, id)).get()?.serverSeq as number;
+    const p = project("Promotion project");
+    const before = seqOf(p.id);
+    const someone = org.listMembers().find((m) => m.role === "member") as MemberRow;
+    org.changeRole(someone.userId, "admin", ownerActor);
+    expect(seqOf(p.id)).toBeGreaterThan(before);
+    const again = seqOf(p.id);
+    org.changeRole(someone.userId, "member", ownerActor); // demoting changes nothing to send
+    expect(seqOf(p.id)).toBe(again);
+  } finally {
+    core.useSyncRole({ kind: "client" });
+  }
+});
+
+test("an admin sees, cancels and replaces only their own invitations, not the owner's", () => {
+  const adminUser = org.listMembers().find((m) => m.email === "admin@example.com") as MemberRow;
+  // (demoted to member by an earlier test, so give them the invite right again as an admin)
+  org.changeRole(adminUser.userId, "admin", ownerActor);
+  const admin = org.actorFor(adminUser.userId) as Actor;
+  const ownersInvite = invite("owners-guest@example.com", "project_owner");
+  const adminsInvite = invite("admins-guest@example.com", "member", admin);
+
+  const adminSees = org.listInvitations(admin).map((i) => i.id);
+  expect(adminSees).toContain(adminsInvite.id);
+  expect(adminSees).not.toContain(ownersInvite.id);
+  expect(org.listInvitations(ownerActor).map((i) => i.id)).toEqual(
+    expect.arrayContaining([ownersInvite.id, adminsInvite.id]),
+  );
+
+  org.cancelInvitation(ownersInvite.id, admin); // not theirs: nothing happens
+  expect(org.pendingInvitation(ownersInvite.id)).toBeDefined();
+  expect(() => invite("owners-guest@example.com", "member", admin)).toThrow(/already invited/);
+  expect(org.pendingInvitation(ownersInvite.id)).toBeDefined();
+
+  org.cancelInvitation(adminsInvite.id, admin);
+  expect(org.pendingInvitation(adminsInvite.id)).toBeUndefined();
+  const replaced = invite("owners-guest@example.com", "member"); // the owner may replace anybody's
+  expect(org.pendingInvitation(replaced.id)).toBeDefined();
+});

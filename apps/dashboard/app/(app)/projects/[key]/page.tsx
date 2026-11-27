@@ -10,13 +10,16 @@ import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
+import { ProjectTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
-import { getProjectDetail, getRunningTimers } from "@/lib/data";
+import { accountsEnabled } from "@/lib/auth-mode";
+import { getCapabilities, getProjectDetail, getRunningTimers } from "@/lib/data";
+import { getProjectTeamView } from "@/lib/members";
 import { requireSession } from "@/lib/session";
 import { parsePeriodPage, parseProjectTab } from "@/lib/view-params";
 
@@ -37,17 +40,18 @@ export default async function Page({
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  await requireSession();
+  const { actor } = await requireSession();
   const { key } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
   const tab = parseProjectTab(sp);
   const keep = { tab, ...periodKeep, ...sortParams };
-  const detail = getProjectDetail(decodeURIComponent(key), period, page, new Date(), sort);
+  const detail = getProjectDetail(actor, decodeURIComponent(key), period, page, new Date(), sort);
   if (!detail) notFound();
   const { project: p, entries, days, totalMs } = detail;
   const path = `/projects/${p.key}`;
-  const [running] = getRunningTimers();
+  const [running] = getRunningTimers(actor);
+  const team = accountsEnabled() ? getProjectTeamView(actor, detail.project.id) : undefined;
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
@@ -92,7 +96,9 @@ export default async function Page({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} redirectAfter="/projects" />
+            {(p.canEdit || p.canDelete) && (
+              <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} redirectAfter="/projects" />
+            )}
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>
         </div>
@@ -124,6 +130,8 @@ export default async function Page({
                 <DayChart days={days} color={p.color} />
               </CardContent>
             </Card>
+
+            {team && <ProjectTeam projectId={p.id} {...team} />}
           </>
         )}
 
@@ -136,7 +144,9 @@ export default async function Page({
               editable
               empty={`No entries in ${period.label}.`}
               toolbarStart={<PeriodNav period={period} path={path} extra={{ tab }} />}
-              toolbarEnd={!p.archived && <AddEntryButton project={p.key} />}
+              toolbarEnd={
+                !p.archived && getCapabilities(actor).canTrack ? <AddEntryButton project={p.key} /> : undefined
+              }
             />
             <Pagination path={path} params={keep} {...entries} />
           </section>

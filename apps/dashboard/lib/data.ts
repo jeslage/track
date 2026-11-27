@@ -1,16 +1,20 @@
 import "./db";
 import {
+  type Actor,
   CLIENT_COLORS,
+  can,
   clientColorHex,
   durationMs,
   entriesBetween,
   isForgotten,
+  isScoped,
   listClients,
   listProjects,
   plannedUsage,
   projectKey,
   runningEntry,
   suggestClientColor,
+  userNames,
 } from "@track/core";
 import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
 import { ENTRY_DEFAULT_SORT, parseEntrySort, sortEntries } from "./entry-sort";
@@ -32,8 +36,31 @@ export type RunningTimer = {
   forgotten: boolean;
 };
 
-export function getRunningTimers(): RunningTimer[] {
-  const entry = runningEntry();
+/** What the signed-in person may do, for showing or hiding buttons (the server checks again on every action). */
+export type Capabilities = {
+  userId: string | null;
+  canTrack: boolean;
+  canCreateProject: boolean;
+  canManageClients: boolean;
+  canInvite: boolean;
+  canManageMembers: boolean;
+  /** Sees other people's time (an admin, or leads of some project). */
+  seesTeam: boolean;
+};
+
+export const getCapabilities = (actor: Actor): Capabilities => ({
+  userId: actor.userId,
+  canTrack: can(actor, "entry:track"),
+  canCreateProject: can(actor, "project:create"),
+  canManageClients: can(actor, "client:manage"),
+  canInvite: can(actor, "member:invite"),
+  canManageMembers: can(actor, "member:manage"),
+  seesTeam: can(actor, "entry:read-all") || actor.led.size > 0,
+});
+
+/** Your own running timer. */
+export function getRunningTimers(actor: Actor): RunningTimer[] {
+  const entry = runningEntry(actor);
   if (!entry) return [];
   const now = new Date();
   return [
@@ -73,10 +100,13 @@ export type PeriodStats = {
   /** Tracked time per weekday (Mon first) and local hour of day, summed over the period. */
 };
 
-/** Tracked time in a period. Entries are clipped at midnight (and at the period edges); running ones count up to now. */
-export function getPeriodStats(period: Period, now = new Date()): PeriodStats {
+/**
+ * Your own tracked time in a period. Entries are clipped at midnight (and at the period edges); running ones count up
+ * to now.
+ */
+export function getPeriodStats(period: Period, actor: Actor, now = new Date()): PeriodStats {
   // Entries are selected by start time, so look back a day to catch ones that began before the period and run into it.
-  const entries = entriesBetween(addDays(period.from, -1), period.to);
+  const entries = entriesBetween(addDays(period.from, -1), period.to, actor, { mine: true });
   const whole: Bucket = { start: period.from, end: period.to };
 
   const spans = entries.map((e) => ({ startedAt: e.startedAt, endedAt: e.endedAt }));
@@ -144,9 +174,18 @@ export type TimerEntry = {
   endedAt: string | null;
   durationMs: number;
   running: boolean;
+  /** Your own entry (the only kind you can change). */
+  own: boolean;
+  /** Whose it is, when it isn't yours. */
+  person: string | null;
 };
 
-const toTimerEntry = (e: ReturnType<typeof entriesBetween>[number], now: Date): TimerEntry => ({
+const toTimerEntry = (
+  e: ReturnType<typeof entriesBetween>[number],
+  now: Date,
+  actor: Actor,
+  names: Map<string, string>,
+): TimerEntry => ({
   id: e.id,
   projectId: e.projectId,
   clientId: e.project.clientId,
@@ -161,13 +200,27 @@ const toTimerEntry = (e: ReturnType<typeof entriesBetween>[number], now: Date): 
   endedAt: e.endedAt,
   durationMs: durationMs(e, now),
   running: e.endedAt === null,
+  own: !isScoped(actor) || e.userId === actor.userId,
+  person: isScoped(actor) && e.userId !== actor.userId ? (names.get(e.userId ?? "") ?? "Someone") : null,
 });
 
-/** Entries that started in `[from, to)`, newest first (includes the running one). Defaults to every entry ever. */
-export function getEntries(range: { from?: Date; to?: Date } = {}, now = new Date()): TimerEntry[] {
+/**
+ * Entries that started in `[from, to)`, newest first (includes the running one): the ones the actor may read, which
+ * for a lead or an admin includes other people's. Defaults to every entry ever.
+ */
+export function getEntries(
+  actor: Actor,
+  range: { from?: Date; to?: Date } = {},
+  now = new Date(),
+  options: { mine?: boolean } = {},
+): TimerEntry[] {
   const from = range.from ?? new Date(0);
   const to = range.to ?? addDays(now, 1);
-  return entriesBetween(from, to).map((e) => toTimerEntry(e, now));
+  const rows = entriesBetween(from, to, actor, options);
+  const names = isScoped(actor)
+    ? userNames(rows.map((e) => e.userId).filter((id): id is string => id !== null && id !== actor.userId))
+    : new Map<string, string>();
+  return rows.map((e) => toTimerEntry(e, now, actor, names));
 }
 
 export type ProjectNode = {
@@ -188,6 +241,10 @@ export type ProjectNode = {
   running: boolean;
   /** Most recent entries, newest first. */
   recent: TimerEntry[];
+  /** What this person may do with it (the server checks again). */
+  canEdit: boolean;
+  canDelete: boolean;
+  canAssign: boolean;
 };
 
 export type ClientNode = {
@@ -201,13 +258,14 @@ export type ClientNode = {
   colorName: string | null;
   notes: string | null;
   projects: ProjectNode[];
+  canManage: boolean;
 };
 
 const RECENT_ENTRIES = 5;
 
 /** Clients with their projects (and tracked time) nested beneath; projects without a client go last. */
-export function getClientTree(now = new Date()): ClientNode[] {
-  const history = getEntries({}, now);
+export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
+  const history = getEntries(actor, {}, now);
   const byProject = new Map<string, TimerEntry[]>();
   for (const e of history) {
     const list = byProject.get(e.projectId) ?? [];
@@ -215,6 +273,7 @@ export function getClientTree(now = new Date()): ClientNode[] {
     byProject.set(e.projectId, list);
   }
 
+  const seesTeam = (projectId: string) => can(actor, "entry:read-all", { projectId });
   const toNode = (p: ReturnType<typeof listProjects>[number], color: string | null): ProjectNode => {
     const entries = byProject.get(p.id) ?? [];
     const totalMs = entries.reduce((sum, e) => sum + e.durationMs, 0);
@@ -225,18 +284,22 @@ export function getClientTree(now = new Date()): ClientNode[] {
       color,
       tags: p.tags ?? [],
       archived: Boolean(p.archived),
-      plannedMinutes: p.plannedMinutes,
-      usedShare: plannedUsage(totalMs, p.plannedMinutes),
+      // Budgets are the team's business: only who may read everyone's time on the project sees them.
+      plannedMinutes: seesTeam(p.id) ? p.plannedMinutes : null,
+      usedShare: seesTeam(p.id) ? plannedUsage(totalMs, p.plannedMinutes) : null,
       entries: entries.length,
       totalMs,
       lastStartedAt: entries[0]?.startedAt ?? null,
       running: entries.some((e) => e.running),
       recent: entries.slice(0, RECENT_ENTRIES),
+      canEdit: can(actor, "project:update", { projectId: p.id }),
+      canDelete: can(actor, "project:delete"),
+      canAssign: can(actor, "project:assign", { projectId: p.id }),
     };
   };
 
-  const projects = listProjects(true);
-  const tree: ClientNode[] = listClients().map((c) => {
+  const projects = listProjects(true, actor);
+  const tree: ClientNode[] = listClients(actor).map((c) => {
     const color = clientColorHex(c.color) ?? null;
     return {
       id: c.id,
@@ -246,6 +309,7 @@ export function getClientTree(now = new Date()): ClientNode[] {
       colorName: c.color,
       notes: c.notes,
       projects: projects.filter((p) => p.clientId === c.id).map((p) => toNode(p, color)),
+      canManage: can(actor, "client:manage"),
     };
   });
   const orphans = projects.filter((p) => !p.clientId).map((p) => toNode(p, null));
@@ -258,6 +322,7 @@ export function getClientTree(now = new Date()): ClientNode[] {
       colorName: null,
       notes: null,
       projects: orphans,
+      canManage: false,
     });
   return tree;
 }
@@ -265,8 +330,8 @@ export function getClientTree(now = new Date()): ClientNode[] {
 export type ProjectRow = ProjectNode & { client: string | null; clientId: string | null; clientSlug: string | null };
 
 /** Flat list of all projects with their client name, ordered by name. */
-export function getProjects(now = new Date()): ProjectRow[] {
-  return getClientTree(now)
+export function getProjects(actor: Actor, now = new Date()): ProjectRow[] {
+  return getClientTree(actor, now)
     .flatMap((c) =>
       c.projects.map((p) => ({
         ...p,
@@ -309,15 +374,16 @@ export type ProjectDetail = PeriodView & { project: ProjectRow };
 
 /** A project looked up by its key (e.g. `MA-1`, case-insensitive), or undefined. */
 export function getProjectDetail(
+  actor: Actor,
   key: string,
   period: Period,
   page = 1,
   now = new Date(),
   sort: Sort = ENTRY_DEFAULT_SORT,
 ): ProjectDetail | undefined {
-  const project = getProjects(now).find((p) => p.key.toLowerCase() === key.toLowerCase());
+  const project = getProjects(actor, now).find((p) => p.key.toLowerCase() === key.toLowerCase());
   if (!project) return undefined;
-  const all = getEntries({}, now).filter((e) => e.projectId === project.id);
+  const all = getEntries(actor, {}, now).filter((e) => e.projectId === project.id);
   return { project, ...periodView(all, period, page, now, sort) };
 }
 
@@ -338,18 +404,19 @@ export type ClientDetail = PeriodView & {
 
 /** A client looked up by its code (case-insensitive) or id, or undefined. */
 export function getClientDetail(
+  actor: Actor,
   slug: string,
   period: Period,
   page = 1,
   now = new Date(),
   sort: Sort = ENTRY_DEFAULT_SORT,
 ): ClientDetail | undefined {
-  const client = getClientTree(now).find(
+  const client = getClientTree(actor, now).find(
     (c) => c.id !== null && (c.code?.toLowerCase() === slug.toLowerCase() || c.id === slug),
   );
   if (!client) return undefined;
   const ids = new Set(client.projects.map((p) => p.id));
-  const all = getEntries({}, now).filter((e) => ids.has(e.projectId));
+  const all = getEntries(actor, {}, now).filter((e) => ids.has(e.projectId));
   const view = periodView(all, period, page, now, sort);
 
   const whole: Bucket = { start: period.from, end: period.to };
@@ -392,24 +459,25 @@ export type HistoryResult = Page<TimerEntry> & {
 const sameKey = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Entries matching the /entries filters (dates are inclusive, in local time), one page. Empty filter fields are ignored. */
-export function getHistory(q: HistoryQuery, now = new Date()): HistoryResult {
+export function getHistory(actor: Actor, q: HistoryQuery, now = new Date()): HistoryResult {
   const unknown: string[] = [];
 
   let clientId: string | undefined;
   if (q.client) {
-    const c = listClients().find((c) => (c.code && sameKey(c.code, q.client)) || c.id === q.client);
+    const c = listClients(actor).find((c) => (c.code && sameKey(c.code, q.client)) || c.id === q.client);
     if (c) clientId = c.id;
     else unknown.push(`client "${q.client}"`);
   }
 
   let projectId: string | undefined;
   if (q.project) {
-    const p = listProjects(true).find((p) => sameKey(projectKey(p), q.project));
+    const p = listProjects(true, actor).find((p) => sameKey(projectKey(p), q.project));
     if (p) projectId = p.id;
     else unknown.push(`project "${q.project}"`);
   }
 
   const entries = getEntries(
+    actor,
     { from: q.from ? parseDate(q.from) : undefined, to: q.to ? addDays(parseDate(q.to), 1) : undefined },
     now,
   ).filter((e) => (!clientId || e.clientId === clientId) && (!projectId || e.projectId === projectId));
@@ -423,12 +491,12 @@ export type FilterOptions = {
 };
 
 /** Choices for the client and project selects. */
-export function getFilterOptions(): FilterOptions {
-  const clients = listClients();
+export function getFilterOptions(actor: Actor): FilterOptions {
+  const clients = listClients(actor);
   const slugById = new Map(clients.map((c) => [c.id, c.code ?? c.id]));
   return {
     clients: clients.map((c) => ({ slug: c.code ?? c.id, name: c.name })),
-    projects: listProjects(true).map((p) => ({
+    projects: listProjects(true, actor).map((p) => ({
       key: projectKey(p),
       name: p.name,
       clientSlug: p.clientId ? (slugById.get(p.clientId) ?? null) : null,
@@ -459,18 +527,18 @@ export type Report = {
  * Entries belong to the month they *started* in and are not clipped at month ends, the usual rule for invoices.
  * Running entries count up to now.
  */
-export function getReport(q: { client: string; month: string }, now = new Date()): Report | undefined {
+export function getReport(actor: Actor, q: { client: string; month: string }, now = new Date()): Report | undefined {
   let client: Report["client"] = null;
   let clientId: string | undefined;
   if (q.client.toLowerCase() !== "all") {
-    const c = listClients().find((c) => (c.code && sameKey(c.code, q.client)) || c.id === q.client);
+    const c = listClients(actor).find((c) => (c.code && sameKey(c.code, q.client)) || c.id === q.client);
     if (!c) return undefined;
     client = { name: c.name, slug: c.code ?? c.id };
     clientId = c.id;
   }
 
   const from = parseDate(`${q.month}-01`);
-  const entries = getEntries({ from, to: addMonths(from, 1) }, now)
+  const entries = getEntries(actor, { from, to: addMonths(from, 1) }, now)
     .filter((e) => !clientId || e.clientId === clientId)
     .reverse();
 
@@ -502,18 +570,19 @@ export function getReport(q: { client: string; month: string }, now = new Date()
 export type TrackableProject = { key: string; name: string; client: string | null };
 
 /** Projects a timer can be started on (not archived), for the start/switch dialogs. */
-export function getTrackableProjects(): TrackableProject[] {
-  return listProjects().map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
+export function getTrackableProjects(actor: Actor): TrackableProject[] {
+  if (!can(actor, "entry:track")) return [];
+  return listProjects(false, actor).map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
 }
 
 export type RecentProject = { key: string; name: string; client: string | null; color: string | null };
 
 /** The `limit` most recently started projects (not archived), newest first, one row per project. */
-export function getRecentProjects(limit = 5, now = new Date()): RecentProject[] {
-  const active = new Set(listProjects().map((p) => p.id));
+export function getRecentProjects(actor: Actor, limit = 5, now = new Date()): RecentProject[] {
+  const active = new Set(listProjects(false, actor).map((p) => p.id));
   const seen = new Set<string>();
   const out: RecentProject[] = [];
-  for (const e of getEntries({}, now)) {
+  for (const e of getEntries(actor, {}, now, { mine: true })) {
     if (seen.has(e.projectId) || !active.has(e.projectId)) continue;
     seen.add(e.projectId);
     out.push({ key: e.key, name: e.project, client: e.client, color: e.clientColor });
@@ -525,16 +594,16 @@ export function getRecentProjects(limit = 5, now = new Date()): RecentProject[] 
 export type ClientChoice = { id: string; name: string; code: string | null };
 
 /** Clients for the project form's select. */
-export const getClientChoices = (): ClientChoice[] =>
-  listClients().map((c) => ({ id: c.id, name: c.name, code: c.code }));
+export const getClientChoices = (actor: Actor): ClientChoice[] =>
+  listClients(actor).map((c) => ({ id: c.id, name: c.name, code: c.code }));
 
 /** Colors for the client form: the palette and the one a new client would get. */
-export function getClientPalette(): { colors: { name: string; hex: string }[]; suggested: string } {
-  return { colors: CLIENT_COLORS.map((c) => ({ name: c.name, hex: c.hex })), suggested: suggestClientColor() };
+export function getClientPalette(actor: Actor): { colors: { name: string; hex: string }[]; suggested: string } {
+  return { colors: CLIENT_COLORS.map((c) => ({ name: c.name, hex: c.hex })), suggested: suggestClientColor(actor) };
 }
 
 export type MergeTarget = { id: string; key: string; name: string };
 
 /** Every project (archived too) a project can be merged into. */
-export const getMergeTargets = (): MergeTarget[] =>
-  listProjects(true).map((p) => ({ id: p.id, key: projectKey(p), name: p.name }));
+export const getMergeTargets = (actor: Actor): MergeTarget[] =>
+  listProjects(true, actor).map((p) => ({ id: p.id, key: projectKey(p), name: p.name }));

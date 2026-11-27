@@ -1,5 +1,6 @@
 import { clients, type Db, entries, getDb, projects, syncSeq } from "@track/db";
 import { eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { Actor } from "./actor";
 import { state } from "./state";
 
 /**
@@ -62,11 +63,21 @@ const stampOf = (db: Db, previous?: string) => ({
   serverSeq: state.role.kind === "server" ? nextSeq(db) : null,
 });
 
-export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb()): Row<T> {
-  const owner =
+/**
+ * Inserts a row. On a server it is stamped with the acting account (`who`, when it has one) and otherwise with the
+ * server's own user and organization (token mode, the local actor).
+ */
+export function insertRow<T extends SyncedTable>(table: T, values: Insert<T>, db: Db = getDb(), who?: Actor): Row<T> {
+  const account = who && who.userId !== null ? { orgId: who.orgId, userId: who.userId } : undefined;
+  const roleOwner =
     state.role.kind === "server"
-      ? { orgId: state.role.orgId, ...(table === entries ? { userId: state.role.userId } : {}) }
-      : {};
+      ? { orgId: state.role.orgId, userId: state.role.userId }
+      : { orgId: undefined, userId: undefined };
+  const stamp = account ?? roleOwner;
+  const owner = {
+    ...(stamp.orgId !== undefined ? { orgId: stamp.orgId } : {}),
+    ...(table === entries && stamp.userId !== undefined ? { userId: stamp.userId } : {}),
+  };
   return db
     .insert(asEntries(table))
     .values({ ...owner, ...values, ...stampOf(db) } as Insert<typeof entries>)
@@ -94,6 +105,20 @@ export function updateRow<T extends SyncedTable>(
 export function updateWhere<T extends SyncedTable>(table: T, where: SQL, set: Partial<Insert<T>>, db: Db = getDb()) {
   const t = asEntries(table);
   for (const { id } of db.select({ id: t.id }).from(t).where(where).all()) updateRow(table, id, set, db);
+}
+
+/**
+ * Sends a row to devices again without editing it: a new number (a pull cursor that is past it will fetch it) and the
+ * same `updated_at`, so an offline edit made on a device before this still counts as newer. Server role only.
+ */
+export function renumber(table: SyncedTable, where: SQL, db: Db = getDb()) {
+  if (state.role.kind !== "server") return;
+  const t = asEntries(table);
+  for (const { id } of db.select({ id: t.id }).from(t).where(where).all())
+    db.update(t)
+      .set({ serverSeq: nextSeq(db), updatedAt: sql`${t.updatedAt}` })
+      .where(eq(t.id, id))
+      .run();
 }
 
 /** Soft delete: sets `deleted_at` (also the tombstone that sync sends). */
@@ -145,6 +170,24 @@ export function claimLocalRows(db: Db = getDb()): number {
     }
   });
   return claimed;
+}
+
+/**
+ * Rows that belong to no organization yet (a server's data from before it had one) join `orgId`. Each is renumbered,
+ * so devices pull them again under it. Idempotent; returns how many rows changed. Server role only.
+ */
+export function adoptOrganization(orgId: string, db: Db = getDb()): number {
+  if (state.role.kind !== "server") return 0;
+  let adopted = 0;
+  db.transaction((tx) => {
+    for (const table of [clients, projects, entries] as const) {
+      const t = asEntries(table);
+      const where = isNull(t.orgId);
+      adopted += tx.select({ id: t.id }).from(t).where(where).all().length;
+      updateWhere(table, where, { orgId }, tx);
+    }
+  });
+  return adopted;
 }
 
 /**

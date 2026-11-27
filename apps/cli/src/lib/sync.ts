@@ -39,6 +39,10 @@ export function describeSummary(s: SyncSummary): string[] {
         .filter(Boolean)
         .join(" and ")}${s.catalog.matched ? ` (${s.catalog.matched} matched to ones the server already had)` : ""}`,
     );
+  if (s.catalog.rejected)
+    lines.push(
+      `! ${plural(s.catalog.rejected, "client or project", "clients or projects")} refused by the server: your role may not create or change them`,
+    );
   const pushed = s.pushed.accepted + s.pushed.rewritten;
   if (pushed) lines.push(`↑ ${plural(pushed, "entry", "entries")}`);
   if (s.pulled.applied) lines.push(`↓ ${plural(s.pulled.applied, "change")}`);

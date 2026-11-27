@@ -1,34 +1,57 @@
 import { type Client, clients, getDb, projects } from "@track/db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
 import { TrackError } from "./errors";
 import { internalPrefix, nextProjectNumber } from "./projects";
+import { isScoped, orgWide, projectScope } from "./scope";
 import { insertRow, softDelete, updateRow } from "./store";
 
-export const listClients = (): Client[] =>
-  getDb().select().from(clients).where(isNull(clients.deletedAt)).orderBy(clients.name).all();
+/**
+ * Clients. A scoped actor sees its organization's clients, and (unless it may work on every project) only those that
+ * have a project it can see.
+ */
+export function listClients(actor?: Actor): Client[] {
+  const scoped = isScoped(actor);
+  let visible: string[] | undefined;
+  if (scoped && actor.assigned !== "all") {
+    const rows = getDb().select({ id: projects.clientId }).from(projects).where(projectScope(actor)).all();
+    visible = rows.map((r) => r.id).filter((id): id is string => id !== null);
+  }
+  return getDb()
+    .select()
+    .from(clients)
+    .where(
+      and(
+        isNull(clients.deletedAt),
+        scoped && actor.orgId ? eq(clients.orgId, actor.orgId) : undefined,
+        visible ? (visible.length ? inArray(clients.id, visible) : sql`0`) : undefined,
+      ),
+    )
+    .orderBy(clients.name)
+    .all();
+}
 
-export const findClient = (name: string): Client | undefined =>
-  listClients().find(
+export const findClient = (name: string, actor?: Actor): Client | undefined =>
+  listClients(actor).find(
     (c) => c.name.toLowerCase() === name.toLowerCase() || c.code?.toLowerCase() === name.toLowerCase(),
   );
 
 const CODE_PATTERN = /^[A-Z][A-Z0-9]{1,7}$/;
 
 /** Normalizes a client code to upper case and checks it; returns an error message or undefined. */
-export function validateClientCode(code: string, exceptClientId?: string): string | undefined {
+export function validateClientCode(code: string, exceptClientId?: string, actor?: Actor): string | undefined {
   const upper = code.trim().toUpperCase();
   if (!CODE_PATTERN.test(upper)) return "Use 2-8 letters or digits, starting with a letter (e.g. MA).";
   if (upper === internalPrefix()) return `'${upper}' is reserved for projects without a client.`;
-  const clash = listClients().find((c) => c.code === upper && c.id !== exceptClientId);
+  const clash = listClients(actor && orgWide(actor)).find((c) => c.code === upper && c.id !== exceptClientId);
   if (clash) return `'${upper}' is already used by ${clash.name}.`;
 }
 
 /** A free code derived from the name: the first two letters (MA for "Mayer"), longer or numbered on clashes. */
-export function suggestClientCode(name: string): string {
+export function suggestClientCode(name: string, actor?: Actor): string {
   const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "") || "CL";
-  const taken = new Set([internalPrefix(), ...listClients().map((c) => c.code)]);
+  const taken = new Set([internalPrefix(), ...listClients(actor && orgWide(actor)).map((c) => c.code)]);
   for (let len = 2; len <= Math.min(letters.length, 4); len++) {
     const candidate = letters.slice(0, len);
     if (CODE_PATTERN.test(candidate) && !taken.has(candidate)) return candidate;
@@ -44,24 +67,33 @@ export function validateClientColor(color: string): string | undefined {
 }
 
 /** The first palette color no client uses yet; once all are used, cycles through the palette. */
-export function suggestClientColor(): ClientColorName {
-  const used = listClients().map((c) => c.color);
+export function suggestClientColor(actor?: Actor): ClientColorName {
+  const used = listClients(actor && orgWide(actor)).map((c) => c.color);
   const free = CLIENT_COLORS.find((c) => !used.includes(c.name));
   return (free ?? CLIENT_COLORS[used.length % CLIENT_COLORS.length]).name;
 }
 
-const activeClient = (id: string): Client | undefined =>
+/** A live client of the actor's organization (managing clients is an organization-wide right). */
+const activeClient = (id: string, actor: Actor): Client | undefined =>
   getDb()
     .select()
     .from(clients)
-    .where(and(eq(clients.id, id), isNull(clients.deletedAt)))
+    .where(
+      and(
+        eq(clients.id, id),
+        isNull(clients.deletedAt),
+        isScoped(actor) && actor.orgId ? eq(clients.orgId, actor.orgId) : undefined,
+      ),
+    )
     .get();
 
 /** A trimmed, non-empty client name no other client has. */
-function checkedClientName(name: string, exceptClientId?: string): string {
+function checkedClientName(name: string, actor: Actor, exceptClientId?: string): string {
   const trimmed = name.trim();
   if (!trimmed) throw new TrackError("Enter a name.");
-  const clash = listClients().find((c) => c.id !== exceptClientId && c.name.toLowerCase() === trimmed.toLowerCase());
+  const clash = listClients(orgWide(actor)).find(
+    (c) => c.id !== exceptClientId && c.name.toLowerCase() === trimmed.toLowerCase(),
+  );
   if (clash) throw new TrackError(`Client '${clash.name}' already exists.`);
   return trimmed;
 }
@@ -74,26 +106,26 @@ export function createClient(
   input: { name: string; code?: string; color?: string; notes?: string },
   actor?: Actor,
 ): Client {
-  assertCan(actor, "client:manage");
-  const name = checkedClientName(input.name);
+  const who = assertCan(actor, "client:manage");
+  const name = checkedClientName(input.name, who);
   let code: string;
   if (input.code?.trim()) {
     code = input.code.trim().toUpperCase();
-    const error = validateClientCode(code);
+    const error = validateClientCode(code, undefined, who);
     if (error) throw new TrackError(error);
-  } else code = suggestClientCode(name);
+  } else code = suggestClientCode(name, who);
   let color: string;
   if (input.color?.trim()) {
     color = input.color.trim().toLowerCase();
     const error = validateClientColor(color);
     if (error) throw new TrackError(error);
-  } else color = suggestClientColor();
-  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null });
+  } else color = suggestClientColor(who);
+  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null }, undefined, who);
 }
 
 /** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
 export function addClient(name: string, code?: string, color?: string, actor?: Actor): Client {
-  return findClient(name) ?? createClient({ name, code, color }, actor);
+  return findClient(name, actor) ?? createClient({ name, code, color }, actor);
 }
 
 /** Changes a client; the name, code and color are checked like in `createClient`. Renaming the code changes project keys. */
@@ -102,14 +134,14 @@ export function updateClient(
   set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>,
   actor?: Actor,
 ): Client {
-  assertCan(actor, "client:manage");
-  const current = activeClient(id);
+  const who = assertCan(actor, "client:manage");
+  const current = activeClient(id, who);
   if (!current) throw new TrackError("That client doesn't exist.");
   const values: typeof set = { ...set };
-  if (set.name !== undefined) values.name = checkedClientName(set.name, id);
+  if (set.name !== undefined) values.name = checkedClientName(set.name, who, id);
   if (set.code !== undefined && set.code !== null) {
     const code = set.code.trim().toUpperCase();
-    const error = code === current.code ? undefined : validateClientCode(code, id);
+    const error = code === current.code ? undefined : validateClientCode(code, id, who);
     if (error) throw new TrackError(error);
     values.code = code;
   }
@@ -132,10 +164,11 @@ export const clientProjectCount = (id: string): number =>
 
 /** Soft delete; projects of the client stay, become client-less and get new INT numbers. */
 export function removeClient(id: string, actor?: Actor) {
-  assertCan(actor, "client:manage");
-  if (!activeClient(id)) throw new TrackError("That client doesn't exist.");
+  const who = assertCan(actor, "client:manage");
+  if (!activeClient(id, who)) throw new TrackError("That client doesn't exist.");
   const db = getDb();
   const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();
-  for (const p of moving) updateRow(projects, p.id, { clientId: null, number: nextProjectNumber(null) });
+  for (const p of moving)
+    updateRow(projects, p.id, { clientId: null, number: nextProjectNumber(null, isScoped(who) ? who.orgId : null) });
   softDelete(clients, id);
 }

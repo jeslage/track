@@ -1,4 +1,5 @@
 export * from "./actor";
+export * from "./assignments";
 export * from "./clients";
 export * from "./colors";
 export * from "./detect";
@@ -8,9 +9,11 @@ export * from "./meta";
 export * from "./paths";
 export * from "./projects";
 export * from "./pure";
+export * from "./roles";
 export * from "./run";
+export { isScoped, orgWide } from "./scope";
 export * from "./status";
-export { adoptEntries, claimLocalRows, type SyncRole, syncRole, useSyncRole } from "./store";
+export { adoptEntries, adoptOrganization, claimLocalRows, type SyncRole, syncRole, useSyncRole } from "./store";
 export * from "./sync-client";
 export * from "./sync-server";
 export * from "./time";

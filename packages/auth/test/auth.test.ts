@@ -53,7 +53,7 @@ test("the first account is the owner, and nobody can register after that", async
 
   await expect(
     auth.api.signUpEmail({ body: { name: "Two", email: "two@example.com", password: PASSWORD } }),
-  ).rejects.toThrow("Sign-up is closed");
+  ).rejects.toThrow("Sign-up is by invitation");
   const overHttp = await call("/sign-up/email", {
     json: { name: "Three", email: "three@example.com", password: PASSWORD },
   });

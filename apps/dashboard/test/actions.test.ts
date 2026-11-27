@@ -277,6 +277,8 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
     userId: "u1",
     orgId: null,
     permissions: new Set<import("@track/core").Permission>(["entry:track"]),
+    assigned: "all" as const,
+    led: new Set<string>(),
   };
   signedIn.session = { actor: tracker, email: "u1@example.com", token: "t" };
   try {

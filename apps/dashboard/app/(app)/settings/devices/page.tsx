@@ -1,4 +1,5 @@
 import { GlobeIcon, LaptopIcon } from "@phosphor-icons/react/dist/ssr";
+import { cookieOnlyHeaders } from "@track/auth";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
@@ -19,7 +20,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { dateStyle: "medium", timeS
 export default async function Page() {
   if (!accountsEnabled()) notFound();
   const session = await requireSession("/settings/devices");
-  const sessions = await authMode().auth.api.listSessions({ headers: await headers() });
+  const sessions = await authMode().auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
   // Only what the page needs. Never the token: it is a working login.
   const devices = sessions
     .map((s) => ({

@@ -22,6 +22,8 @@
     "@track/sync": "workspace:*"
   },
   "devDependencies": {
+    "@track/auth": "workspace:*",
+    "@track/server": "workspace:*",
     "@types/bun": "^1.4.5"
   }
 }

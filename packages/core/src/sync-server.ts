@@ -1,10 +1,11 @@
-import { type Client, clients, type Db, entries, getDb, projects } from "@track/db";
+import { type Client, clients, type Db, entries, getDb, projectMembers, projects } from "@track/db";
 import {
   type CatalogAction,
   type CatalogResponse,
   type ClientRow,
   canSee,
   type EntryRow,
+  FUTURE_TOLERANCE_MS,
   type ProjectRow,
   type PullResponse,
   type PushResult,
@@ -14,13 +15,15 @@ import {
   resolveEntryPush,
   type SyncActor,
 } from "@track/sync";
-import { and, asc, eq, gt, isNull, ne, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { type Actor, can, PERMISSIONS, type Permission } from "./actor";
 import { suggestClientCode } from "./clients";
 import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
 import { nextProjectNumber } from "./projects";
-import { claimLocalRows, putRow, syncRole } from "./store";
+import { projectScope, visibleProjectIds } from "./scope";
+import { claimLocalRows, putRow, renumber, syncRole } from "./store";
 
 // What a sync server does with the database. The rules themselves are pure and live in @track/sync; this is the
 // part that reads and writes. All of it needs `useSyncRole({ kind: "server", ... })`, because every row it stores
@@ -46,35 +49,93 @@ export function serverId(): string {
   return created;
 }
 
+/**
+ * The core actor behind a sync actor: a member's role permissions and projects, or (the shared-token server's one
+ * user, who has no scope) every right on every project.
+ */
+export function coreActorOf(actor: SyncActor): Actor {
+  const s = actor.scope;
+  const known = new Set(Object.keys(PERMISSIONS));
+  return {
+    userId: actor.userId,
+    orgId: actor.orgId,
+    permissions: new Set((s ? s.permissions.filter((p) => known.has(p)) : [...known]) as Permission[]),
+    assigned: !s || s.projects === "all" ? "all" : new Set(s.projects),
+    led: new Set(s?.led ?? []),
+  };
+}
+
+/** What a member's device is told about itself (`/me`): its role's permissions and the projects it can work on. */
+export function scopeSummary(actor: SyncActor): { permissions: string[]; projects: string[] | null; led: string[] } {
+  const who = coreActorOf(actor);
+  const ids = visibleProjectIds(who);
+  return { permissions: [...who.permissions], projects: ids === "all" ? null : [...ids], led: [...who.led] };
+}
+
 /** Rows of the actor's organization (a single-user server has none: NULL matches NULL). */
 const inOrg = (column: AnySQLiteColumn, actor: SyncActor): SQL =>
   actor.orgId === null ? isNull(column) : (eq(column, actor.orgId) as SQL);
 
-/** One page of changes after `since` that the actor may see (the organization's clients and projects, their own entries). */
+/**
+ * One page of changes after `since` that the actor may see: the projects they work on, the clients of those, and
+ * their own entries on them (a device holds one person's time; the team view is the dashboard's). Scoped in the query,
+ * because a page must be full of rows the actor gets, or the cursor would skip past ones it should have.
+ */
 export function pullChanges(actor: SyncActor, since: number, limit: number): PullResponse {
   assertServer();
   const db = getDb();
+  const who = coreActorOf(actor);
+  const visible = visibleProjectIds(who);
+  const visibleClients =
+    visible === "all"
+      ? "all"
+      : new Set(
+          db
+            .select({ id: projects.clientId })
+            .from(projects)
+            .where(projectScope(who))
+            .all()
+            .map((r) => r.id)
+            .filter((id): id is string => id !== null),
+        );
   // Each table over-fetches by one, which is enough to know whether there is more, and keeps the merged order exact.
   const take = limit + 1;
   const rows = {
     client: db
       .select()
       .from(clients)
-      .where(and(gt(clients.serverSeq, since), inOrg(clients.orgId, actor)))
+      .where(
+        and(
+          gt(clients.serverSeq, since),
+          inOrg(clients.orgId, actor),
+          visibleClients === "all"
+            ? undefined
+            : visibleClients.size
+              ? inArray(clients.id, [...visibleClients])
+              : sql`0`,
+        ),
+      )
       .orderBy(asc(clients.serverSeq))
       .limit(take)
       .all(),
     project: db
       .select()
       .from(projects)
-      .where(and(gt(projects.serverSeq, since), inOrg(projects.orgId, actor)))
+      .where(and(gt(projects.serverSeq, since), inOrg(projects.orgId, actor), projectScope(who)))
       .orderBy(asc(projects.serverSeq))
       .limit(take)
       .all(),
     entry: db
       .select()
       .from(entries)
-      .where(and(gt(entries.serverSeq, since), inOrg(entries.orgId, actor), eq(entries.userId, actor.userId)))
+      .where(
+        and(
+          gt(entries.serverSeq, since),
+          inOrg(entries.orgId, actor),
+          eq(entries.userId, actor.userId),
+          visible === "all" ? undefined : visible.size ? inArray(entries.projectId, [...visible]) : sql`0`,
+        ),
+      )
       .orderBy(asc(entries.serverSeq))
       .limit(take)
       .all(),
@@ -83,7 +144,7 @@ export function pullChanges(actor: SyncActor, since: number, limit: number): Pul
     ...rows.client.map((row) => ({ table: "client" as const, row })),
     ...rows.project.map((row) => ({ table: "project" as const, row })),
     ...rows.entry.map((row) => ({ table: "entry" as const, row })),
-  ].filter((change) => canSee(actor, change));
+  ].filter((change) => canSee(actor, change, { projects: visible, clients: visibleClients }));
   return pagePull(changes, since, limit);
 }
 
@@ -94,9 +155,14 @@ const projectExists = (db: Db, actor: SyncActor, id: string) =>
     .where(and(eq(projects.id, id), inOrg(projects.orgId, actor)))
     .get() !== undefined;
 
+/** May this actor track on the project: allowed to track at all, and assigned to it (leading counts). */
+const mayTrackOn = (who: Actor, projectId: string) =>
+  can(who, "entry:track") && (who.assigned === "all" || who.assigned.has(projectId) || who.led.has(projectId));
+
 /** Stores the entries a client pushed, one decision each (see `resolveEntryPush`), all in one transaction. */
 export function pushEntries(actor: SyncActor, pushed: EntryRow[], now = new Date().toISOString()): PushResult[] {
   assertServer();
+  const who = coreActorOf(actor);
   return getDb().transaction((tx) =>
     pushed.map((incoming): PushResult => {
       const stored = tx.select().from(entries).where(eq(entries.id, incoming.id)).get();
@@ -118,6 +184,7 @@ export function pushEntries(actor: SyncActor, pushed: EntryRow[], now = new Date
         stored,
         actor,
         parentKnown: projectExists(tx, actor, incoming.projectId),
+        allowed: mayTrackOn(who, incoming.projectId),
         otherRunning,
         now,
       });
@@ -183,46 +250,118 @@ const numberFree = (db: Db, clientId: string | null, number: number, exceptId: s
  * project keeps its number when it is free for its client, otherwise it gets the next one. Answers with the server's
  * row for every uploaded row.
  */
-export function pushCatalog(actor: SyncActor, rows: { clients: ClientRow[]; projects: ProjectRow[] }): CatalogResponse {
+export function pushCatalog(
+  actor: SyncActor,
+  uploaded: { clients: ClientRow[]; projects: ProjectRow[] },
+): CatalogResponse {
   assertServer();
+  // A clock far ahead would win every later edit of the row: like entries, such a time counts as now.
+  const horizon = Date.now() + FUTURE_TOLERANCE_MS;
+  const sane = <T extends { updatedAt: string }>(row: T): T =>
+    Date.parse(row.updatedAt) > horizon ? { ...row, updatedAt: new Date().toISOString() } : row;
+  const rows = { clients: uploaded.clients.map(sane), projects: uploaded.projects.map(sane) };
   const owner = { orgId: actor.orgId, serverSeq: null };
+  const who = coreActorOf(actor);
+  const visible = visibleProjectIds(who);
+  const seesProject = (id: string) => visible === "all" || visible.has(id);
   return getDb().transaction((tx) => {
     const serverClients = tx.select().from(clients).where(inOrg(clients.orgId, actor)).all();
     const serverProjects = tx.select().from(projects).where(inOrg(projects.orgId, actor)).all();
     const plan = planCatalog({ ...rows, serverClients, serverProjects });
     const names = new Set(serverClients.map((c) => c.name));
+    const rejected: CatalogRejection[] = [];
+    const seesClient = (id: string) =>
+      visible === "all" || serverProjects.some((p) => p.clientId === id && seesProject(p.id));
+    const clientExists = (id: string) =>
+      tx
+        .select({ id: clients.id })
+        .from(clients)
+        .where(and(eq(clients.id, id), inOrg(clients.orgId, actor)))
+        .get() !== undefined;
 
-    const clientAnswers = plan.clients.map(({ local, action }) => {
-      const row = applyClient(tx, local, action, serverClients, names, owner);
-      return { localId: local.id, row };
-    });
+    // Every uploaded row needs the right to do what it does. A row that only reads (the server has it already, or has
+    // a newer one) needs no right but seeing it. Refused rows are reported and left alone.
+    const clientAnswers: CatalogResponse["clients"] = [];
+    for (const { local, action } of plan.clients) {
+      const stored = serverClients.find((c) => c.id === action.serverId);
+      const readOnly = action.kind === "match" || (action.kind === "update" && stored && !newer(local, stored));
+      const allowed = readOnly ? stored !== undefined && seesClient(stored.id) : can(who, "client:manage");
+      if (!allowed) {
+        rejected.push({ table: "client", localId: local.id, reason: "forbidden" });
+        continue;
+      }
+      clientAnswers.push({ localId: local.id, row: applyClient(tx, local, action, serverClients, names, owner) });
+    }
 
-    const projectAnswers = plan.projects.map(({ local, action, clientId }) => {
+    const projectAnswers: CatalogResponse["projects"] = [];
+    for (const { local, action, clientId } of plan.projects) {
       const stored = serverProjects.find((p) => p.id === action.serverId);
-      if (action.kind === "match" && stored) return { localId: local.id, row: stored };
-      if (action.kind === "update" && stored) {
-        if (!newer(local, stored)) return { localId: local.id, row: stored };
+      let allowed: boolean;
+      if (!stored || action.kind === "create") allowed = can(who, "project:create");
+      else if (action.kind === "match" || !newer(local, stored)) allowed = seesProject(stored.id);
+      else {
+        const deleting = local.deletedAt !== null && stored.deletedAt === null;
+        const restoring = local.deletedAt === null && stored.deletedAt !== null;
+        const renaming = local.deletedAt === null && local.name.trim().toLowerCase() !== stored.name.toLowerCase();
+        allowed =
+          seesProject(stored.id) &&
+          can(who, "project:update", { projectId: stored.id }) &&
+          (!deleting || can(who, "project:delete")) &&
+          (!restoring || can(who, "project:delete")) && // bringing back a deleted project is as big as deleting it
+          // names are unique across the organization, as in `updateProject`
+          !(
+            renaming &&
+            serverProjects.some(
+              (p) =>
+                p.id !== stored.id && p.deletedAt === null && p.name.toLowerCase() === local.name.trim().toLowerCase(),
+            )
+          );
+      }
+      // A project can't go under a client the server doesn't have (one that was refused above, say).
+      if (allowed && clientId !== null && !clientExists(clientId)) allowed = false;
+      if (!allowed) {
+        rejected.push({ table: "project", localId: local.id, reason: "forbidden" });
+        continue;
+      }
+      if (stored && action.kind === "match") {
+        projectAnswers.push({ localId: local.id, row: stored });
+        continue;
+      }
+      if (stored && action.kind === "update") {
+        if (!newer(local, stored)) {
+          projectAnswers.push({ localId: local.id, row: stored });
+          continue;
+        }
         const number =
           (local.clientId === stored.clientId && local.number === stored.number) ||
           numberFree(tx, clientId, local.number, stored.id)
             ? local.number
-            : nextProjectNumber(clientId);
-        return { localId: local.id, row: putRow(projects, { ...local, ...owner, clientId, number }, tx) };
+            : nextProjectNumber(clientId, actor.orgId);
+        projectAnswers.push({
+          localId: local.id,
+          row: putRow(projects, { ...local, ...owner, clientId, number }, tx),
+        });
+        // Its members get the clients of their projects only: a client it just moved to has to be sent to them again.
+        if (clientId !== null && clientId !== stored.clientId) renumber(clients, eq(clients.id, clientId), tx);
+        continue;
       }
       assertIdFree(tx, projects, action.serverId);
       const number =
         local.number > 0 && numberFree(tx, clientId, local.number, local.id)
           ? local.number
-          : nextProjectNumber(clientId);
-      return {
-        localId: local.id,
-        row: putRow(projects, { ...local, ...owner, id: action.serverId, clientId, number }, tx),
-      };
-    });
+          : nextProjectNumber(clientId, actor.orgId);
+      const row = putRow(projects, { ...local, ...owner, id: action.serverId, clientId, number }, tx);
+      // Whoever can't reach every project anyway leads the one they made (owners and admins need no row).
+      if (who.assigned !== "all" && local.deletedAt === null)
+        tx.insert(projectMembers).values({ projectId: row.id, userId: actor.userId, role: "lead" }).run();
+      projectAnswers.push({ localId: local.id, row });
+    }
 
-    return { clients: clientAnswers, projects: projectAnswers };
+    return { clients: clientAnswers, projects: projectAnswers, rejected };
   });
 }
+
+type CatalogRejection = NonNullable<CatalogResponse["rejected"]>[number];
 
 function applyClient(
   tx: Db,

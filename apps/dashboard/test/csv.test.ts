@@ -56,6 +56,8 @@ describe("entriesCsv", () => {
     clientColor: null,
     description: 'Fix "header", footer',
     tags: ["dev", "ui"],
+    own: true,
+    person: null,
     startedAt: new Date(2026, 10, 24, 9, 0).toISOString(),
     endedAt: new Date(2026, 10, 24, 10, 30).toISOString(),
     durationMs: 90 * 60_000,
