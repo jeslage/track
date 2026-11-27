@@ -196,6 +196,7 @@ export type DeviceCodeForm = z.input<typeof deviceCodeForm>;
 /** Revoking one of the owner's logins (by its id, never its token). */
 export const revokeDeviceInput = z.object({ id: z.string().min(1) });
 export type RevokeDeviceInput = z.infer<typeof revokeDeviceInput>;
+export const revokeOthersInput = z.object({});
 
 // Members and invitations (the Members page, /invite/<id>, and a project's team).
 

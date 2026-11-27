@@ -238,3 +238,22 @@ test("without a notice function a password change just works", async () => {
     ).status,
   ).toBe(200);
 });
+
+// ---- logging out the other devices ----
+
+test("'log out all other devices' ends every other login of yours and keeps this one; a device token can't do it", async () => {
+  const here = cookieOf(await signIn("owner@example.com", "a third passphrase 3"));
+  const elsewhere = cookieOf(await signIn("owner@example.com", "a third passphrase 3"));
+  const device = (await signIn("owner@example.com", "a third passphrase 3")).headers.get("set-auth-token") as string;
+  const annsSession = cookieOf(await signIn("ann@example.com", "plain change 4"));
+
+  const viaDevice = await call("/revoke-other-sessions", { json: {}, headers: { authorization: `Bearer ${device}` } });
+  expect(viaDevice.status).toBe(403);
+  expect(await sessionOf(elsewhere)).not.toBeNull();
+
+  expect((await call("/revoke-other-sessions", { json: {}, headers: { cookie: here } })).status).toBe(200);
+  expect(await sessionOf(here)).not.toBeNull();
+  expect(await sessionOf(elsewhere)).toBeNull();
+  expect(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${device}` }) })).toBeNull();
+  expect(await sessionOf(annsSession)).not.toBeNull(); // somebody else's login is not touched
+});

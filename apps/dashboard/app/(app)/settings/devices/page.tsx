@@ -3,6 +3,7 @@ import { cookieOnlyHeaders } from "@track/auth";
 import { headers } from "next/headers";
 import { EmptyState } from "@/components/empty-state";
 import { RevokeDeviceButton } from "@/components/revoke-device-button";
+import { RevokeOthersButton } from "@/components/revoke-others-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { authMode } from "@/lib/auth-mode";
@@ -32,10 +33,13 @@ export default async function Page() {
 
   return (
     <section className="space-y-4">
-      <p className="text-muted-foreground text-sm">
-        Everything signed in as {session.email}: this browser, and each machine that ran <code>track login</code>.
-        Logging a device out stops its sync at once.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-xl text-muted-foreground text-sm">
+          Everything signed in as {session.email}: this browser, and each machine that ran <code>track login</code>.
+          Logging a device out stops its sync at once. To change your password, see Account.
+        </p>
+        {devices.length > 1 && <RevokeOthersButton count={devices.length - 1} />}
+      </div>
       {devices.length === 0 ? (
         <EmptyState title="No devices" />
       ) : (
