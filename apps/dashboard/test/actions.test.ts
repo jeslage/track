@@ -13,6 +13,11 @@ mock.module("next/cache", () => ({ revalidatePath: (...args: unknown[]) => reval
 
 const core = await import("@track/core");
 
+// The dashboard with accounts runs in strict mode: a core mutation without an explicit actor throws instead of acting as
+// the local user. Running every action test that way proves each action, and every core call nested inside one,
+// passes the actor on.
+core.requireExplicitActors();
+
 // Who is signed in is decided by lib/session.ts (cookies, the auth database); here a test says who it is. It starts as
 // the local user, which is what a dashboard without accounts always is.
 type TestSession = { actor: import("@track/core").Actor; email: string | null; token: string | null } | null;
@@ -128,7 +133,7 @@ test("timer: start, refuse a second start, stale stop, switch, stop", async () =
   const a = await makeProject("Timer A");
   const b = await makeProject("Timer B");
   const leftover = core.runningEntry();
-  if (leftover) core.finishEntry(leftover.id, new Date());
+  if (leftover) core.finishEntry(leftover.id, new Date(), core.LOCAL_ACTOR);
 
   expect(ok(await timer.startTimer({ project: a.key, description: "first" })).message).toContain(a.key);
   const running = core.runningEntry();
@@ -162,12 +167,15 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
   expect(added.message).toBe(`Added 1h 30m to ${key} Entry project`);
 
   // An entry with seconds: opening the form and saving without changes must not move it.
-  const withSeconds = core.addEntry({
-    projectId: project.id,
-    description: "",
-    startedAt: new Date(2026, 0, 6, 9, 0, 37),
-    endedAt: new Date(2026, 0, 6, 10, 0, 12),
-  });
+  const withSeconds = core.addEntry(
+    {
+      projectId: project.id,
+      description: "",
+      startedAt: new Date(2026, 0, 6, 9, 0, 37),
+      endedAt: new Date(2026, 0, 6, 10, 0, 12),
+    },
+    core.LOCAL_ACTOR,
+  );
   const form = {
     id: withSeconds.id,
     project: key,
@@ -198,11 +206,14 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
 test("deleting a project: entries need the typed phrase, a merge target needs nothing", async () => {
   const doomed = await makeProject("Doomed project");
   const keeper = await makeProject("Keeper project");
-  const entry = core.addEntry({
-    projectId: doomed.project.id,
-    startedAt: new Date(2026, 0, 7, 9, 0),
-    endedAt: new Date(2026, 0, 7, 10, 0),
-  });
+  const entry = core.addEntry(
+    {
+      projectId: doomed.project.id,
+      startedAt: new Date(2026, 0, 7, 9, 0),
+      endedAt: new Date(2026, 0, 7, 10, 0),
+    },
+    core.LOCAL_ACTOR,
+  );
 
   const noPhrase = failed(
     await projectsActions.deleteProjectAction({ id: doomed.project.id, mergeInto: "", confirm: "yes please" }),
@@ -218,11 +229,14 @@ test("deleting a project: entries need the typed phrase, a merge target needs no
   expect(core.findProjectByName("Doomed project")).toBeUndefined();
 
   const withEntries = await makeProject("Deleted with entries");
-  core.addEntry({
-    projectId: withEntries.project.id,
-    startedAt: new Date(2026, 0, 8, 9, 0),
-    endedAt: new Date(2026, 0, 8, 10, 0),
-  });
+  core.addEntry(
+    {
+      projectId: withEntries.project.id,
+      startedAt: new Date(2026, 0, 8, 9, 0),
+      endedAt: new Date(2026, 0, 8, 10, 0),
+    },
+    core.LOCAL_ACTOR,
+  );
   const gone = ok(
     await projectsActions.deleteProjectAction({
       id: withEntries.project.id,
@@ -267,7 +281,7 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
   signedIn.session = { actor: tracker, email: "u1@example.com", token: "t" };
   try {
     const leftover = core.runningEntry();
-    if (leftover) core.finishEntry(leftover.id, new Date());
+    if (leftover) core.finishEntry(leftover.id, new Date(), core.LOCAL_ACTOR);
     expect(ok(await timer.startTimer({ project: project.name, description: "allowed" })).message).toContain("Tracking"); // entry:track
     expect(
       failed(await clientsActions.createClientAction({ name: "Refused", code: "", color: "", notes: "" })).error,
@@ -279,6 +293,6 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
   } finally {
     signedIn.session = { actor: core.LOCAL_ACTOR, email: null, token: null };
     const running = core.runningEntry();
-    if (running) core.finishEntry(running.id, new Date());
+    if (running) core.finishEntry(running.id, new Date(), core.LOCAL_ACTOR);
   }
 });
