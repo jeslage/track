@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  type Actor,
   durationMs,
   findProjectByName,
   finishEntry,
@@ -24,8 +25,8 @@ import {
 
 type Done = { message: string };
 
-function projectOf(ref: string) {
-  const project = findProjectByName(ref);
+function projectOf(ref: string, actor: Actor) {
+  const project = findProjectByName(ref, actor);
   if (!project) throw new TrackError(`No project '${ref}'.`);
   return project;
 }
@@ -40,7 +41,7 @@ function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>) {
 
 export async function startTimer(input: StartTimerInput): Promise<ActionResult<Done>> {
   return runAction(startTimerInput, input, (v, actor) => {
-    const project = projectOf(v.project);
+    const project = projectOf(v.project, actor);
     startEntry({ projectId: project.id, description: v.description, startedAt: new Date(), tags: project.tags }, actor);
     return { message: `Tracking ${projectLabel(project)}` };
   });
@@ -48,7 +49,7 @@ export async function startTimer(input: StartTimerInput): Promise<ActionResult<D
 
 export async function stopTimer(input: StopTimerInput): Promise<ActionResult<Done>> {
   return runAction(stopTimerInput, input, (v, actor) => {
-    const running = runningEntry();
+    const running = runningEntry(actor);
     if (!running || running.id !== v.id) throw new TrackError("That timer is no longer running.");
     const result = finishEntry(running.id, v.at ? new Date(v.at) : new Date(), actor);
     return { message: stoppedMessage(projectLabel(running.project), result) };
@@ -57,8 +58,8 @@ export async function stopTimer(input: StopTimerInput): Promise<ActionResult<Don
 
 export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult<Done>> {
   return runAction(switchTimerInput, input, (v, actor) => {
-    const project = projectOf(v.project);
-    const running = runningEntry();
+    const project = projectOf(v.project, actor);
+    const running = runningEntry(actor);
     const { stopped } = switchEntry(
       {
         projectId: project.id,

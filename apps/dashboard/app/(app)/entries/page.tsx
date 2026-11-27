@@ -3,7 +3,7 @@ import { AddEntryButton } from "@/components/entry-actions";
 import { FilterForm } from "@/components/filter-form";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
-import { getFilterOptions, getHistory } from "@/lib/data";
+import { getCapabilities, getFilterOptions, getHistory } from "@/lib/data";
 import { parseEntrySort, sortKeep } from "@/lib/entry-sort";
 import { firstValues, historyParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
@@ -13,14 +13,14 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  await requireSession();
+  const { actor } = await requireSession();
   // Invalid params fall back to "no filters, page 1" and the reason is shown above the table.
   const parsed = historyParams.safeParse(firstValues(await searchParams));
   const query = parsed.success ? parsed.data : historyParams.parse({});
   const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
   const { page: _page, sort: _sort, dir: _dir, ...filters } = query;
   const sort = parseEntrySort(query);
-  const history = getHistory(query);
+  const history = getHistory(actor, query);
 
   // Keep only what's set, so pagination links stay short.
   const activeParams = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...sortKeep(sort) };
@@ -45,8 +45,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             showClient
             editable
             empty="No entries match."
-            toolbarStart={<FilterForm path="/entries" defaults={filters} options={getFilterOptions()} />}
-            toolbarEnd={<AddEntryButton />}
+            toolbarStart={<FilterForm path="/entries" defaults={filters} options={getFilterOptions(actor)} />}
+            toolbarEnd={getCapabilities(actor).canTrack ? <AddEntryButton /> : undefined}
           />
 
           <Pagination path="/entries" params={activeParams} {...history} />

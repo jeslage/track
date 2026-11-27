@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
 import { readColumnVisibility } from "@/lib/column-visibility";
-import { clientSlug, getClientTree } from "@/lib/data";
+import { clientSlug, getCapabilities, getClientTree } from "@/lib/data";
 import { firstValues } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
@@ -25,8 +25,9 @@ const COLUMNS: ColumnSpec[] = [
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  await requireSession();
-  const clients = getClientTree();
+  const { actor } = await requireSession();
+  const clients = getClientTree(actor);
+  const can = getCapabilities(actor);
   const sort = parseSort(firstValues(await searchParams), ["key", "name", "projects"], DEFAULT_SORT);
   // "No client" (no id) always stays last.
   const real = sortRows(
@@ -48,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         c.name
       ),
       projects: c.projects.length,
-      actions: c.id && <ClientActions client={{ ...c, id: c.id }} />,
+      actions: c.id && c.canManage && <ClientActions client={{ ...c, id: c.id }} />,
     },
   }));
 
@@ -60,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <div className="space-y-4">
             <TableToolbar
               start={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
-              end={<AddClientButton />}
+              end={can.canManageClients ? <AddClientButton /> : undefined}
             />
             <EmptyState title="No clients yet" description="Add your first client to organize projects." />
           </div>
@@ -73,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             sort={sort}
             defaultSort={DEFAULT_SORT}
             toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
-            toolbarEnd={<AddClientButton />}
+            toolbarEnd={can.canManageClients ? <AddClientButton /> : undefined}
           />
         )}
       </div>

@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DayChart, ProjectChart } from "@/components/week-charts";
 import { parseDate } from "@/lib/buckets";
 import { readColumnVisibility } from "@/lib/column-visibility";
-import { getClientDetail, getReport, getRunningTimers } from "@/lib/data";
+import { getCapabilities, getClientDetail, getReport, getRunningTimers } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
@@ -48,24 +48,25 @@ export default async function Page({
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  await requireSession();
+  const { actor } = await requireSession();
   const { slug } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(sp);
   const tab = parseClientTab(sp);
   const keep = { tab, ...periodKeep, ...sortParams };
 
-  const detail = getClientDetail(decodeURIComponent(slug), period, page, new Date(), sort);
+  const detail = getClientDetail(actor, decodeURIComponent(slug), period, page, new Date(), sort);
   if (!detail) notFound();
+  const can = getCapabilities(actor);
 
   const { client: c, entries, days, periodMs, totalMs, projects, lastStartedAt } = detail;
 
   const path = `/clients/${slug}`;
-  const [runningTimer] = getRunningTimers();
+  const [runningTimer] = getRunningTimers(actor);
   const periodMsByKey = new Map(projects.map((p) => [p.key, p.ms]));
   const reportClient = c.code ?? c.id ?? "";
   const reportMonth = parseReportMonth(sp);
-  const report = tab === "reports" && c.id ? getReport({ client: reportClient, month: reportMonth }) : undefined;
+  const report = tab === "reports" && c.id ? getReport(actor, { client: reportClient, month: reportMonth }) : undefined;
   const reportPeriod = resolvePeriod("month", parseDate(`${reportMonth}-01`));
   const rawParams = firstValues(sp);
   const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
@@ -146,8 +147,8 @@ export default async function Page({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm self-end">
             {c.id && (
               <>
-                <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" />
-                <AddProjectButton clientId={c.id} />
+                {c.canManage && <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" />}
+                {can.canCreateProject && <AddProjectButton clientId={c.id} />}
               </>
             )}
           </div>
@@ -210,7 +211,7 @@ export default async function Page({
 
         {tab === "projects" && c.projects.length === 0 && (
           <EmptyState title="No projects yet" description="Add a project to start tracking for this client.">
-            {c.id && <AddProjectButton clientId={c.id} />}
+            {c.id && can.canCreateProject && <AddProjectButton clientId={c.id} />}
           </EmptyState>
         )}
 
@@ -235,7 +236,7 @@ export default async function Page({
               editable
               empty={`No entries in ${period.label}.`}
               toolbarStart={<PeriodNav period={period} path={path} extra={{ tab }} />}
-              toolbarEnd={<AddEntryButton />}
+              toolbarEnd={can.canTrack ? <AddEntryButton /> : undefined}
             />
             <Pagination path={path} params={keep} {...entries} />
           </section>

@@ -15,12 +15,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  await requireSession();
+  const session = await requireSession();
   // Bad params fall back to the current week instead of failing.
   const parsed = periodParams.safeParse(firstValues(await searchParams));
   const { range, date } = parsed.success ? parsed.data : { range: "week" as const, date: undefined };
   const period = resolvePeriod(range, date ? parseDate(date) : undefined);
-  const stats = getPeriodStats(period);
+  const stats = getPeriodStats(period, session.actor);
 
   const daysTracked = stats.days.filter((d) => d.ms > 0).length;
   const scope = period.includesToday ? `This ${range}` : range === "week" ? "Week" : "Month";

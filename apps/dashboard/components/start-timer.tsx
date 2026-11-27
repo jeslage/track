@@ -7,14 +7,18 @@ import { TimerDialog } from "@/components/timer-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { getRecentProjects, getRunningTimers, getTrackableProjects } from "@/lib/data";
+import { currentSession } from "@/lib/session";
 
 /**
  * Sidebar card with the last few projects for one-click timers, plus a large "Start timer" button, or "Stop" while one runs.
  * The running project shows Stop; the others start (or switch to) their timer.
  */
-export function StartTimer() {
-  const running = getRunningTimers()[0];
-  const recent = getRecentProjects(3);
+export async function StartTimer() {
+  const session = await currentSession();
+  if (!session) return null;
+  const { actor } = session;
+  const running = getRunningTimers(actor)[0];
+  const recent = getRecentProjects(actor, 3);
 
   return (
     <Card size="sm" className="gap-2">
@@ -52,7 +56,7 @@ export function StartTimer() {
           <div className="flex gap-2">
             <TimerDialog
               mode="switch"
-              projects={getTrackableProjects()}
+              projects={getTrackableProjects(actor)}
               forgotten={running.forgotten ? { label: `${running.key} ${running.project}` } : undefined}
               trigger={
                 <Button variant="secondary" className="flex-1">
@@ -71,7 +75,7 @@ export function StartTimer() {
         ) : (
           <TimerDialog
             mode="start"
-            projects={getTrackableProjects()}
+            projects={getTrackableProjects(actor)}
             trigger={
               <Button className="w-full">
                 <PlayIcon data-icon="inline-start" /> Start timer

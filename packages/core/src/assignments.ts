@@ -1,4 +1,4 @@
-import { clients, entries, getDb, member, projectMembers, projects } from "@track/db";
+import { clients, entries, getDb, member, projectMembers, projects, user } from "@track/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { TrackError } from "./errors";
@@ -62,6 +62,20 @@ export function unassignProject(projectId: string, userId: string, actor?: Actor
     .delete(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
     .run();
+}
+
+/** Display names of accounts (their name, else email), for showing whose entry something is. */
+export function userNames(ids: string[]): Map<string, string> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Map();
+  return new Map(
+    getDb()
+      .select({ id: user.id, name: user.name, email: user.email })
+      .from(user)
+      .where(inArray(user.id, unique))
+      .all()
+      .map((u) => [u.id, u.name || u.email]),
+  );
 }
 
 /** Who works on a project, with their role there. */

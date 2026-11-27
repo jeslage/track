@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
-  await requireSession();
+  const { actor } = await requireSession();
   const raw = firstValues(await searchParams);
   const defaults = { client: "all", month: formatDate(new Date()).slice(0, 7) };
 
@@ -21,8 +21,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const query = parsed.success ? parsed.data : defaults;
   const errors = !parsed.success && supplied ? parsed.error.issues.map((i) => i.message) : [];
 
-  const options = getFilterOptions();
-  const report = getReport(query);
+  const options = getFilterOptions(actor);
+  const report = getReport(actor, query);
   if (!report) errors.push(`Unknown client "${query.client}"`);
 
   const period = resolvePeriod("month", parseDate(`${query.month}-01`));

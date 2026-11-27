@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  type Actor,
   addEntry,
   deleteEntry,
   durationMs,
@@ -27,15 +28,15 @@ import {
 
 type Done = { message: string };
 
-function projectOf(ref: string) {
-  const project = findProjectByName(ref);
+function projectOf(ref: string, actor: Actor) {
+  const project = findProjectByName(ref, actor);
   if (!project) throw new TrackError(`No project '${ref}'.`);
   return project;
 }
 
 export async function addEntryAction(input: AddEntryInput): Promise<ActionResult<Done>> {
   return runAction(addEntryInput, input, (v, actor) => {
-    const project = projectOf(v.project);
+    const project = projectOf(v.project, actor);
     const entry = addEntry(
       {
         projectId: project.id,
@@ -56,11 +57,11 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
  */
 export async function editEntryAction(input: EditEntryInput): Promise<ActionResult<Done>> {
   return runAction(editEntryInput, input, (v, actor) => {
-    const entry = getEntry(v.id);
+    const entry = getEntry(v.id, actor);
     if (!entry) throw new TrackError("That entry doesn't exist.");
     const set: Parameters<typeof updateEntry>[1] = {};
 
-    const project = projectOf(v.project);
+    const project = projectOf(v.project, actor);
     if (project.id !== entry.projectId) set.projectId = project.id;
     if (v.description !== (entry.description ?? "")) set.description = v.description || null;
     const tags = normalizeTags(v.tags);
@@ -79,7 +80,7 @@ export async function editEntryAction(input: EditEntryInput): Promise<ActionResu
 
 export async function deleteEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
   return runAction(entryIdInput, input, (v, actor) => {
-    const entry = getEntry(v.id);
+    const entry = getEntry(v.id, actor);
     if (!entry) throw new TrackError("That entry doesn't exist.");
     deleteEntry(entry.id, actor);
     return { message: `Deleted ${projectLabel(entry.project)} (${formatDuration(durationMs(entry))})` };

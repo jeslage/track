@@ -25,7 +25,12 @@ import type { Sort } from "@/lib/sort";
 /** An entry plus the labels the server formatted (core's time formatting stays out of client bundles). */
 export type EntryRow = { entry: TimerEntry; date: string; time: string; duration: string };
 
-function columns(opts: { showProject: boolean; showClient: boolean; editable: boolean }): ColumnDef<EntryRow>[] {
+function columns(opts: {
+  showProject: boolean;
+  showClient: boolean;
+  showPerson: boolean;
+  editable: boolean;
+}): ColumnDef<EntryRow>[] {
   const cols: ColumnDef<EntryRow>[] = [];
   if (opts.showProject) {
     cols.push({
@@ -88,6 +93,13 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
         ),
     });
   }
+  if (opts.showPerson) {
+    cols.push({
+      id: "person",
+      meta: { label: "Person", icon: <UserIcon />, className: "w-px" },
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.person ?? "You"}</span>,
+    });
+  }
   cols.push(
     {
       id: "description",
@@ -111,7 +123,8 @@ function columns(opts: { showProject: boolean; showClient: boolean; editable: bo
       id: "actions",
       meta: { label: "Actions", className: "w-10 text-right", hideHeader: true },
       enableHiding: false,
-      cell: ({ row }) => <EntryActions entry={row.original.entry} />,
+      // Only your own entries can be changed: somebody else's has no menu.
+      cell: ({ row }) => (row.original.entry.own ? <EntryActions entry={row.original.entry} /> : null),
     });
   }
   return cols;
@@ -138,7 +151,11 @@ export function EntriesDataTable({
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
 }) {
-  const cols = useMemo(() => columns({ showProject, showClient, editable }), [showProject, showClient, editable]);
+  const showPerson = rows.some((r) => r.entry.person !== null);
+  const cols = useMemo(
+    () => columns({ showProject, showClient, showPerson, editable }),
+    [showProject, showClient, showPerson, editable],
+  );
   return (
     <DataTable
       tableId={tableId}

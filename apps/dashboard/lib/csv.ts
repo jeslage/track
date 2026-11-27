@@ -39,8 +39,10 @@ export const CSV_HEADER = [
 
 /** The report's entries, one row each. Hours are decimal (2 places); a running entry has an empty End. */
 export function entriesCsv(entries: TimerEntry[]): string {
+  // A report that has other people's time says whose it is; one that is only yours stays as it always was.
+  const withPerson = entries.some((e) => e.person !== null);
   return toCsv([
-    CSV_HEADER,
+    withPerson ? [...CSV_HEADER, "Person"] : CSV_HEADER,
     ...entries.map((e) => [
       formatDate(new Date(e.startedAt)),
       hhmm(e.startedAt),
@@ -52,6 +54,7 @@ export function entriesCsv(entries: TimerEntry[]): string {
       e.tags.join(", "),
       (e.durationMs / 3_600_000).toFixed(2),
       hoursMinutes(e.durationMs),
+      ...(withPerson ? [e.person ?? "You"] : []),
     ]),
   ]);
 }

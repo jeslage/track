@@ -20,9 +20,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
   if (!session) return children;
   return (
-    <EntryEditorProvider projects={getTrackableProjects()}>
-      <ClientEditorProvider palette={getClientPalette()}>
-        <ProjectEditorProvider clients={getClientChoices()} targets={getMergeTargets()} hoursPerDay={workdayHours()}>
+    <EntryEditorProvider projects={getTrackableProjects(session.actor)}>
+      <ClientEditorProvider palette={getClientPalette(session.actor)}>
+        <ProjectEditorProvider
+          clients={getClientChoices(session.actor)}
+          targets={getMergeTargets(session.actor)}
+          hoursPerDay={workdayHours()}
+        >
           <SidebarProvider>
             <AppSidebar account={session.email ? { email: session.email } : undefined}>
               <StartTimer />
