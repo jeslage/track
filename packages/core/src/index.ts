@@ -1,4 +1,5 @@
 export * from "./actor";
+export * from "./assignments";
 export * from "./clients";
 export * from "./colors";
 export * from "./detect";

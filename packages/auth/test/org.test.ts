@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
-const { getDb, invitation, member, projectMembers, session, user } = await import("@track/db");
+const { getDb, invitation, member, projectMembers, projects, session, user } = await import("@track/db");
 const core = await import("@track/core");
 const { eq } = await import("drizzle-orm");
 const org = await import("../src");
@@ -161,4 +161,21 @@ test("the owner can't be removed or demoted, nobody removes themselves, roles ch
   org.changeRole(adminUser.userId, "member", ownerActor);
   expect(org.membershipOf(adminUser.userId)?.role).toBe("member");
   expect(() => org.removeMember("ghost", ownerActor)).toThrow(/isn't a member/);
+});
+
+test("promoting a member to admin sends them every project again, though their cursor is past them", () => {
+  core.useSyncRole({ kind: "server", userId: owner.id, orgId: org.membershipOf(owner.id)?.orgId as string });
+  try {
+    const seqOf = (id: string) => getDb().select().from(projects).where(eq(projects.id, id)).get()?.serverSeq as number;
+    const p = project("Promotion project");
+    const before = seqOf(p.id);
+    const someone = org.listMembers().find((m) => m.role === "member") as MemberRow;
+    org.changeRole(someone.userId, "admin", ownerActor);
+    expect(seqOf(p.id)).toBeGreaterThan(before);
+    const again = seqOf(p.id);
+    org.changeRole(someone.userId, "member", ownerActor); // demoting changes nothing to send
+    expect(seqOf(p.id)).toBe(again);
+  } finally {
+    core.useSyncRole({ kind: "client" });
+  }
 });

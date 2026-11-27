@@ -6,6 +6,7 @@ import {
   permissionsForRole,
   type Role,
   reachesEverything,
+  redeliver,
   TrackError,
 } from "@track/core";
 import { account, type Db, getDb, invitation, member, organization, projectMembers, session, user } from "@track/db";
@@ -212,4 +213,6 @@ export function changeRole(userId: string, role: Role, actor: Actor, db: Db = ge
   if (!target) throw new TrackError("That person isn't a member.");
   if (target.role === "owner") throw new TrackError("The owner's role can't be changed.");
   db.update(member).set({ role }).where(eq(member.userId, userId)).run();
+  // Becoming an admin reaches every project, which a pull cursor that is past them would never deliver.
+  if (reachesEverything(role) && !reachesEverything(target.role)) redeliver(userId, "all", db);
 }

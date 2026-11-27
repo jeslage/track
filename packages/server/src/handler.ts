@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { pullChanges, pushCatalog, pushEntries, serverId, TrackError } from "@track/core";
+import { type Actor, pullChanges, pushCatalog, pushEntries, scopeSummary, serverId, TrackError } from "@track/core";
 import {
   type ApiError,
   catalogRequest,
@@ -33,16 +33,26 @@ export function sessionAuthenticator(
   auth: {
     api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string; email?: string | null } } | null> };
   },
-  /** Where the account belongs, asked on every request: a person who was removed stops syncing at once. */
-  membership: (userId: string) => { orgId: string } | undefined,
+  /** Who the account is in the organization, asked on every request: a person who was removed stops syncing at once. */
+  resolve: (userId: string) => { actor: Actor; role: string } | undefined,
 ): Authenticator {
   return async (request) => {
     if (!bearerOf(request)) return undefined;
     const session = await auth.api.getSession({ headers: request.headers });
-    const member = session ? membership(session.user.id) : undefined;
-    return session && member
-      ? { userId: session.user.id, orgId: member.orgId, label: session.user.email ?? null }
-      : undefined;
+    const member = session ? resolve(session.user.id) : undefined;
+    if (!session || !member) return undefined;
+    const { actor } = member;
+    return {
+      userId: session.user.id,
+      orgId: actor.orgId,
+      label: session.user.email ?? null,
+      role: member.role,
+      scope: {
+        permissions: [...actor.permissions],
+        projects: actor.assigned === "all" ? "all" : [...actor.assigned],
+        led: [...actor.led],
+      },
+    };
   };
 }
 
@@ -101,6 +111,8 @@ export function createSyncHandler(who: ServerConfig | Authenticator, hooks: { on
           orgId: actor.orgId,
           label: actor.label ?? null,
           serverId: serverId(),
+          role: actor.role ?? null,
+          ...scopeSummary(actor),
         });
 
       if (route === "/api/v1/sync/pull") {

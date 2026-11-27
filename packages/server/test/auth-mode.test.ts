@@ -129,3 +129,100 @@ test("revoking the device ends its access at once", async () => {
   });
   expect((await api("/api/v1/me", { authorization: `Bearer ${bearer}` })).status).toBe(401);
 });
+
+// ---- a team on this server: the owner invites a member, who gets their own device ----
+
+const org = await import("@track/auth");
+const cookieOf = (r: Response) =>
+  r.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+
+async function deviceFor(cookie: string): Promise<string> {
+  const code = await json(await authCall("/device/code", { json: { client_id: "track-cli" } }));
+  await authCall(`/device?user_code=${code.user_code}`, { headers: { cookie } });
+  await authCall("/device/approve", { json: { userCode: code.user_code }, headers: { cookie } });
+  await Bun.sleep(1100);
+  const token = await json(
+    await authCall("/device/token", {
+      json: {
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+        device_code: code.device_code,
+        client_id: "track-cli",
+      },
+    }),
+  );
+  return token.access_token;
+}
+
+test("a member joins by invitation and their device sees only what they are assigned to", async () => {
+  const ownerId = org.ownerId() as string;
+  const ownerActor = org.actorFor(ownerId) as import("@track/core").Actor;
+  const shared = core.createProject({ name: "Shared" }, ownerActor);
+  const hidden = core.createProject({ name: "Hidden" }, ownerActor);
+
+  const invitation = org.createInvitation({ email: "mia@example.com", role: "member" }, ownerActor);
+  const signUp = await authCall("/sign-up/email", {
+    json: { name: "Mia", email: "mia@example.com", password: PASSWORD },
+    headers: { [org.INVITATION_HEADER]: invitation.id },
+  });
+  expect(signUp.status).toBe(200);
+  const miaToken = await deviceFor(cookieOf(signUp));
+  const as = { authorization: `Bearer ${miaToken}` };
+
+  const who = await json(await api("/api/v1/me", as));
+  expect([who.label, who.role, who.projects, who.permissions]).toEqual([
+    "mia@example.com",
+    "member",
+    [],
+    ["entry:track"],
+  ]);
+  expect((await json(await api("/api/v1/sync/pull?since=0", as))).changes).toEqual([]);
+
+  const miaId = org.membershipOf(who.userId)?.userId as string;
+  core.assignProject(shared.id, miaId, "member", ownerActor);
+  expect((await json(await api("/api/v1/me", as))).projects).toEqual([shared.id]);
+  const names = (await json(await api("/api/v1/sync/pull?since=0", as))).changes.map(
+    (c: { row: { name: string } }) => c.row.name,
+  );
+  expect(names).toEqual(["Shared"]); // not "Hidden", and the owner's other data is nowhere in sight
+
+  // pushing to the project they aren't on is refused
+  const push = async (projectId: string) =>
+    json(
+      await handle(
+        new Request("http://localhost/api/v1/sync/push", {
+          method: "POST",
+          headers: { ...as, [PROTOCOL_HEADER]: String(PROTOCOL_VERSION), "content-type": "application/json" },
+          body: JSON.stringify({
+            protocol: PROTOCOL_VERSION,
+            entries: [
+              {
+                id: crypto.randomUUID(),
+                projectId,
+                description: null,
+                startedAt: hoursAgo(3).toISOString(),
+                endedAt: hoursAgo(2).toISOString(),
+                branch: null,
+                tags: [],
+                source: "cli",
+                userId: null,
+                orgId: null,
+                createdAt: hoursAgo(3).toISOString(),
+                updatedAt: hoursAgo(2).toISOString(),
+                deletedAt: null,
+                serverSeq: null,
+              },
+            ],
+          }),
+        }),
+      ),
+    );
+  expect((await push(shared.id)).results[0].status).toBe("accepted");
+  expect((await push(hidden.id)).results[0]).toMatchObject({ status: "rejected", reason: "forbidden" });
+
+  // removing the member ends their access on the next request
+  org.removeMember(miaId, ownerActor);
+  expect((await api("/api/v1/me", as)).status).toBe(401);
+});

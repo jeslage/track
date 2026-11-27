@@ -129,7 +129,7 @@ export function applyPulled(changes: Change[], now: string) {
 
 export type SyncSummary = {
   /** Clients and projects uploaded, and how many the server matched to ones it already had (their ids changed). */
-  catalog: { clients: number; projects: number; matched: number };
+  catalog: { clients: number; projects: number; matched: number; rejected: number };
   pushed: { accepted: number; rewritten: number; rejected: { id: string; reason: RejectReason }[]; keptDirty: number };
   /** Entries held back because their project isn't on the server. */
   blocked: number;
@@ -167,7 +167,7 @@ export async function syncNow(options: {
     if (!linked) setMeta(KEYS.server, me.serverId);
 
     const summary: SyncSummary = {
-      catalog: { clients: 0, projects: 0, matched: 0 },
+      catalog: { clients: 0, projects: 0, matched: 0, rejected: 0 },
       pushed: { accepted: 0, rewritten: 0, rejected: [], keptDirty: 0 },
       blocked: 0,
       pulled: { applied: 0, skipped: 0 },
@@ -192,6 +192,7 @@ export async function syncNow(options: {
         }
       });
       summary.catalog.clients += batch.length;
+      summary.catalog.rejected += answer.rejected?.length ?? 0;
     }
     for (const batch of chunks(db.select().from(projects).where(isNull(projects.serverSeq)).all(), MAX_CATALOG_ROWS)) {
       beat();
@@ -212,6 +213,7 @@ export async function syncNow(options: {
         }
       });
       summary.catalog.projects += batch.length;
+      summary.catalog.rejected += answer.rejected?.length ?? 0;
     }
 
     // 2. Entries. Those on a project the server doesn't have are held back, not sent to fail.

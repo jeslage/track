@@ -181,7 +181,7 @@ test("local clients, projects and entries are uploaded; when the server matches 
   });
   const summary = await syncNow({ transport });
 
-  expect(summary.catalog).toEqual({ clients: 1, projects: 1, matched: 1 });
+  expect(summary.catalog).toEqual({ clients: 1, projects: 1, matched: 1, rejected: 0 });
   expect(row("clients", c.id)).toBeUndefined();
   expect(row<ClientRow>("clients", "server-client")?.serverSeq).toBe(10);
   expect(row<ProjectRow>("projects", p.id)?.clientId).toBe("server-client"); // repointed

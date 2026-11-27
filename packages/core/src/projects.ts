@@ -1,4 +1,4 @@
-import { type Client, clients, entries, getDb, type Project, projectPaths, projects } from "@track/db";
+import { type Client, clients, entries, getDb, type Project, projectMembers, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { normalizeTags, TrackError } from "./errors";
@@ -164,7 +164,7 @@ export function createProject(
   const name = checkedProjectName(input.name, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId, who);
-  return insertRow(
+  const project = insertRow(
     projects,
     {
       name,
@@ -177,6 +177,10 @@ export function createProject(
     undefined,
     who,
   );
+  // Whoever can't reach every project anyway leads the one they made (owners and admins need no row).
+  if (who.userId !== null && who.assigned !== "all")
+    getDb().insert(projectMembers).values({ projectId: project.id, userId: who.userId, role: "lead" }).run();
+  return project;
 }
 
 export function updateProject(

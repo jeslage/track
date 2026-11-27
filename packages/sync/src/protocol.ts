@@ -140,6 +140,10 @@ export type CatalogRequest = z.infer<typeof catalogRequest>;
 export const catalogResponse = z.object({
   clients: z.array(z.object({ localId: id, row: clientRow })),
   projects: z.array(z.object({ localId: id, row: projectRow })),
+  /** Uploaded rows the server refused (this account may not create or change them); they stay as they are locally. */
+  rejected: z
+    .array(z.object({ table: z.enum(["client", "project"]), localId: id, reason: z.literal("forbidden") }))
+    .optional(),
 });
 export type CatalogResponse = z.infer<typeof catalogResponse>;
 
@@ -152,6 +156,11 @@ export const meResponse = z.object({
   label: z.string().nullish(),
   /** Stable id of the server's database, so a client notices it was pointed at a different server. */
   serverId: id,
+  /** Accounts: the organization role (owner, admin, project_owner, member). */
+  role: z.string().nullish(),
+  /** Accounts: what this user may do (permission names), and the projects they can work on (null = all of them). */
+  permissions: z.array(z.string()).nullish(),
+  projects: z.array(id).nullish(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

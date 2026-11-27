@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { type AuthOptions, createAuth, ensureOrganization, membershipOf, ownerId } from "@track/auth";
+import { type AuthOptions, actorFor, createAuth, ensureOrganization, membershipOf, ownerId } from "@track/auth";
 import { adoptEntries, adoptOrganization, claimLocalRows, useSyncRole } from "@track/core";
 import type { AuthConfig } from "./config";
 import { sessionAuthenticator } from "./handler";
@@ -33,5 +33,13 @@ export function startAuthMode(
   const auth = createAuth({ ...config, ...extra, setupCode, onOwnerCreated: becomeOwner });
   if (existing) becomeOwner(existing);
   else useSyncRole({ kind: "server", userId: null, orgId: null });
-  return { auth, authenticate: sessionAuthenticator(auth, (userId) => membershipOf(userId)), setupCode };
+  return {
+    auth,
+    authenticate: sessionAuthenticator(auth, (userId) => {
+      const actor = actorFor(userId);
+      const membership = membershipOf(userId);
+      return actor && membership ? { actor, role: membership.role } : undefined;
+    }),
+    setupCode,
+  };
 }

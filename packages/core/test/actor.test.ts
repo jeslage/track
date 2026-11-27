@@ -6,6 +6,7 @@ import { join } from "node:path";
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { clients, entries, getDb, projects } = await import("@track/db");
 const { LOCAL_ACTOR, ownerActor, PERMISSIONS, can, requireExplicitActors } = await import("../src/actor");
+const { assignProject, unassignProject } = await import("../src/assignments");
 const { addClient, createClient, removeClient, updateClient } = await import("../src/clients");
 const { addEntry, deleteEntry, finishEntry, restoreEntry, startEntry, stopEntry, switchEntry, updateEntry } =
   await import("../src/entries");
@@ -57,6 +58,8 @@ const mutations: [name: string, needs: Permission[], run: (actor: Actor) => unkn
   ["updateProject", ["project:update"], (a) => updateProject(project.id, { tags: ["x"] }, a)],
   ["removeProject", ["project:delete"], (a) => removeProject(project.id, {}, a)],
   ["mergeProjects", ["project:update", "project:delete"], (a) => mergeProjects(project.id, other.id, a)],
+  ["assignProject", ["project:assign"], (a) => assignProject(project.id, "u1", "member", a)],
+  ["unassignProject", ["project:assign"], (a) => unassignProject(project.id, "u1", a)],
 ];
 
 test("without the permission every mutation is refused with a TrackError and writes nothing", () => {
@@ -81,7 +84,6 @@ test("the matrix covers every permission", () => {
   // Read permissions, and ones whose mutation is not built yet, have no row (the scope tests cover them).
   const unbuilt: Permission[] = [
     "entry:read-all",
-    "project:assign",
     "member:invite", // the member functions live in @track/auth, and are tested there
     "member:manage",
     "org:manage",
