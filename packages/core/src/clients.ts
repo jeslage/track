@@ -1,4 +1,4 @@
-import { type Client, clients, getDb, projects } from "@track/db";
+import { type Client, clientMembers, clients, getDb, projectMembers, projects } from "@track/db";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
@@ -168,7 +168,27 @@ export function removeClient(id: string, actor?: Actor) {
   if (!activeClient(id, who)) throw new TrackError("That client doesn't exist.");
   const db = getDb();
   const moving = db.select().from(projects).where(eq(projects.clientId, id)).orderBy(projects.number).all();
-  for (const p of moving)
-    updateRow(projects, p.id, { clientId: null, number: nextProjectNumber(null, isScoped(who) ? who.orgId : null) });
-  softDelete(clients, id);
+  db.transaction((tx) => {
+    // The people who worked for the client keep what they reached through it: each moved project gets their own row
+    // there (a client lead leads them), or they would lose sight of their projects and entries.
+    const team = tx.select().from(clientMembers).where(eq(clientMembers.clientId, id)).all();
+    for (const p of moving)
+      for (const t of team) {
+        const row = tx.insert(projectMembers).values({ projectId: p.id, userId: t.userId, role: t.role });
+        if (t.role === "lead")
+          row
+            .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: "lead" } })
+            .run();
+        else row.onConflictDoNothing().run();
+      }
+    tx.delete(clientMembers).where(eq(clientMembers.clientId, id)).run();
+    for (const p of moving)
+      updateRow(
+        projects,
+        p.id,
+        { clientId: null, number: nextProjectNumber(null, isScoped(who) ? who.orgId : null) },
+        tx,
+      );
+    softDelete(clients, id, undefined, tx);
+  });
 }

@@ -48,7 +48,7 @@ export type TeamView = {
   candidates: { userId: string; name: string }[];
   /** Projects only: people who reach it through its client (read-only here, changed on the client). */
   viaClient?: { userId: string; name: string; role: "lead" | "member" }[];
-  /** Clients only: whether the viewer may make leads (owners and admins; a client's own lead adds members only). */
+  /** Whether the viewer may make leads (owners and admins; a lead of the client or project adds members only). */
   canMakeLeads?: boolean;
 };
 
@@ -65,6 +65,7 @@ export function getProjectTeamView(actor: Actor, projectId: string): TeamView | 
   return {
     team,
     viaClient,
+    canMakeLeads: can(actor, "project:assign"),
     // Owners and admins reach every project anyway: assigning them would change nothing.
     candidates: members
       .filter((m) => !on.has(m.userId) && !viaIds.has(m.userId) && m.role !== "owner" && m.role !== "admin")

@@ -73,7 +73,7 @@ export function ClientActions({
               {n > 0
                 ? `Its ${n} project${n === 1 ? "" : "s"} and all tracked time stay, but without a client: the project keys change (e.g. INT-1).`
                 : "The client has no projects."}{" "}
-              This can't be undone.
+              People who worked for the client keep their access to those projects. This can't be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

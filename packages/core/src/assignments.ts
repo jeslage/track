@@ -112,9 +112,22 @@ export function clientTeam(clientId: string, actor?: Actor): { userId: string; r
     .all();
 }
 
-/** Puts a member on a project (as its lead or an ordinary member), or changes their role there. Server data. */
+const projectRoleOf = (projectId: string, userId: string) =>
+  getDb()
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+    .get()?.role;
+
+/**
+ * Puts a member on a project (as its lead or an ordinary member), or changes their role there. Whoever may assign only
+ * by leading (the project, or its client) adds members; making, changing or removing a lead is for the
+ * organization-wide right (owner, admin), as for clients. Server data.
+ */
 export function assignProject(projectId: string, userId: string, role: ProjectRole = "member", actor?: Actor) {
   const who = assertCan(actor, "project:assign", { projectId });
+  if ((role === "lead" || projectRoleOf(projectId, userId) === "lead") && !who.permissions.has("project:assign"))
+    throw new TrackError("Only an owner or admin can make or change a project's lead.");
   const project = getProject(projectId, orgWide(who));
   if (!project || project.deletedAt || !getProject(projectId, who)) throw new TrackError("That project doesn't exist.");
   const person = getDb()
@@ -146,6 +159,8 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
 export function unassignProject(projectId: string, userId: string, actor?: Actor) {
   const who = assertCan(actor, "project:assign", { projectId });
   if (!getProject(projectId, who)) throw new TrackError("That project doesn't exist.");
+  if (projectRoleOf(projectId, userId) === "lead" && !who.permissions.has("project:assign"))
+    throw new TrackError("Only an owner or admin can remove a project's lead.");
   getDb()
     .delete(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))

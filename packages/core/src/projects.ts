@@ -1,4 +1,14 @@
-import { type Client, clients, entries, getDb, type Project, projectMembers, projectPaths, projects } from "@track/db";
+import {
+  type Client,
+  clientMembers,
+  clients,
+  entries,
+  getDb,
+  type Project,
+  projectMembers,
+  projectPaths,
+  projects,
+} from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan, assertCanCreateProject } from "./actor";
 import { redeliver } from "./assignments";
@@ -270,6 +280,14 @@ export function mergeProjects(from: string, into: string, actor?: Actor) {
   if (!activeProject(from, who) || !activeProject(into, who)) throw new TrackError("That project doesn't exist.");
   const db = getDb();
   db.transaction((tx) => {
+    const movers = new Set(
+      tx
+        .selectDistinct({ userId: entries.userId })
+        .from(entries)
+        .where(eq(entries.projectId, from))
+        .all()
+        .map((r) => r.userId),
+    );
     updateWhere(entries, eq(entries.projectId, from), { projectId: into }, tx);
     for (const path of pathsOf(from))
       tx.insert(projectPaths).values({ projectId: into, path }).onConflictDoNothing().run();
@@ -282,6 +300,30 @@ export function mergeProjects(from: string, into: string, actor?: Actor) {
         .onConflictDoNothing()
         .run();
       redeliver(t.userId, [into], tx);
+    }
+    // Whoever reached `from` only through its client and has entries there moves with them: if `into` is under another
+    // client they would lose their own time, so they get a row on it.
+    const fromClient = tx.select({ id: projects.clientId }).from(projects).where(eq(projects.id, from)).get()?.id;
+    const intoClient = tx.select({ id: projects.clientId }).from(projects).where(eq(projects.id, into)).get()?.id;
+    if (fromClient && fromClient !== intoClient) {
+      const covered = new Set(
+        intoClient
+          ? tx
+              .select({ userId: clientMembers.userId })
+              .from(clientMembers)
+              .where(eq(clientMembers.clientId, intoClient))
+              .all()
+              .map((r) => r.userId)
+          : [],
+      );
+      for (const t of tx.select().from(clientMembers).where(eq(clientMembers.clientId, fromClient)).all()) {
+        if (!t.userId || !movers.has(t.userId) || covered.has(t.userId)) continue;
+        tx.insert(projectMembers)
+          .values({ projectId: into, userId: t.userId, role: "member" })
+          .onConflictDoNothing()
+          .run();
+        redeliver(t.userId, [into], tx);
+      }
     }
   });
 }
