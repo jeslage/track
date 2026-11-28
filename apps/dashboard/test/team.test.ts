@@ -268,3 +268,55 @@ test("a project owner who creates a project leads it, and sees it at once", asyn
   expect([mine?.canEdit, mine?.canAssign, mine?.canDelete]).toEqual([true, true, false]);
   expect(data.getProjects(as("ann")).some((p) => p.key === key)).toBe(false);
 });
+
+test("member page: only the organization-wide assigner sees a person's access, and saves it in one go", async () => {
+  // not for a client lead, a project member or a person on their own
+  for (const id of ["pat", "ann"]) expect(membersView.getMemberAccessView(as(id), "ann")).toBeUndefined();
+  expect(membersView.getMemberAccessView(as("owner"), "nobody")).toBeUndefined();
+  // owners and admins reach everything: the view says so and has nothing to edit
+  expect(membersView.getMemberAccessView(as("owner"), "adam")).toMatchObject({
+    reachesEverything: true,
+    clients: [],
+  });
+
+  const view = membersView.getMemberAccessView(as("owner"), "ann");
+  expect(view?.clients.map((c) => c.name)).toContain("Pat Co");
+  const had = Object.keys(view?.projectRoles ?? {}).length;
+  const before = JSON.stringify(view);
+
+  // a forged id or an admin as target changes nothing
+  expect(
+    failed(await members.setAssignmentsAction({ userId: "ann", clients: { nope: "member" }, projects: {} })),
+  ).toMatch(/doesn't exist/);
+  expect(
+    failed(await members.setAssignmentsAction({ userId: "adam", clients: { [patCo.id]: "member" }, projects: {} })),
+  ).toMatch(/reach everything/);
+  expect(JSON.stringify(membersView.getMemberAccessView(as("owner"), "ann"))).toBe(before);
+
+  // someone without the right is refused
+  as("pat");
+  expect(
+    failed(await members.setAssignmentsAction({ userId: "ann", clients: { [patCo.id]: "member" }, projects: {} })),
+  ).toMatch(/permission/);
+
+  as("owner");
+  const saved = ok(
+    await members.setAssignmentsAction({
+      userId: "ann",
+      clients: { [patCo.id]: "member" },
+      projects: { [otherProject.id]: "lead" },
+    }),
+  );
+  expect(saved.message).toBe("ann: 2 added");
+  const after = membersView.getMemberAccessView(as("owner"), "ann");
+  expect(after?.clientRoles).toEqual({ [patCo.id]: "member" });
+  expect(after?.projectRoles[otherProject.id]).toBe("lead");
+  // the list summarizes it, and has none for those who reach everything
+  const list = membersView.getMembersView(as("owner"))?.members;
+  expect(list?.find((m) => m.userId === "ann")?.assigned).toEqual({ clients: 1, projects: had + 1 });
+  expect(list?.find((m) => m.userId === "adam")?.assigned).toBeNull();
+  // an empty save is fine
+  expect(ok(await members.setAssignmentsAction({ userId: "ann", clients: {}, projects: {} })).message).toBe(
+    "ann: nothing to change",
+  );
+});

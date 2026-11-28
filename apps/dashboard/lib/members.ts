@@ -1,22 +1,38 @@
 import "server-only";
 import "./db";
 import { listInvitations, listMembers, pendingInvitation } from "@track/auth";
-import { type Actor, can, clientTeam, getProject, projectTeam, type Role } from "@track/core";
+import { type Actor, assignmentsOf, can, clientTeam, getProject, projectTeam, type Role } from "@track/core";
+import { getClientTree } from "./data";
 
-export type MemberView = { userId: string; name: string; email: string; role: Role; you: boolean };
+export type MemberView = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  you: boolean;
+  /** Direct assignments, for the list's summary; null for those who reach everything (owner, admin). */
+  assigned: { clients: number; projects: number } | null;
+};
 export type InvitationView = { id: string; email: string; role: Role; expiresAt: string };
 
 /** The people of the organization and the open invitations: for those who may invite (admins and the owner). */
 export function getMembersView(actor: Actor): { members: MemberView[]; invitations: InvitationView[] } | undefined {
   if (!can(actor, "member:invite")) return undefined;
   return {
-    members: listMembers().map((m) => ({
-      userId: m.userId,
-      name: m.name,
-      email: m.email,
-      role: m.role,
-      you: m.userId === actor.userId,
-    })),
+    members: listMembers().map((m) => {
+      const mine =
+        m.role === "owner" || m.role === "admin" || !can(actor, "project:assign")
+          ? null
+          : assignmentsOf(m.userId, actor);
+      return {
+        userId: m.userId,
+        name: m.name,
+        email: m.email,
+        role: m.role,
+        you: m.userId === actor.userId,
+        assigned: mine && { clients: mine.clients.length, projects: mine.projects.length },
+      };
+    }),
     invitations: listInvitations(actor).map((i) => ({
       id: i.id,
       email: i.email,
@@ -75,5 +91,43 @@ export function getClientTeamView(actor: Actor, clientId: string): TeamView | un
     candidates: members
       .filter((m) => !on.has(m.userId) && m.role !== "owner" && m.role !== "admin")
       .map((m) => ({ userId: m.userId, name: m.name || m.email })),
+  };
+}
+
+export type AccessProject = { id: string; key: string; name: string; archived: boolean };
+export type AccessClient = { id: string | null; name: string; code: string | null; projects: AccessProject[] };
+export type MemberAccessView = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  /** Owners and admins reach everything: there is nothing to assign, and no tree. */
+  reachesEverything: boolean;
+  clients: AccessClient[];
+  /** The person's direct roles, by client id and by project id. */
+  clientRoles: Record<string, "lead" | "member">;
+  projectRoles: Record<string, "lead" | "member">;
+};
+
+/** One person's access, with every client and project to assign on: for the organization-wide assigner. */
+export function getMemberAccessView(actor: Actor, userId: string): MemberAccessView | undefined {
+  if (!can(actor, "project:assign")) return undefined;
+  const m = listMembers().find((x) => x.userId === userId);
+  if (!m) return undefined;
+  const base = { userId: m.userId, name: m.name || m.email, email: m.email, role: m.role };
+  if (m.role === "owner" || m.role === "admin")
+    return { ...base, reachesEverything: true, clients: [], clientRoles: {}, projectRoles: {} };
+  const mine = assignmentsOf(userId, actor);
+  return {
+    ...base,
+    reachesEverything: false,
+    clients: getClientTree(actor).map((c) => ({
+      id: c.id,
+      name: c.name,
+      code: c.code,
+      projects: c.projects.map((p) => ({ id: p.id, key: p.key, name: p.name, archived: p.archived })),
+    })),
+    clientRoles: Object.fromEntries(mine.clients.map((r) => [r.clientId, r.role])),
+    projectRoles: Object.fromEntries(mine.projects.map((r) => [r.projectId, r.role])),
   };
 }
