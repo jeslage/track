@@ -6,7 +6,7 @@ import { join } from "node:path";
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { clients, entries, getDb, projects } = await import("@track/db");
 const { LOCAL_ACTOR, ownerActor, PERMISSIONS, can, requireExplicitActors } = await import("../src/actor");
-const { assignProject, unassignProject } = await import("../src/assignments");
+const { assignClient, assignProject, unassignClient, unassignProject } = await import("../src/assignments");
 const { addClient, createClient, removeClient, updateClient } = await import("../src/clients");
 const { addEntry, deleteEntry, finishEntry, restoreEntry, startEntry, stopEntry, switchEntry, updateEntry } =
   await import("../src/entries");
@@ -22,6 +22,8 @@ const actorWith = (...permissions: Permission[]): Actor => ({
   permissions: new Set(permissions),
   assigned: "all",
   led: new Set(),
+  assignedClients: new Set(),
+  ledClients: new Set(),
 });
 const nobody = actorWith();
 
@@ -60,6 +62,8 @@ const mutations: [name: string, needs: Permission[], run: (actor: Actor) => unkn
   ["mergeProjects", ["project:update", "project:delete"], (a) => mergeProjects(project.id, other.id, a)],
   ["assignProject", ["project:assign"], (a) => assignProject(project.id, "u1", "member", a)],
   ["unassignProject", ["project:assign"], (a) => unassignProject(project.id, "u1", a)],
+  ["assignClient", ["project:assign"], (a) => assignClient(client.id, "u1", "member", a)],
+  ["unassignClient", ["project:assign"], (a) => unassignClient(client.id, "u1", a)],
 ];
 
 test("without the permission every mutation is refused with a TrackError and writes nothing", () => {
@@ -88,6 +92,7 @@ test("the matrix covers every permission", () => {
     "member:manage",
     "org:manage",
     "org:update", // the organization's time zone lives in @track/auth, tested there
+    "project:create-in-client", // scoped to a client: the permission by client matrix in client-members.test.ts
   ];
   const used = new Set([...mutations.flatMap(([, needs]) => needs), ...unbuilt]);
   expect([...used].sort()).toEqual((Object.keys(PERMISSIONS) as Permission[]).sort());

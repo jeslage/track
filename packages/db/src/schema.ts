@@ -318,6 +318,30 @@ export const projectMembers = sqliteTable(
   (t) => [uniqueIndex("project_members_pk").on(t.projectId, t.userId), index("project_members_user_idx").on(t.userId)],
 );
 
+/**
+ * Who works for a client (`member`: sees and tracks on all its projects, including future ones) or leads it (`lead`:
+ * also creates projects under it, and edits, assigns and reads everyone's entries on all of them). Server-side only,
+ * like `project_members`. A person reaches the union of both tables.
+ */
+export const clientMembers = sqliteTable(
+  "client_members",
+  {
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["lead", "member"] })
+      .notNull()
+      .default("member"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("client_members_pk").on(t.clientId, t.userId), index("client_members_user_idx").on(t.userId)],
+);
+
 export const userRelations = relations(user, ({ many }) => ({ sessions: many(session), accounts: many(account) }));
 export const sessionRelations = relations(session, ({ one }) => ({
   user: one(user, { fields: [session.userId], references: [user.id] }),

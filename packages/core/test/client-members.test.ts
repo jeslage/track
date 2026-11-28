@@ -1,0 +1,222 @@
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
+const { clientMembers, entries, getDb, member, organization, projectMembers, projects, user } = await import(
+  "@track/db"
+);
+const { eq } = await import("drizzle-orm");
+const { assignClient, assignProject, clientTeam, unassignClient } = await import("../src/assignments");
+const { can, canCreateProject } = await import("../src/actor");
+const { permissionsForRole } = await import("../src/roles");
+const { pullChanges, pushCatalog } = await import("../src/sync-server");
+const { coreActorOf } = await import("../src/sync-server");
+const { createClient, listClients } = await import("../src/clients");
+const { createProject, updateProject } = await import("../src/projects");
+const { insertRow, useSyncRole } = await import("../src/store");
+type SyncActor = import("@track/sync").SyncActor;
+type ProjectRow = import("@track/sync").ProjectRow;
+type Role = import("../src/pure").Role;
+
+const ORG = "org-cm";
+useSyncRole({ kind: "server", userId: "owner", orgId: ORG });
+afterAll(() => useSyncRole({ kind: "client" }));
+
+const db = getDb();
+db.insert(organization).values({ id: ORG, name: "track", slug: "track", createdAt: new Date() }).run();
+const people: Record<string, Role> = {
+  owner: "owner",
+  pat: "project_owner",
+  lea: "member",
+  ann: "member",
+  bob: "member",
+};
+for (const [id, role] of Object.entries(people)) {
+  db.insert(user)
+    .values({ id, name: id, email: `${id}@x.io`, createdAt: new Date(), updatedAt: new Date() })
+    .run();
+  db.insert(member)
+    .values({ id: `m-${id}`, organizationId: ORG, userId: id, role, createdAt: new Date() })
+    .run();
+}
+
+/** What the server resolves per request (the auth package does the same with `actorFor`). */
+function sync(id: string): SyncActor {
+  const role = people[id] as Role;
+  const rows = db.select().from(projectMembers).where(eq(projectMembers.userId, id)).all();
+  const crows = db.select().from(clientMembers).where(eq(clientMembers.userId, id)).all();
+  const ledClients = crows.filter((r) => r.role === "lead").map((r) => r.clientId);
+  const via = db
+    .select()
+    .from(projects)
+    .all()
+    .filter((p) => p.clientId && crows.some((r) => r.clientId === p.clientId));
+  return {
+    userId: id,
+    orgId: ORG,
+    role,
+    scope: {
+      permissions: [...permissionsForRole(role)],
+      projects:
+        role === "owner" || role === "admin" ? "all" : [...rows.map((r) => r.projectId), ...via.map((p) => p.id)],
+      led: [
+        ...rows.filter((r) => r.role === "lead").map((r) => r.projectId),
+        ...via.filter((p) => p.clientId && ledClients.includes(p.clientId)).map((p) => p.id),
+      ],
+      clients: crows.map((r) => r.clientId),
+      ledClients,
+    },
+  };
+}
+const act = (id: string) => coreActorOf(sync(id));
+const owner = act("owner");
+const pull = (id: string, since = 0) => pullChanges(sync(id), since, 500);
+const names = (r: ReturnType<typeof pull>) =>
+  r.changes.map((c) =>
+    c.table === "entry" ? `entry:${c.row.projectId}` : `${c.table}:${(c.row as { name: string }).name}`,
+  );
+
+const A = createClient({ name: "Alpha", code: "AL" }, owner);
+const B = createClient({ name: "Beta", code: "BE" }, owner);
+const a1 = createProject({ name: "A one", clientId: A.id }, owner);
+const b1 = createProject({ name: "B one", clientId: B.id }, owner);
+
+test("the reported case: a project owner who is only a member of projects of two clients can't create under them", () => {
+  assignProject(a1.id, "pat", "member", owner);
+  assignProject(b1.id, "pat", "member", owner);
+  expect(() => createProject({ name: "Sneaky A", clientId: A.id }, act("pat"))).toThrow(
+    /only create projects for clients you lead/,
+  );
+  expect(() => createProject({ name: "Sneaky B", clientId: B.id }, act("pat"))).toThrow(/clients you lead/);
+  expect(() => createProject({ name: "Sneaky internal" }, act("pat"))).toThrow(/clients you lead/);
+
+  // leading the client opens that client, and only that one
+  assignClient(A.id, "pat", "lead", owner);
+  const made = createProject({ name: "Legit A", clientId: A.id }, act("pat"));
+  expect(made.clientId).toBe(A.id);
+  expect(() => createProject({ name: "Still B", clientId: B.id }, act("pat"))).toThrow(/clients you lead/);
+  expect(() => createProject({ name: "Still internal" }, act("pat"))).toThrow(/clients you lead/);
+});
+
+test("canCreateProject: org-wide right, or lead of that client with the scoped right; membership alone is nothing", () => {
+  expect(canCreateProject(act("owner"), B.id)).toBe(true);
+  expect(canCreateProject(act("owner"), null)).toBe(true);
+  expect(canCreateProject(act("pat"), A.id)).toBe(true);
+  expect(canCreateProject(act("pat"), B.id)).toBe(false);
+  // a plain member who leads a client still lacks the scoped permission: leading never adds a kind of right
+  assignClient(A.id, "lea", "lead", owner);
+  expect(canCreateProject(act("lea"), A.id)).toBe(false);
+  expect(() => createProject({ name: "Lea's", clientId: A.id }, act("lea"))).toThrow(/permission/);
+  unassignClient(A.id, "lea", owner);
+});
+
+test("moving a project under another client needs the right to create there", () => {
+  const mine = createProject({ name: "Pat moves", clientId: A.id }, act("pat"));
+  expect(() => updateProject(mine.id, { clientId: B.id }, act("pat"))).toThrow(/clients you lead/);
+  expect(() => updateProject(mine.id, { clientId: null }, act("pat"))).toThrow(/clients you lead/);
+  assignClient(B.id, "pat", "lead", owner);
+  expect(updateProject(mine.id, { clientId: B.id }, act("pat")).clientId).toBe(B.id);
+  unassignClient(B.id, "pat", owner);
+});
+
+test("a client member sees every project of the client, later ones too; a project-only member sees just theirs", () => {
+  assignClient(A.id, "ann", "member", owner);
+  assignProject(b1.id, "bob", "member", owner);
+  const later = createProject({ name: "A later", clientId: A.id }, owner);
+  const b2 = createProject({ name: "B two", clientId: B.id }, owner);
+
+  const ids = (id: string) =>
+    new Set(
+      pull(id)
+        .changes.filter((c) => c.table === "project")
+        .map((c) => c.row.id),
+    );
+  expect(ids("ann").has(a1.id) && ids("ann").has(later.id)).toBe(true);
+  expect(ids("ann").has(b1.id)).toBe(false);
+  expect(ids("bob").has(b1.id)).toBe(true);
+  expect(ids("bob").has(b2.id)).toBe(false);
+  expect(listClients(act("ann")).map((c) => c.name)).toEqual(["Alpha"]);
+  expect(listClients(act("bob")).map((c) => c.name)).toEqual(["Beta"]);
+});
+
+test("a client lead edits, assigns and reads everyone's entries on every project of the client; a member doesn't", () => {
+  const later = db.select().from(projects).where(eq(projects.name, "A later")).get() as { id: string };
+  const pat = act("pat");
+  const ann = act("ann");
+  for (const permission of ["project:update", "project:assign", "entry:read-all"] as const) {
+    expect(can(pat, permission, { projectId: later.id }), `pat ${permission}`).toBe(true);
+    expect(can(ann, permission, { projectId: later.id }), `ann ${permission}`).toBe(false);
+  }
+  // the lead's reach stops at the client
+  expect(can(pat, "project:update", { projectId: b1.id })).toBe(false);
+  expect(can(pat, "project:assign", { clientId: A.id })).toBe(true);
+  expect(can(pat, "project:assign", { clientId: B.id })).toBe(false);
+});
+
+test("assigning a client sends it, its projects and the person's entries again, though the cursor is past them", () => {
+  const C = createClient({ name: "Gamma", code: "GA" }, owner);
+  const c1 = createProject({ name: "G one", clientId: C.id }, owner);
+  insertRow(
+    entries,
+    { projectId: c1.id, startedAt: "2026-01-01T09:00:00Z", endedAt: "2026-01-01T10:00:00Z", userId: "bob" },
+    undefined,
+    owner,
+  );
+  const seen = pull("owner").nextSince;
+  expect(names(pull("bob", seen))).toEqual([]);
+  assignClient(C.id, "bob", "member", owner);
+  expect(names(pull("bob", seen)).sort()).toEqual(["client:Gamma", `entry:${c1.id}`, "project:G one"].sort());
+  // a client with no projects yet is sent too
+  const empty = createClient({ name: "Empty", code: "EM" }, owner);
+  const seen2 = pull("owner").nextSince;
+  assignClient(empty.id, "bob", "member", owner);
+  expect(names(pull("bob", seen2))).toEqual(["client:Empty"]);
+});
+
+test("unassigning stops access to the client's projects but keeps what was tracked", () => {
+  const before = db.select().from(entries).all().length;
+  unassignClient(A.id, "ann", owner);
+  expect(clientTeam(A.id).map((t) => t.userId)).not.toContain("ann");
+  expect(pull("ann").changes).toEqual([]);
+  expect(db.select().from(entries).all().length).toBe(before);
+});
+
+test("the catalog: creating under a client you don't lead is refused, under one you lead is accepted", () => {
+  const row = (name: string, clientId: string | null): ProjectRow => ({
+    id: `w-${name}`,
+    clientId,
+    name,
+    number: 0,
+    slug: null,
+    color: null,
+    tags: [],
+    archived: null,
+    plannedMinutes: null,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+    deletedAt: null,
+    orgId: null,
+    serverSeq: null,
+  });
+  const refused = pushCatalog(sync("pat"), { clients: [], projects: [row("Cat B", B.id), row("Cat none", null)] });
+  expect(refused.projects).toEqual([]);
+  expect(refused.rejected?.map((r) => r.reason)).toEqual(["forbidden", "forbidden"]);
+  const ok = pushCatalog(sync("pat"), { clients: [], projects: [row("Cat A", A.id)] });
+  expect(ok.rejected).toEqual([]);
+  expect(ok.projects.map((p) => p.row.name)).toEqual(["Cat A"]);
+});
+
+test("leading a client only is enough to add members, not leads; the lead of a client stays an admin's decision", () => {
+  const pat = act("pat");
+  assignClient(A.id, "ann", "member", pat);
+  expect(() => assignClient(A.id, "bob", "lead", pat)).toThrow(/owner or admin/);
+  expect(() => assignClient(B.id, "bob", "member", pat)).toThrow(/permission/);
+  expect(() => assignClient(A.id, "ghost", "member", pat)).toThrow(/isn't a member/);
+  assignClient(A.id, "lea", "lead", owner);
+  expect(() => unassignClient(A.id, "lea", pat)).toThrow(/owner or admin/);
+  expect(() => assignClient(A.id, "lea", "member", pat)).toThrow(/owner or admin/);
+  unassignClient(A.id, "lea", owner);
+  unassignClient(A.id, "ann", pat);
+});

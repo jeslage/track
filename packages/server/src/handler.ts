@@ -51,6 +51,8 @@ export function sessionAuthenticator(
         permissions: [...actor.permissions],
         projects: actor.assigned === "all" ? "all" : [...actor.assigned],
         led: [...actor.led],
+        clients: [...actor.assignedClients],
+        ledClients: [...actor.ledClients],
       },
     };
   };

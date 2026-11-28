@@ -8,13 +8,24 @@ import {
   listMembers,
   removeMember,
 } from "@track/auth";
-import { assignProject, projectTeam, type Role, TrackError, unassignProject } from "@track/core";
+import {
+  assignClient,
+  assignProject,
+  clientTeam,
+  projectTeam,
+  type Role,
+  TrackError,
+  unassignClient,
+  unassignProject,
+} from "@track/core";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { type MailOutcome, mailInvitation } from "@/lib/invitation-mail";
 import {
+  type AssignClientInput,
   type AssignInput,
+  assignClientInput,
   assignInput,
   type ChangeRoleInput,
   changeRoleInput,
@@ -22,7 +33,9 @@ import {
   invitationIdInput,
   inviteForm,
   memberIdInput,
+  type UnassignClientInput,
   type UnassignInput,
+  unassignClientInput,
   unassignInput,
 } from "@/lib/schemas";
 
@@ -101,5 +114,22 @@ export async function unassignProjectAction(input: UnassignInput): Promise<Actio
     const lead = projectTeam(v.projectId, actor).find((t) => t.userId === v.userId)?.role === "lead";
     unassignProject(v.projectId, v.userId, actor);
     return { message: `${nameOf(v.userId)} is off the project${lead ? " (they were its lead)" : ""}` };
+  });
+}
+
+export async function assignClientAction(input: AssignClientInput): Promise<ActionResult<Done>> {
+  return runAction(assignClientInput, input, (v, actor) => {
+    needAccounts();
+    assignClient(v.clientId, v.userId, v.role, actor);
+    return { message: `${nameOf(v.userId)} ${v.role === "lead" ? "leads" : "works for"} the client` };
+  });
+}
+
+export async function unassignClientAction(input: UnassignClientInput): Promise<ActionResult<Done>> {
+  return runAction(unassignClientInput, input, (v, actor) => {
+    needAccounts();
+    const lead = clientTeam(v.clientId, actor).find((t) => t.userId === v.userId)?.role === "lead";
+    unassignClient(v.clientId, v.userId, actor);
+    return { message: `${nameOf(v.userId)} is off the client${lead ? " (they were its lead)" : ""}` };
   });
 }

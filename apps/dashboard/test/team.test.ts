@@ -70,6 +70,12 @@ core.assignProject(site.id, "ann", "member", asOwner);
 core.assignProject(site.id, "bob", "member", asOwner);
 core.assignProject(app.id, "bob", "member", asOwner);
 core.assignProject(site.id, "pat", "lead", asOwner);
+// pat leads this client (so may create projects under it); the other client has a project pat is only a member of
+const patCo = core.createClient({ name: "Pat Co", code: "PC" }, asOwner);
+core.assignClient(patCo.id, "pat", "lead", asOwner);
+const other = core.createClient({ name: "Other Co", code: "OC" }, asOwner);
+const otherProject = core.createProject({ name: "Other one", clientId: other.id }, asOwner);
+core.assignProject(otherProject.id, "pat", "member", asOwner);
 
 const hourAgo = () => new Date(Date.now() - 3_600_000);
 const ann = as("ann");
@@ -85,7 +91,7 @@ const bobsEntry = core.addEntry(
 test("pickers and reads list only what the person is assigned to and has tracked", () => {
   expect(data.getTrackableProjects(as("ann")).map((p) => p.name)).toEqual(["Site"]);
   expect(data.getTrackableProjects(as("bob")).map((p) => p.name)).toEqual(["App", "Site"]);
-  expect(data.getTrackableProjects(as("owner")).map((p) => p.name)).toEqual(["App", "Site"]);
+  expect(data.getTrackableProjects(as("owner")).map((p) => p.name)).toEqual(["App", "Other one", "Site"]);
   expect(data.getRecentProjects(as("ann")).map((p) => p.name)).toEqual(["Site"]);
   expect(data.getEntries(as("ann")).map((e) => e.id)).toEqual([annsEntry.id]);
   expect(data.getMergeTargets(as("ann")).map((t) => t.name)).toEqual(["Site"]);
@@ -140,7 +146,8 @@ test("capabilities and the per-project flags follow the role", () => {
   expect(data.getCapabilities(as("owner"))).toMatchObject({ canInvite: true, canManageMembers: true, seesTeam: true });
   expect(data.getCapabilities(as("adam"))).toMatchObject({ canInvite: true, canManageMembers: false, seesTeam: true });
   expect(data.getCapabilities(as("pat"))).toMatchObject({
-    canCreateProject: true,
+    canCreateProject: false, // not organization-wide: only under clients they lead
+    createInClients: [patCo.id],
     canManageClients: false,
     seesTeam: true,
   });
@@ -204,9 +211,59 @@ test("assigning people: a lead on their project, not a member, and the team view
   expect(data.getTrackableProjects(as("ann")).map((p) => p.name)).toEqual(["Site"]);
 });
 
+test("a project owner creates projects only for clients they lead, not for ones they merely work on", async () => {
+  as("pat");
+  const create = (name: string, client: string) =>
+    projectsActions.createProjectAction({ name, client, tags: "", planned: "" });
+  expect(failed(await create("Sneaky other", other.id))).toMatch(/clients you lead/);
+  expect(failed(await create("Sneaky internal", ""))).toMatch(/clients you lead/);
+  expect(data.getClientChoices(as("pat")).map((c) => [c.name, c.canCreate])).toEqual([
+    ["Other Co", false],
+    ["Pat Co", true],
+  ]);
+  const tree = data.getClientTree(as("pat"));
+  expect(tree.map((c) => [c.name, c.canCreateProject, c.canAssign])).toEqual([
+    ["Other Co", false, false],
+    ["Pat Co", true, true],
+    ["No client", false, false],
+  ]);
+});
+
+test("client team: a lead adds members, not leads; a member of the client sees all its projects", async () => {
+  as("pat");
+  expect(ok(await members.assignClientAction({ clientId: patCo.id, userId: "ann", role: "member" })).message).toMatch(
+    /works for the client/,
+  );
+  expect(failed(await members.assignClientAction({ clientId: patCo.id, userId: "bob", role: "lead" }))).toMatch(
+    /owner or admin/,
+  );
+  expect(failed(await members.assignClientAction({ clientId: other.id, userId: "bob", role: "member" }))).toMatch(
+    /permission|doesn't exist/,
+  );
+  expect(membersView.getClientTeamView(as("pat"), patCo.id)).toMatchObject({ canMakeLeads: false });
+  expect(membersView.getClientTeamView(as("ann"), patCo.id)).toBeUndefined();
+  expect(membersView.getClientTeamView(as("owner"), patCo.id)).toMatchObject({ canMakeLeads: true });
+  // a project made later under the client shows up for ann, and the project's team shows her "via client"
+  as("pat");
+  const later = ok(
+    await projectsActions.createProjectAction({ name: "Pat later", client: patCo.id, tags: "", planned: "" }),
+  );
+  expect(data.getProjects(as("ann")).some((p) => p.key === later.key)).toBe(true);
+  const view = membersView.getProjectTeamView(
+    as("pat"),
+    data.getProjects(as("pat")).find((p) => p.key === later.key)?.id as string,
+  );
+  expect(view?.viaClient?.map((t) => t.name)).toContain("ann");
+  expect(view?.candidates.map((c) => c.name)).not.toContain("ann");
+  ok(await members.unassignClientAction({ clientId: patCo.id, userId: "ann" }));
+  expect(data.getProjects(as("ann")).some((p) => p.key === later.key)).toBe(false);
+});
+
 test("a project owner who creates a project leads it, and sees it at once", async () => {
   as("pat");
-  const { key } = ok(await projectsActions.createProjectAction({ name: "Pat's", client: "", tags: "", planned: "" }));
+  const { key } = ok(
+    await projectsActions.createProjectAction({ name: "Pat's", client: patCo.id, tags: "", planned: "" }),
+  );
   const mine = data.getProjects(as("pat")).find((p) => p.key === key);
   expect([mine?.canEdit, mine?.canAssign, mine?.canDelete]).toEqual([true, true, false]);
   expect(data.getProjects(as("ann")).some((p) => p.key === key)).toBe(false);

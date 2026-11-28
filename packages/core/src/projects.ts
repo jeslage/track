@@ -1,6 +1,6 @@
 import { type Client, clients, entries, getDb, type Project, projectMembers, projectPaths, projects } from "@track/db";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
-import { type Actor, assertCan } from "./actor";
+import { type Actor, assertCan, assertCanCreateProject } from "./actor";
 import { redeliver } from "./assignments";
 import { normalizeTags, TrackError } from "./errors";
 import { entryScope, orgWide, projectScope } from "./scope";
@@ -161,7 +161,7 @@ export function createProject(
   },
   actor?: Actor,
 ): Project {
-  const who = assertCan(actor, "project:create");
+  const who = assertCanCreateProject(actor, input.clientId);
   const name = checkedProjectName(input.name, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   if (input.clientId) assertClientExists(input.clientId, who);
@@ -203,6 +203,8 @@ export function updateProject(
   const moved =
     set.clientId !== undefined &&
     set.clientId !== db.select().from(projects).where(eq(projects.id, id)).get()?.clientId;
+  // A project can only be moved where its mover could have created it.
+  if (moved) assertCanCreateProject(who, set.clientId);
   const values = moved
     ? { ...set, number: nextProjectNumber(set.clientId ?? null, who.userId !== null ? who.orgId : null) }
     : set;

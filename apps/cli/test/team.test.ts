@@ -213,8 +213,23 @@ test("assigning delivers the project to the member's device, and they can track 
   expect(ownersSync.json.pulled.applied).toBe(0);
 });
 
-test("a project owner creates a project, which they then lead", async () => {
-  const added = await P("project", "add", "Pats", "--no-link", "-y");
+test("a project owner creates projects only for clients they lead, and leads what they create", async () => {
+  // not for a client they only work on, nor without one
+  const acme = core.listClients(ownerActor).find((c) => c.code === "AC") as { id: string };
+  const patId = auth.listMembers().find((m) => m.email === "pat@x.io")?.userId as string;
+  core.assignProject(other.id, patId, "member", ownerActor);
+  expect((await P("sync", "--json")).code).toBe(0);
+  const viaMembership = await P("project", "add", "Sneaky", "-c", "Acme", "--no-link", "-y");
+  expect(viaMembership.code).toBe(1);
+  expect(viaMembership.out).toContain("clients you lead");
+  const clientless = await P("project", "add", "Sneaky", "--no-link", "-y");
+  expect(clientless.code).toBe(1);
+  expect(clientless.out).toContain("clients you lead");
+
+  // once an admin makes them lead of the client, the device learns it on its next sync
+  core.assignClient(acme.id, patId, "lead", ownerActor);
+  expect((await P("sync", "--json")).code).toBe(0);
+  const added = await P("project", "add", "Pats", "-c", "Acme", "--no-link", "-y");
   expect(added.code).toBe(0);
   expect((await P("sync", "--json")).code).toBe(0);
   const serverProject = core.listProjects(true).find((p) => p.name === "Pats");

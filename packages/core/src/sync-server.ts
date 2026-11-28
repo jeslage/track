@@ -17,7 +17,7 @@ import {
 } from "@track/sync";
 import { and, asc, eq, gt, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import { type Actor, can, PERMISSIONS, type Permission } from "./actor";
+import { type Actor, can, canCreateProject, PERMISSIONS, type Permission } from "./actor";
 import { suggestClientCode } from "./clients";
 import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
@@ -62,14 +62,28 @@ export function coreActorOf(actor: SyncActor): Actor {
     permissions: new Set((s ? s.permissions.filter((p) => known.has(p)) : [...known]) as Permission[]),
     assigned: !s || s.projects === "all" ? "all" : new Set(s.projects),
     led: new Set(s?.led ?? []),
+    assignedClients: new Set(s?.clients ?? []),
+    ledClients: new Set(s?.ledClients ?? []),
   };
 }
 
 /** What a member's device is told about itself (`/me`): its role's permissions and the projects it can work on. */
-export function scopeSummary(actor: SyncActor): { permissions: string[]; projects: string[] | null; led: string[] } {
+export function scopeSummary(actor: SyncActor): {
+  permissions: string[];
+  projects: string[] | null;
+  led: string[];
+  clients: string[];
+  ledClients: string[];
+} {
   const who = coreActorOf(actor);
   const ids = visibleProjectIds(who);
-  return { permissions: [...who.permissions], projects: ids === "all" ? null : [...ids], led: [...who.led] };
+  return {
+    permissions: [...who.permissions],
+    projects: ids === "all" ? null : [...ids],
+    led: [...who.led],
+    clients: [...who.assignedClients],
+    ledClients: [...who.ledClients],
+  };
 }
 
 /** Rows of the actor's organization (a single-user server has none: NULL matches NULL). */
@@ -89,15 +103,16 @@ export function pullChanges(actor: SyncActor, since: number, limit: number): Pul
   const visibleClients =
     visible === "all"
       ? "all"
-      : new Set(
-          db
+      : new Set([
+          ...who.assignedClients,
+          ...db
             .select({ id: projects.clientId })
             .from(projects)
             .where(projectScope(who))
             .all()
             .map((r) => r.id)
             .filter((id): id is string => id !== null),
-        );
+        ]);
   // Each table over-fetches by one, which is enough to know whether there is more, and keeps the merged order exact.
   const take = limit + 1;
   const rows = {
@@ -271,7 +286,9 @@ export function pushCatalog(
     const names = new Set(serverClients.map((c) => c.name));
     const rejected: CatalogRejection[] = [];
     const seesClient = (id: string) =>
-      visible === "all" || serverProjects.some((p) => p.clientId === id && seesProject(p.id));
+      visible === "all" ||
+      who.assignedClients.has(id) ||
+      serverProjects.some((p) => p.clientId === id && seesProject(p.id));
     const clientExists = (id: string) =>
       tx
         .select({ id: clients.id })
@@ -297,7 +314,7 @@ export function pushCatalog(
     for (const { local, action, clientId } of plan.projects) {
       const stored = serverProjects.find((p) => p.id === action.serverId);
       let allowed: boolean;
-      if (!stored || action.kind === "create") allowed = can(who, "project:create");
+      if (!stored || action.kind === "create") allowed = canCreateProject(who, clientId);
       else if (action.kind === "match" || !newer(local, stored)) allowed = seesProject(stored.id);
       else {
         const deleting = local.deletedAt !== null && stored.deletedAt === null;
@@ -306,6 +323,7 @@ export function pushCatalog(
         allowed =
           seesProject(stored.id) &&
           can(who, "project:update", { projectId: stored.id }) &&
+          (clientId === stored.clientId || canCreateProject(who, clientId)) && // moving under a client is creating there
           (!deleting || can(who, "project:delete")) &&
           (!restoring || can(who, "project:delete")) && // bringing back a deleted project is as big as deleting it
           // names are unique across the organization, as in `updateProject`

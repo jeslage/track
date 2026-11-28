@@ -11,6 +11,7 @@ import { state } from "./state";
 export const PERMISSIONS = {
   "entry:track": "track time",
   "project:create": "create projects",
+  "project:create-in-client": "create projects for clients you lead",
   "project:update": "edit projects",
   "project:delete": "delete projects",
   "client:manage": "manage clients",
@@ -33,6 +34,10 @@ export type Actor = {
   assigned: ReadonlySet<string> | "all";
   /** Projects this actor leads: there it may edit the project, assign people and see everyone's entries. */
   led: ReadonlySet<string>;
+  /** Clients this actor works for (member or lead): all their projects are in `assigned`. */
+  assignedClients: ReadonlySet<string>;
+  /** Clients this actor leads: it may create projects under them, and leads every project of them (`led`). */
+  ledClients: ReadonlySet<string>;
 };
 
 /** The person at their own terminal or dashboard, with their own database: may do everything. */
@@ -42,6 +47,8 @@ export const LOCAL_ACTOR: Actor = {
   permissions: new Set(Object.keys(PERMISSIONS) as Permission[]),
   assigned: "all",
   led: new Set(),
+  assignedClients: new Set(),
+  ledClients: new Set(),
 };
 
 /** A signed-in owner of a server: all rights, and their own user id (an account, not "the local user"). */
@@ -51,6 +58,8 @@ export const ownerActor = (userId: string, orgId: string | null = null): Actor =
   permissions: LOCAL_ACTOR.permissions,
   assigned: "all",
   led: new Set(),
+  assignedClients: new Set(),
+  ledClients: new Set(),
 });
 
 /**
@@ -81,14 +90,41 @@ export function resolveActor(actor?: Actor): Actor {
 const LEAD_GRANTS: ReadonlySet<Permission> = new Set(["project:update", "project:assign", "entry:read-all"]);
 
 /** Whether the actor has the permission, org-wide or, for a project it leads, on that project. */
-export const can = (actor: Actor, permission: Permission, resource?: { projectId?: string }): boolean =>
+export const can = (
+  actor: Actor,
+  permission: Permission,
+  resource?: { projectId?: string; clientId?: string | null },
+): boolean =>
   actor.permissions.has(permission) ||
-  (!!resource?.projectId && LEAD_GRANTS.has(permission) && actor.led.has(resource.projectId));
+  (LEAD_GRANTS.has(permission) &&
+    ((!!resource?.projectId && actor.led.has(resource.projectId)) ||
+      (!!resource?.clientId && actor.ledClients.has(resource.clientId))));
 
 /** Throws a `TrackError` (shown to the user, like any rule) when the actor lacks the permission. Returns the actor. */
-export function assertCan(actor: Actor | undefined, permission: Permission, resource?: { projectId?: string }): Actor {
+export function assertCan(
+  actor: Actor | undefined,
+  permission: Permission,
+  resource?: { projectId?: string; clientId?: string | null },
+): Actor {
   const resolved = resolveActor(actor);
   if (!can(resolved, permission, resource))
     throw new TrackError(`You don't have permission to ${PERMISSIONS[permission]}.`);
   return resolved;
+}
+
+/**
+ * Whether the actor may create a project under the client (or under none): the organization-wide right, or the
+ * client-scoped one for a client it leads. Only being assigned to a project of the client doesn't count.
+ */
+export const canCreateProject = (actor: Actor, clientId?: string | null): boolean =>
+  actor.permissions.has("project:create") ||
+  (!!clientId && actor.permissions.has("project:create-in-client") && actor.ledClients.has(clientId));
+
+/** Throws a `TrackError` unless `canCreateProject`. The same answer for a client the actor can't see. */
+export function assertCanCreateProject(actor: Actor | undefined, clientId?: string | null): Actor {
+  const resolved = resolveActor(actor);
+  if (canCreateProject(resolved, clientId)) return resolved;
+  if (resolved.permissions.has("project:create-in-client"))
+    throw new TrackError("You can only create projects for clients you lead.");
+  throw new TrackError(`You don't have permission to ${PERMISSIONS["project:create"]}.`);
 }

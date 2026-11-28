@@ -14,7 +14,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: everything,
   // Everything except what only the owner does: manage members and the organization (inviting is allowed).
   admin: everything.filter((p) => p !== "member:manage" && p !== "org:manage"),
-  project_owner: ["entry:track", "project:create"],
+  project_owner: ["entry:track", "project:create-in-client"],
   member: ["entry:track"],
 };
 

@@ -1,6 +1,9 @@
 import { log, select, text } from "@clack/prompts";
 import {
   addClient,
+  assertCanCreateProject,
+  can,
+  canCreateProject,
   createProject,
   type Detected,
   getProject,
@@ -9,6 +12,7 @@ import {
   type ProjectWithClient,
   prettyName,
   projectLabel,
+  resolveActor,
   suggestClientCode,
   suggestClientColor,
   toTilde,
@@ -55,7 +59,13 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
 
   // 2./3. client
   let clientId: string | undefined;
-  const clients = listClients();
+  // Only what this person may create under: a project owner's device lists the clients they lead (no "no client").
+  const me = resolveActor();
+  const clients = listClients().filter((c) => canCreateProject(me, c.id));
+  const mayHaveNoClient = canCreateProject(me, null);
+  const mayAddClient = can(me, "client:manage");
+  if (!flags.client && !clients.length && !mayHaveNoClient && !mayAddClient)
+    orFail(() => assertCanCreateProject(me, null)); // says why: no right at all, or no client they lead yet
   if (flags.client) clientId = orFail(() => addClient(flags.client as string)).id;
   else if (interactive) {
     const picked = guard(
@@ -63,10 +73,10 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
         message: "Client",
         options: [
           ...clients.map((c) => ({ value: c.id, label: `${clientDot(c.color)} ${c.name}`, hint: c.code ?? undefined })),
-          { value: NEW_CLIENT, label: "Add new client…" },
-          { value: NO_CLIENT, label: "No client", hint: "internal / personal" },
+          ...(mayAddClient ? [{ value: NEW_CLIENT, label: "Add new client…" }] : []),
+          ...(mayHaveNoClient ? [{ value: NO_CLIENT, label: "No client", hint: "internal / personal" }] : []),
         ],
-        initialValue: clients.length ? clients[0]!.id : NO_CLIENT,
+        initialValue: clients.length ? clients[0]!.id : mayHaveNoClient ? NO_CLIENT : NEW_CLIENT,
       }),
     );
     if (picked === NEW_CLIENT) {

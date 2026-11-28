@@ -72,7 +72,14 @@ export const offlineUntil = (): Date | undefined => {
 };
 
 /** What the server last said this person may do, kept so commands can check it offline. */
-type LinkScope = { role: string | null; permissions: string[]; projects: string[] | null; led: string[] };
+type LinkScope = {
+  role: string | null;
+  permissions: string[];
+  projects: string[] | null;
+  led: string[];
+  clients?: string[];
+  ledClients?: string[];
+};
 
 /**
  * The actor of a device linked to a team server: the permissions and projects the server last reported. Undefined when
@@ -89,6 +96,8 @@ export function linkActor(): Actor | undefined {
     permissions: new Set(scope.permissions.filter((p) => known.has(p)) as Permission[]),
     assigned: scope.projects === null ? "all" : new Set(scope.projects),
     led: new Set(scope.led),
+    assignedClients: new Set(scope.clients ?? []),
+    ledClients: new Set(scope.ledClients ?? []),
   };
 }
 
@@ -240,6 +249,8 @@ export async function syncNow(options: {
           permissions: me.permissions,
           projects: me.projects ?? null,
           led: me.led ?? [],
+          clients: me.clients ?? [],
+          ledClients: me.ledClients ?? [],
         } satisfies LinkScope),
       );
     else deleteMeta(KEYS.scope);

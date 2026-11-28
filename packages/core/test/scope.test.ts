@@ -34,7 +34,15 @@ const person = (
   permissions: Permission[],
   assigned: Actor["assigned"] = "all",
   led: string[] = [],
-): Actor => ({ userId, orgId, permissions: new Set(permissions), assigned, led: new Set(led) });
+): Actor => ({
+  userId,
+  orgId,
+  permissions: new Set(permissions),
+  assigned,
+  led: new Set(led),
+  assignedClients: new Set(),
+  ledClients: new Set(),
+});
 
 const admin = person("admin", "o1", all);
 const hourAgo = () => new Date(Date.now() - 3_600_000);
