@@ -8,13 +8,15 @@ const { clientMembers, entries, getDb, member, organization, projectMembers, pro
   "@track/db"
 );
 const { eq } = await import("drizzle-orm");
-const { assignClient, assignProject, clientTeam, unassignClient } = await import("../src/assignments");
+const { assignClient, assignProject, clientTeam, projectTeam, unassignClient, unassignProject } = await import(
+  "../src/assignments"
+);
 const { can, canCreateProject } = await import("../src/actor");
 const { permissionsForRole } = await import("../src/roles");
 const { pullChanges, pushCatalog } = await import("../src/sync-server");
 const { coreActorOf } = await import("../src/sync-server");
-const { createClient, listClients } = await import("../src/clients");
-const { createProject, updateProject } = await import("../src/projects");
+const { createClient, listClients, removeClient } = await import("../src/clients");
+const { createProject, mergeProjects, updateProject } = await import("../src/projects");
 const { insertRow, useSyncRole } = await import("../src/store");
 type SyncActor = import("@track/sync").SyncActor;
 type ProjectRow = import("@track/sync").ProjectRow;
@@ -218,4 +220,66 @@ test("leading a client only is enough to add members, not leads; the lead of a c
   expect(() => assignClient(A.id, "lea", "member", pat)).toThrow(/owner or admin/);
   unassignClient(A.id, "lea", owner);
   unassignClient(A.id, "ann", pat);
+});
+
+// ---- fixes from the code review ----
+
+test("a lead (of the client or the project) adds members to a project, but never makes or removes a lead", () => {
+  const D = createClient({ name: "Delta", code: "DE" }, owner);
+  const d1 = createProject({ name: "D one", clientId: D.id }, owner);
+  assignClient(D.id, "pat", "lead", owner); // pat leads every project of Delta through the client
+  const pat = act("pat");
+  assignProject(d1.id, "ann", "member", pat);
+  expect(() => assignProject(d1.id, "ann", "lead", pat)).toThrow(/owner or admin/);
+  assignProject(d1.id, "bob", "lead", owner);
+  expect(() => unassignProject(d1.id, "bob", pat)).toThrow(/owner or admin/);
+  expect(() => assignProject(d1.id, "bob", "member", pat)).toThrow(/owner or admin/); // demoting a lead
+  unassignProject(d1.id, "ann", pat); // members come and go
+  unassignProject(d1.id, "bob", owner);
+  expect(projectTeam(d1.id)).toEqual([]);
+});
+
+test("deleting a client keeps its people on its projects: their own rows, a client lead leads", () => {
+  const E = createClient({ name: "Epsilon", code: "EP" }, owner);
+  const e1 = createProject({ name: "E one", clientId: E.id }, owner);
+  const e2 = createProject({ name: "E two", clientId: E.id }, owner);
+  assignClient(E.id, "ann", "member", owner);
+  assignClient(E.id, "pat", "lead", owner);
+  assignProject(e2.id, "ann", "member", owner); // a direct row already there stays as it is
+  expect(act("ann").assigned).not.toBe("all");
+  removeClient(E.id, owner);
+
+  expect(clientTeam(E.id)).toEqual([]);
+  const rolesOn = (projectId: string) => Object.fromEntries(projectTeam(projectId).map((t) => [t.userId, t.role]));
+  expect(rolesOn(e1.id)).toEqual({ ann: "member", pat: "lead" });
+  expect(rolesOn(e2.id)).toEqual({ ann: "member", pat: "lead" });
+  // they still see the projects, now without a client
+  const seen = names(pull("ann")).filter((n) => n.startsWith("project:E "));
+  expect(seen.sort()).toEqual(["project:E one", "project:E two"]);
+});
+
+test("merging projects across clients keeps the time of people who reached the source through its client", () => {
+  const F = createClient({ name: "Zeta", code: "ZE" }, owner);
+  const G = createClient({ name: "Eta", code: "ET" }, owner);
+  const from = createProject({ name: "Zeta one", clientId: F.id }, owner);
+  const into = createProject({ name: "Eta one", clientId: G.id }, owner);
+  const same = createProject({ name: "Zeta two", clientId: F.id }, owner);
+  assignClient(F.id, "ann", "member", owner);
+  assignClient(F.id, "bob", "member", owner); // bob tracked nothing on `from`
+  insertRow(
+    entries,
+    { projectId: from.id, startedAt: "2026-01-02T09:00:00Z", endedAt: "2026-01-02T10:00:00Z", userId: "ann" },
+    undefined,
+    owner,
+  );
+  const seen = pull("owner").nextSince;
+  mergeProjects(from.id, into.id, owner);
+  expect(projectTeam(into.id)).toEqual([{ userId: "ann", role: "member" }]);
+  // ann's device is sent the project and her entry again, though the cursor is past them
+  expect(names(pull("ann", seen))).toContain(`entry:${into.id}`);
+  expect(act("ann").assigned).toContain(into.id);
+  // within one client nobody needs a row
+  const other = createProject({ name: "Zeta three", clientId: F.id }, owner);
+  mergeProjects(other.id, same.id, owner);
+  expect(projectTeam(same.id)).toEqual([]);
 });

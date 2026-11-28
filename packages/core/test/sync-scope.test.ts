@@ -284,7 +284,8 @@ test("assigning needs the right on that project, and a real member of the organi
       .map((t) => t.userId)
       .sort(),
   ).toEqual(["bob", "pat"]);
-  assignProject(mine.id, "bob", "lead", core("pat")); // and changes a role
+  expect(() => assignProject(mine.id, "bob", "lead", core("pat"))).toThrow(/owner or admin/); // not a lead
+  assignProject(mine.id, "bob", "lead", owner); // that is for an owner or admin
   expect(
     db
       .select()

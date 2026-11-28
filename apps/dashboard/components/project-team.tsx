@@ -33,7 +33,8 @@ type Kind = {
 
 const PROJECT: Kind = {
   noun: "project",
-  description: "Owners and admins reach every project. Everyone else needs to be on it, or on its client.",
+  description:
+    "Owners and admins reach every project. Everyone else needs to be on it, or on its client. A lead can add members; owners and admins make leads.",
   assign: (projectId, userId, role) => assignProjectAction({ projectId, userId, role }),
   unassign: (projectId, userId) => unassignProjectAction({ projectId, userId }),
 };
