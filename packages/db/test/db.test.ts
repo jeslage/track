@@ -332,3 +332,25 @@ test("a person is in an organization once, and a project has each person once", 
   db.insert(projectMembers).values({ projectId: p.id, userId: "u1", role: "lead" }).run();
   expect(() => db.insert(projectMembers).values({ projectId: p.id, userId: "u1" }).run()).toThrow();
 });
+
+test("the migration that dropped the project owner role turns those members and invitations into members", async () => {
+  const { migrations } = await import("../src/migrations.generated");
+  const { Database } = await import("bun:sqlite");
+  const step = migrations.find((m) => m.name.endsWith("drop_project_owner_role"));
+  expect(step).toBeDefined();
+  const raw = new Database(":memory:");
+  raw.run("CREATE TABLE member (id text, role text)");
+  raw.run("CREATE TABLE invitation (id text, role text)");
+  for (const [table, rows] of [
+    ["member", ["owner", "admin", "project_owner", "member"]],
+    ["invitation", ["project_owner", "admin"]],
+  ] as const)
+    rows.forEach((role, i) => {
+      raw.run(`INSERT INTO ${table} VALUES ('${i}', '${role}')`);
+    });
+  for (const statement of step?.statements ?? []) raw.run(statement);
+  const roles = (table: string) =>
+    (raw.query(`SELECT role FROM ${table} ORDER BY id`).all() as { role: string }[]).map((r) => r.role);
+  expect(roles("member")).toEqual(["owner", "admin", "member", "member"]);
+  expect(roles("invitation")).toEqual(["member", "admin"]);
+});

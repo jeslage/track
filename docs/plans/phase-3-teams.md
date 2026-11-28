@@ -35,7 +35,7 @@ Decided with you:
 | --- | --- |
 | owner | everything, including removing members and transferring ownership |
 | admin | everything except owner-only actions: manage members, all clients and projects, see all entries |
-| project owner | create projects **under clients they lead** (not just any client, see `permissions-rework.md`); on projects they lead (directly or through a led client): edit, assign people, see everyone's entries |
+| ~~project owner~~ (dropped, see `drop-project-owner.md`) | create projects **under clients they lead** (not just any client, see `permissions-rework.md`); on projects they lead (directly or through a led client): edit, assign people, see everyone's entries |
 | member | track time on projects they're assigned to; see their own entries |
 
 **Per-project role** (our own `project_members` table: project, user, `lead` or `member`). The person who creates a project becomes its lead automatically. Owners and admins don't need a row: they reach every project.

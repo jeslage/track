@@ -59,7 +59,7 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
 
   // 2./3. client
   let clientId: string | undefined;
-  // Only what this person may create under: a project owner's device lists the clients they lead (no "no client").
+  // Only what this person may create under: a member's device lists the clients they lead (no "no client").
   const me = resolveActor();
   const clients = listClients().filter((c) => canCreateProject(me, c.id));
   const mayHaveNoClient = canCreateProject(me, null);

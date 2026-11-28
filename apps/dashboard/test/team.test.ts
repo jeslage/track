@@ -50,7 +50,7 @@ auth.ensureOrganization("owner");
 const asOwner = auth.actorFor("owner") as Actor;
 for (const [id, role] of [
   ["adam", "admin"],
-  ["pat", "project_owner"],
+  ["pat", "member"],
   ["ann", "member"],
   ["bob", "member"],
 ] as const) {
@@ -182,8 +182,8 @@ test("members: who may invite, change roles and remove", async () => {
   expect(membersView.invitationForLink(id)).toBeUndefined();
 
   as("owner");
-  ok(await members.changeRoleAction({ userId: "bob", role: "project_owner" }));
-  expect(auth.membershipOf("bob")?.role).toBe("project_owner");
+  ok(await members.changeRoleAction({ userId: "bob", role: "member" }));
+  expect(auth.membershipOf("bob")?.role).toBe("member");
   expect(ok(await members.removeMemberAction({ userId: "bob" })).message).toBe("Removed bob");
   expect(auth.actorFor("bob")).toBeUndefined();
 });

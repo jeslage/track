@@ -11,7 +11,6 @@ import { state } from "./state";
 export const PERMISSIONS = {
   "entry:track": "track time",
   "project:create": "create projects",
-  "project:create-in-client": "create projects for clients you lead",
   "project:update": "edit projects",
   "project:delete": "delete projects",
   "client:manage": "manage clients",
@@ -117,14 +116,11 @@ export function assertCan(
  * client-scoped one for a client it leads. Only being assigned to a project of the client doesn't count.
  */
 export const canCreateProject = (actor: Actor, clientId?: string | null): boolean =>
-  actor.permissions.has("project:create") ||
-  (!!clientId && actor.permissions.has("project:create-in-client") && actor.ledClients.has(clientId));
+  actor.permissions.has("project:create") || (!!clientId && actor.ledClients.has(clientId));
 
 /** Throws a `TrackError` unless `canCreateProject`. The same answer for a client the actor can't see. */
 export function assertCanCreateProject(actor: Actor | undefined, clientId?: string | null): Actor {
   const resolved = resolveActor(actor);
   if (canCreateProject(resolved, clientId)) return resolved;
-  if (resolved.permissions.has("project:create-in-client"))
-    throw new TrackError("You can only create projects for clients you lead.");
-  throw new TrackError(`You don't have permission to ${PERMISSIONS["project:create"]}.`);
+  throw new TrackError(`You don't have permission to ${PERMISSIONS["project:create"]}, except for clients you lead.`);
 }

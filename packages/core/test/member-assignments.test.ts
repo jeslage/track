@@ -25,7 +25,7 @@ afterAll(() => useSyncRole({ kind: "client" }));
 
 const db = getDb();
 db.insert(organization).values({ id: ORG, name: "track", slug: "track", createdAt: new Date() }).run();
-const people: Record<string, Role> = { owner: "owner", adam: "admin", pat: "project_owner", ann: "member" };
+const people: Record<string, Role> = { owner: "owner", adam: "admin", pat: "member", ann: "member" };
 for (const [id, role] of Object.entries(people)) {
   db.insert(user)
     .values({ id, name: id, email: `${id}@x.io`, createdAt: new Date(), updatedAt: new Date() })

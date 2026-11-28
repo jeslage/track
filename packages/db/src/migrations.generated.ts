@@ -108,4 +108,11 @@ export const migrations: { name: string; statements: string[] }[] = [
       "CREATE INDEX `client_members_user_idx` ON `client_members` (`user_id`);",
     ],
   },
+  {
+    name: "0009_drop_project_owner_role",
+    statements: [
+      "-- The project owner role is gone: leading a client is what lets someone create projects there. Existing ones become members.\nUPDATE `member` SET `role` = 'member' WHERE `role` = 'project_owner';",
+      "UPDATE `invitation` SET `role` = 'member' WHERE `role` = 'project_owner';",
+    ],
+  },
 ];

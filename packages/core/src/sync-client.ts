@@ -107,7 +107,7 @@ export const linkedUserId = (): string | undefined => getMeta(KEYS.user);
 /** Forgets the cached role and projects (after a logout: this device is no longer under a server's rules). */
 export const forgetLinkScope = () => deleteMeta(KEYS.scope);
 
-/** The role the server gave this person (owner, admin, project_owner, member), if it has roles. */
+/** The role the server gave this person (owner, admin, member), if it has roles. */
 export function linkRole(): string | null {
   const raw = getMeta(KEYS.scope);
   return raw ? (JSON.parse(raw) as LinkScope).role : null;

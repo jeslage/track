@@ -72,18 +72,17 @@ export const isDeleteProjectPhrase = (typed: string | undefined | null) =>
   (typed ?? "").trim().toLowerCase() === DELETE_PROJECT_PHRASE;
 
 /** Organization-wide roles. What each may do is `permissionsForRole` (core, `roles.ts`). */
-export const ROLES = ["owner", "admin", "project_owner", "member"] as const;
+export const ROLES = ["owner", "admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   owner: "Owner",
   admin: "Admin",
-  project_owner: "Project owner",
   member: "Member",
 };
 
 /** The roles an invitation can offer (nobody is invited as owner). */
-export const INVITABLE_ROLES = ["admin", "project_owner", "member"] as const;
+export const INVITABLE_ROLES = ["admin", "member"] as const;
 
 // ---- Time zones -------------------------------------------------------------------------------------------------
 // Times are stored as UTC instants. A "day" only exists in a zone, so everything that cuts days, weeks or months takes

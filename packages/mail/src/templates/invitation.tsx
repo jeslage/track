@@ -5,7 +5,7 @@ export type InvitationMailProps = {
   /** Who invited you, as their name. */
   inviterName: string;
   organization: string;
-  /** The role in words, e.g. "member" or "project owner". */
+  /** The role in words, e.g. "member" or "admin". */
   role: string;
   /** The invitation link (it is the secret: it works once, for this address). */
   link: string;

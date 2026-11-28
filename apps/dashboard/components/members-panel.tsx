@@ -36,7 +36,7 @@ import type { InvitationView, MemberView } from "@/lib/members";
 import { type InviteForm, inviteForm } from "@/lib/schemas";
 
 const ROLE_ITEMS = (roles: readonly Role[]) => roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
-const INVITE_ROLES: readonly Role[] = ["member", "project_owner", "admin"];
+const INVITE_ROLES: readonly Role[] = ["member", "admin"];
 
 const when = (zone: string, iso: string) => formatDay(zone, iso);
 
@@ -51,7 +51,7 @@ async function copy(text: string) {
 
 /**
  * Members and invitations. An invitation is a link (no email is sent): copy it and send it yourself. Only the owner
- * changes roles and removes people; an admin can invite members and project owners.
+ * changes roles and removes people; an admin can invite members.
  */
 export function MembersPanel({
   members,
