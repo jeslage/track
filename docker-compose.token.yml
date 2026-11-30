@@ -1,0 +1,36 @@
+# The simple mode: one shared secret, one user, no accounts. For a team, or a dashboard with a login, use
+# docker-compose.yml (accounts) instead.
+#
+#   TRACK_SERVER_TOKEN=$(openssl rand -hex 32) docker compose -f docker-compose.token.yml up -d --build
+#   track login https://your-domain          # on every device, with that token
+#
+# `sync` is the API only, protected by the token: this is the one to put on a domain.
+# `dashboard` (UI + the same API) has no login in this token mode: enable it with COMPOSE_PROFILES=dashboard and keep
+# it private (VPN, Tailscale, SSH tunnel), never on a public domain.
+x-track: &track
+  build: .
+  restart: unless-stopped
+  environment: &track-env
+    TRACK_DB: /data/track.db
+    TRACK_SERVER_TOKEN: "${TRACK_SERVER_TOKEN:?Set TRACK_SERVER_TOKEN (at least 16 characters; try openssl rand -hex 32)}"
+    TRACK_SERVER_USER: ${TRACK_SERVER_USER:-owner}
+    TZ: ${TZ:-Europe/Berlin}
+  volumes:
+    - track-data:/data
+  expose:
+    - "3000"
+
+services:
+  sync:
+    <<: *track
+    command: ["bun", "/app/packages/server/src/serve.ts"]
+    environment:
+      <<: *track-env
+      PORT: "3000"
+
+  dashboard:
+    <<: *track
+    profiles: ["dashboard"]
+
+volumes:
+  track-data:

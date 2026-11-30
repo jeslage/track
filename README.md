@@ -106,7 +106,7 @@ A server is for **one person** (several devices) or, with accounts, for a **team
 ### Two ways to run a server
 
 - **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
-- **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; this is what the Docker setup below uses. The dashboard's pages have no login in this mode, so keep them private.
+- **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; `docker-compose.token.yml` runs it. The dashboard's pages have no login in this mode, so keep them private.
 
 Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_PROXIES` (how many proxies there are, usually `1`), or `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) and the password-reset limits are shared by everyone: they can't be walked around, but anyone can use them up (a server others can reach says so in its log at startup).
 
@@ -137,20 +137,19 @@ What a member may do beyond that comes from being a **lead**: a lead of a client
 
 Set `TRACK_SMTP_URL` (e.g. `smtps://user:password@smtp.example.com:465`, or `smtp://host:587` to upgrade with STARTTLS) and `TRACK_MAIL_FROM` (e.g. `track <track@example.com>`) on the server with accounts, and it sends mail; with neither set it sends none and everything works as before. A typo (one without the other, or something that isn't an address) stops the server at startup, so mail never turns itself off quietly. Two kinds of mail go out. **Invitations:** creating one on the Members page mails the link to that address (and Resend sends it again); the link is still shown to copy if the mail fails or you'd rather send it yourself; one person can send 20 invitation mails an hour. **Password reset:** the sign-in page gets a *Forgot password?* link; the mailed link works once and for an hour, it asks for a new password, and it ends every login of that person (browsers and `track login` devices). Asking always gets the same answer whether or not the address has an account, and an address gets at most one reset mail every two minutes. The links in mails always use `BETTER_AUTH_URL`. Whether the mail arrives (a sender your provider allows, SPF and DKIM) is up to your SMTP provider. For trying it out locally, see Mailpit under [Development](#development).
 
-### Run the token server in Docker (Dokploy)
+### Run a server in Docker (Dokploy)
 
-`docker-compose.yml` runs the sync API in token mode with its database on a volume (`/data/track.db`). It needs a secret token that your devices use to log in:
+`docker-compose.yml` runs the dashboard with accounts and the sync API in one container, with the database on a volume. The image is `ghcr.io/jeslage/track`.
 
 ```sh
-openssl rand -hex 32                                    # the token; keep it
-TRACK_SERVER_TOKEN=<the token> docker compose up -d --build
+cp .env.example .env     # set BETTER_AUTH_SECRET (openssl rand -hex 32) and BETTER_AUTH_URL (https://track.example.com)
+docker compose up -d     # add --build to build this checkout
+docker compose logs track   # the setup code for creating the first account
 ```
 
-In Dokploy: create a Compose service from this repo, set the environment variable `TRACK_SERVER_TOKEN` (and `TZ`, `TRACK_SERVER_USER` if you like), and add a domain that points at service `sync`, port `3000`. Your proxy provides HTTPS. Then check it: `curl https://your-domain/api/v1/me` must answer `401`.
+Put it behind a reverse proxy that does HTTPS and leave `TRACK_TRUSTED_PROXIES` at `1`. In Dokploy: create a Compose service from this repo, set the same variables, and add a domain for service `track`, port `3000`. Then check it: `curl https://your-domain/api/v1/me` must answer `401`. Backups, upgrades, the settings and the security notes are in [docs/self-hosting.md](docs/self-hosting.md).
 
-The `sync` service is the API only and safe to put on a domain, since every request needs the token. The **dashboard** is a second service that is off by default (`COMPOSE_PROFILES=dashboard`): it shows the synced data in a browser, but in token mode its pages have **no login**. Keep it private (VPN, Tailscale, an SSH tunnel), never on a public domain. (Accounts mode for this compose file is not wired up yet.)
-
-Without Docker, `bun packages/server/src/serve.ts` runs the same API (set `TRACK_SERVER_TOKEN`, `TRACK_DB`, `PORT`). Or run the dashboard with `TRACK_SERVER_TOKEN` set and it serves the API too.
+`docker-compose.token.yml` is the simple shared-token mode (one person, several devices, no login on the dashboard pages, which is why they stay private there). Without Docker, `bun packages/server/src/serve.ts` runs the sync API alone (set `TRACK_SERVER_TOKEN` or the accounts variables, `TRACK_DB`, `PORT`).
 
 ### Connect a device
 
@@ -245,4 +244,4 @@ Tests use a temporary database and never touch your real one. Architecture notes
 
 ## License
 
-MIT
+[MIT](LICENSE)
