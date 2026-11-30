@@ -30,6 +30,14 @@ Each release carries the migrations it needs and applies them on first start, af
 next to it (`track.db.bak-v<N>`). Going back to an older release needs that copy, since an older release doesn't
 understand a newer database. Take your own backup before upgrading a server ([self-hosting](self-hosting.md)).
 
+## Versions
+
+One version number covers the CLI, the dashboard, the menu bar app and the server image, in SemVer. Below 1.0 a new
+minor number (0.3 to 0.4) may contain changes you have to act on; the changelog (`CHANGELOG.md`) says which. Releases
+are made by Release Please from the Conventional Commits, see [CONTRIBUTING.md](../CONTRIBUTING.md#releases). The
+protocol number above is separate: it changes only for a change that can't be additive, and then also raises the
+version's minor (or major) number.
+
 ## Versions of the image
 
 `ghcr.io/jeslage/track` has the tags `X.Y.Z` (one release, never moved), `X.Y` (the latest patch of a minor) and

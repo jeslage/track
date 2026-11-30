@@ -1,25 +1,57 @@
 name: Release
 
-# Pushing a tag like v0.3.0 tests the code, then publishes ghcr.io/<owner>/track:0.3.0 (and :0.3, :latest) for
-# linux/amd64 and linux/arm64. Pre-releases (v0.3.0-rc.1) get their own tag and not :latest.
+# Release Please keeps a release pull request open on `main`: it collects the Conventional Commits since the last
+# release, proposes the next version and the changelog, and bumps the version in every package.json and the menu bar's
+# Info.plist. Merging that pull request tags `vX.Y.Z` and creates the GitHub release; this workflow then tests the code
+# and publishes ghcr.io/<owner>/track:X.Y.Z (and :X.Y, :latest) for linux/amd64 and linux/arm64.
+#
+# The image is built here, not in a workflow triggered by the tag: tags made with the default GITHUB_TOKEN don't start
+# other workflows.
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the GitHub release
+      pull-requests: write # the release pull request
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          # A personal access token, not the built-in one: pull requests and tags made with GITHUB_TOKEN start no
+          # workflows, so CI would never run on the release pull request. Contents, pull requests and issues (labels),
+          # read and write, for this repository only. It expires: renew it, or this step fails with an auth error.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   checks:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   image:
     name: Build and publish the image
-    needs: checks
+    needs: [release-please, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
     permissions:
       contents: read
       packages: write # push to GHCR
@@ -27,6 +59,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -38,10 +72,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          # a pre-release (v0.3.0-rc.1) gets only its own tag, not :X.Y or :latest
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
-            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }},enable=${{ !contains(env.TAG, '-') }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
       - id: build
         uses: docker/build-push-action@v6
         with:
