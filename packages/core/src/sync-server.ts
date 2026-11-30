@@ -21,7 +21,7 @@ import { type Actor, can, canCreateProject, PERMISSIONS, type Permission } from 
 import { suggestClientCode } from "./clients";
 import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
-import { nextProjectNumber } from "./projects";
+import { keepTimeOfClientPeople, nextProjectNumber, workersOn } from "./projects";
 import { projectScope, visibleProjectIds } from "./scope";
 import { claimLocalRows, putRow, renumber, syncRole } from "./store";
 
@@ -85,6 +85,16 @@ export function scopeSummary(actor: SyncActor): {
     ledClients: [...who.ledClients],
   };
 }
+
+/**
+ * A project's budget is for those who may see everyone's time on it (`entry:read-all`: owners, admins, its leads), as
+ * in the dashboard. Everybody else gets the project without it. Whoever may edit a project has the right (leading
+ * grants both), so a device never uploads the blank it was given.
+ */
+const withBudgetFor = <P extends { id: string; plannedMinutes: number | null }>(who: Actor, row: P): P =>
+  row.plannedMinutes === null || can(who, "entry:read-all", { projectId: row.id })
+    ? row
+    : { ...row, plannedMinutes: null };
 
 /** Rows of the actor's organization (a single-user server has none: NULL matches NULL). */
 const inOrg = (column: AnySQLiteColumn, actor: SyncActor): SQL =>
@@ -157,7 +167,7 @@ export function pullChanges(actor: SyncActor, since: number, limit: number): Pul
   };
   const changes = [
     ...rows.client.map((row) => ({ table: "client" as const, row })),
-    ...rows.project.map((row) => ({ table: "project" as const, row })),
+    ...rows.project.map((row) => ({ table: "project" as const, row: withBudgetFor(who, row) })),
     ...rows.entry.map((row) => ({ table: "entry" as const, row })),
   ].filter((change) => canSee(actor, change, { projects: visible, clients: visibleClients }));
   return pagePull(changes, since, limit);
@@ -342,12 +352,12 @@ export function pushCatalog(
         continue;
       }
       if (stored && action.kind === "match") {
-        projectAnswers.push({ localId: local.id, row: stored });
+        projectAnswers.push({ localId: local.id, row: withBudgetFor(who, stored) });
         continue;
       }
       if (stored && action.kind === "update") {
         if (!newer(local, stored)) {
-          projectAnswers.push({ localId: local.id, row: stored });
+          projectAnswers.push({ localId: local.id, row: withBudgetFor(who, stored) });
           continue;
         }
         const number =
@@ -359,8 +369,13 @@ export function pushCatalog(
           localId: local.id,
           row: putRow(projects, { ...local, ...owner, clientId, number }, tx),
         });
-        // Its members get the clients of their projects only: a client it just moved to has to be sent to them again.
-        if (clientId !== null && clientId !== stored.clientId) renumber(clients, eq(clients.id, clientId), tx);
+        if (clientId !== stored.clientId) {
+          // Those who reached it only through the old client keep the time they tracked on it (as in `updateProject`),
+          // or their entries on it would stop arriving and their pushes would be refused.
+          keepTimeOfClientPeople(tx, stored.id, workersOn(tx, stored.id), stored.clientId, clientId);
+          // Its members get the clients of their projects only: a client it just moved to has to be sent to them again.
+          if (clientId !== null) renumber(clients, eq(clients.id, clientId), tx);
+        }
         continue;
       }
       assertIdFree(tx, projects, action.serverId);

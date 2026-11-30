@@ -415,3 +415,49 @@ test("a lead moving their project to another client through the catalog sends th
   expect(moved.rejected).toEqual([]);
   expect(names(pull("cy", cursor))).toContain("client:Gamma");
 });
+
+test("a budget goes only to those who may see everyone's time on the project", () => {
+  const budgeted = createProject({ name: "Budgeted", clientId: acme.id, plannedMinutes: 600 }, owner);
+  assignProject(budgeted.id, "ann", "member", owner);
+  assignProject(budgeted.id, "bob", "lead", owner);
+  const budgetOf = (id: string) =>
+    pull(id).changes.find((c) => c.table === "project" && c.row.id === budgeted.id)?.row as ProjectRow | undefined;
+  expect(budgetOf("owner")?.plannedMinutes).toBe(600);
+  expect(budgetOf("bob")?.plannedMinutes).toBe(600); // a lead sees it
+  expect(budgetOf("ann")).toBeDefined();
+  expect(budgetOf("ann")?.plannedMinutes).toBeNull(); // a member gets the project without it
+  // asking about it through the catalog doesn't give it away either
+  const twin = wireProject("Budgeted", { id: budgeted.id, clientId: acme.id, updatedAt: at(0) });
+  const answer = pushCatalog(sync("ann"), { clients: [], projects: [twin] });
+  expect(answer.rejected).toEqual([]);
+  expect(answer.projects[0]?.row.plannedMinutes).toBeNull();
+});
+
+test("a project moved to another client through the catalog keeps the time of people who reached it only through the old one", () => {
+  const from = createClient({ name: "Move from", code: "MF" }, owner);
+  const to = createClient({ name: "Move to", code: "MT" }, owner);
+  assignClient(from.id, "pat", "lead", owner);
+  assignClient(to.id, "pat", "lead", owner);
+  assignClient(from.id, "ann", "member", owner); // reaches the project only through the old client
+  const made = pushCatalog(sync("pat"), { clients: [], projects: [wireProject("Moving", { clientId: from.id })] })
+    .projects[0]?.row as ProjectRow;
+  insertRow(entries, { projectId: made.id, startedAt: at(10), endedAt: at(20), userId: "ann" }, undefined, owner);
+  const cursor = pull("ann").nextSince;
+
+  const moved = pushCatalog(sync("pat"), {
+    clients: [],
+    projects: [{ ...made, clientId: to.id, updatedAt: new Date(Date.now() + 1000).toISOString() }],
+  });
+  expect(moved.rejected).toEqual([]);
+  // ann got a member row, so the project is still hers and her own time on it keeps arriving and can be pushed
+  expect(
+    db
+      .select()
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, made.id), eq(projectMembers.userId, "ann")))
+      .get()?.role,
+  ).toBe("member");
+  expect(names(pull("ann", cursor))).toContain("project:Moving");
+  const push = pushEntries(sync("ann"), [wire(made.id, { userId: "ann", orgId: ORG })]);
+  expect(push[0]?.status).not.toBe("rejected");
+});
