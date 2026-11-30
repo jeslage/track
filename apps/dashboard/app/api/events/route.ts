@@ -1,5 +1,9 @@
 import { onDbChange } from "@/lib/db-watch";
-import { currentSession } from "@/lib/session";
+import { currentSession, sessionStillValid } from "@/lib/session";
+import { guardStream } from "@/lib/stream-guard";
+
+/** How often an open stream is checked against its login. */
+const RECHECK_MS = 30_000;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -21,8 +25,21 @@ export async function GET(request: Request) {
       };
       const unsubscribe = onDbChange(() => send("event: change\ndata: {}\n\n"));
       const heartbeat = setInterval(() => send(": ping\n\n"), 20_000);
+      // Ending the stream when its login ends (signed out, device revoked, member removed). The browser then
+      // reconnects, and the normal check at the top answers 401, which stops it for good.
+      const stopGuard = guardStream(
+        () => sessionStillValid(request.headers),
+        () => {
+          cleanup();
+          try {
+            controller.close();
+          } catch {}
+        },
+        RECHECK_MS,
+      );
       cleanup = () => {
         unsubscribe();
+        stopGuard();
         clearInterval(heartbeat);
         cleanup = () => {};
       };
