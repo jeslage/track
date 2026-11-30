@@ -32,7 +32,7 @@ export default async function Page() {
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
       expiresAt: s.expiresAt,
-      current: s.token === session.token,
+      current: s.id === session.sessionId,
     }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.updatedAt.getTime() - a.updatedAt.getTime());
 

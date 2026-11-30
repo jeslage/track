@@ -7,7 +7,7 @@ process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
 const { getDb, session } = await import("@track/db");
 const { eq } = await import("drizzle-orm");
-const { createAuth, ownerId, userCount } = await import("../src");
+const { createAuth, endSession, ownerId, userCount } = await import("../src");
 
 useBunSqlite();
 getDb(); // creates and migrates the file
@@ -107,7 +107,8 @@ test("the CLI's device flow: ask for a code, the owner approves it in the browse
   const listed = await auth.api.listSessions({ headers: new Headers({ cookie }) });
   const device = listed.find((s) => s.userAgent?.includes("test-host"));
   expect(device).toBeDefined();
-  await auth.api.revokeSession({ body: { token: device?.token as string }, headers: new Headers({ cookie }) });
+  expect(device?.token).toStartWith("h1:"); // the database holds a hash, never the token the CLI has
+  endSession(device?.id as string);
   expect(await auth.api.getSession({ headers: bearerOf(token.access_token) })).toBeNull();
 });
 

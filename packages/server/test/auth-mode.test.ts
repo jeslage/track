@@ -10,6 +10,7 @@ const core = await import("@track/core");
 const { PROTOCOL_HEADER, PROTOCOL_VERSION } = await import("@track/sync");
 const { eq } = await import("drizzle-orm");
 const { createSyncHandler, startAuthMode } = await import("../src");
+const { hashSessionToken } = await import("@track/auth");
 
 useBunSqlite();
 afterAll(() => core.useSyncRole({ kind: "client" }));
@@ -121,12 +122,12 @@ test("a browser login (a cookie) is not enough for the sync API: only a bearer t
 
 test("revoking the device ends its access at once", async () => {
   const sessions = await auth.api.listSessions({ headers: new Headers({ cookie: ownerCookie }) });
-  const device = sessions.find((s) => s.token && bearer.startsWith(s.token));
+  // the bearer is "<token>.<signature>"; the session table keeps only a hash of the token
+  const raw = bearer.split(".")[0] as string;
+  const device = sessions.find((s) => s.token === hashSessionToken(raw));
   expect(device).toBeDefined();
-  await auth.api.revokeSession({
-    body: { token: device?.token as string },
-    headers: new Headers({ cookie: ownerCookie }),
-  });
+  // revoking by the token (what a client holds) still works: the wrapper hashes it on the way in
+  await auth.api.revokeSession({ body: { token: raw }, headers: new Headers({ cookie: ownerCookie }) });
   expect((await api("/api/v1/me", { authorization: `Bearer ${bearer}` })).status).toBe(401);
 });
 

@@ -1,6 +1,6 @@
 "use server";
 
-import { cookieOnlyHeaders } from "@track/auth";
+import { cookieOnlyHeaders, endSession } from "@track/auth";
 import { TrackError } from "@track/core";
 import { headers } from "next/headers";
 import type { ActionResult } from "@/lib/action-result";
@@ -11,7 +11,8 @@ import { type RevokeDeviceInput, revokeDeviceInput, revokeOthersInput } from "@/
 
 /**
  * Logs one of the owner's devices out. The page only knows opaque ids, never tokens (a token is a working login, and
- * must not be put where a script in the page could read it): the token is looked up here, on the server.
+ * must not be put where a script in the page could read it, and the database holds only their hashes anyway): the
+ * login is found among the caller's own sessions here, on the server, and ended by its id.
  */
 export async function revokeDeviceAction(input: RevokeDeviceInput): Promise<ActionResult<{ message: string }>> {
   return runAction(revokeDeviceInput, input, async () => {
@@ -19,7 +20,7 @@ export async function revokeDeviceAction(input: RevokeDeviceInput): Promise<Acti
     const sessions = await auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
     const device = sessions.find((s) => s.id === input.id);
     if (!device) throw new TrackError("That device is already logged out.");
-    await auth.api.revokeSession({ body: { token: device.token }, headers: cookieOnlyHeaders(await headers()) });
+    endSession(device.id);
     return { message: `Logged out ${describeUserAgent(device.userAgent).name}` };
   });
 }

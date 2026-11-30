@@ -32,9 +32,9 @@ export function startAuthMode(
   if (setupCode) console.log(`[track] Setup code for creating the first account: ${setupCode}`);
   // Without a trusted address header no client address is believed, so the rate limits of sign-in, sign-up and the
   // password reset are one bucket for everybody: whoever hammers them locks everyone else out of them.
-  if (reachable && !config.ipHeader)
+  if (reachable && !config.ipHeader && !config.trustedProxies)
     console.warn(
-      "[track] TRACK_TRUSTED_IP_HEADER is not set: the sign-in and password-reset rate limits are shared by everyone, so anybody can lock them for all. Behind a reverse proxy, set it to the header your proxy fills with the client's address (and make sure it overwrites what the client sends).",
+      "[track] Neither TRACK_TRUSTED_PROXIES nor TRACK_TRUSTED_IP_HEADER is set: the sign-in and password-reset rate limits are shared by everyone, so anybody can lock them for all. Behind a reverse proxy, set TRACK_TRUSTED_PROXIES to how many there are (usually 1), or TRACK_TRUSTED_IP_HEADER to a header your proxy overwrites with the client's address.",
     );
   const auth = createAuth({ ...config, ...extra, setupCode, onOwnerCreated: becomeOwner });
   if (existing) becomeOwner(existing);

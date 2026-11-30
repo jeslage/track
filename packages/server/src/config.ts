@@ -32,6 +32,8 @@ export type AuthConfig = {
   baseUrl: string;
   /** The header the reverse proxy puts the client's address in, for rate limiting (e.g. `x-forwarded-for`). */
   ipHeader?: string;
+  /** How many reverse proxies stand in front (`TRACK_TRUSTED_PROXIES`); the client's address is then worked out from `x-forwarded-for`. */
+  trustedProxies?: number;
   trustedOrigins?: string[];
   /** The code the first account needs; a random one is made (and shown in the log) when this is unset. */
   setupCode?: string;
@@ -48,8 +50,17 @@ export type ServerMode =
   /** `BETTER_AUTH_SECRET`: accounts. `formerUsers` are the user ids data may carry from before, which the owner adopts. */
   | { mode: "auth"; config: AuthConfig; formerUsers: (string | null)[] };
 
+/** `TRACK_TRUSTED_PROXIES`: how many reverse proxies stand in front (a whole number); unset means none. */
+function trustedProxiesFromEnv(value: string | undefined): number | undefined {
+  const text = value?.trim();
+  if (!text) return undefined;
+  if (!/^\d+$/.test(text) || Number(text) > 10)
+    throw new Error(`TRACK_TRUSTED_PROXIES ('${text}') must be the number of reverse proxies in front, e.g. 1.`);
+  return Number(text) || undefined;
+}
+
 /**
- * `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` turn on accounts (optionally `TRACK_TRUSTED_IP_HEADER` and
+ * `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` turn on accounts (optionally `TRACK_TRUSTED_PROXIES`, `TRACK_TRUSTED_IP_HEADER` and
  * `TRACK_TRUSTED_ORIGINS`, comma separated). `TRACK_SERVER_TOKEN` is the simple shared-secret mode. Setting both is
  * a mistake and refused, so it is never unclear who may get in.
  */
@@ -83,6 +94,7 @@ export function serverModeFromEnv(env: Record<string, string | undefined> = proc
         secret,
         baseUrl: url.replace(/\/+$/, ""),
         ipHeader: env.TRACK_TRUSTED_IP_HEADER?.trim() || undefined,
+        trustedProxies: trustedProxiesFromEnv(env.TRACK_TRUSTED_PROXIES),
         trustedOrigins: origins?.length ? origins : undefined,
         setupCode: env.TRACK_SETUP_CODE?.trim() || undefined,
       },

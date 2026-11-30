@@ -18,7 +18,7 @@ export type Session = {
   /** The zone team reports and exports cut days and months in (the organization's). */
   reportZone: Zone;
   /** Identifies this browser's login among the owner's devices. */
-  token: string | null;
+  sessionId: string | null;
 };
 
 /**
@@ -29,7 +29,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
   if (!accountsEnabled()) {
     // One person on their own machine: their zone is the machine's (or what they set), for reports too.
     const zone = localZone();
-    return { actor: LOCAL_ACTOR, email: null, zone, reportZone: zone, token: null };
+    return { actor: LOCAL_ACTOR, email: null, zone, reportZone: zone, sessionId: null };
   }
   const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(await headers()) });
   // Signed in but no longer a member (removed): the same as signed out.
@@ -43,7 +43,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
     name: found.user.name,
     zone,
     reportZone: organizationZone(),
-    token: found.session.token,
+    sessionId: found.session.id,
   };
 });
 

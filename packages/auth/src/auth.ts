@@ -2,10 +2,12 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { account, type Db, deviceCode, getDb, session, user, verification } from "@track/db";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { and, asc, count, eq, gt, like } from "drizzle-orm";
+import { and, asc, count, eq, gt, like, ne } from "drizzle-orm";
+import { CLIENT_IP_HEADER, withClientIp } from "./client-ip";
 import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
+import { hashSessionTokens, hashStoredSessionTokens } from "./session-hash";
 
 export type AuthOptions = {
   /** At least 32 random characters (`openssl rand -hex 32`). */
@@ -14,8 +16,14 @@ export type AuthOptions = {
   baseUrl: string;
   /** More origins allowed to call the auth endpoints, besides `baseUrl`. */
   trustedOrigins?: string[];
-  /** The one header your reverse proxy sets to the client's address (e.g. `x-forwarded-for`), for rate limiting. */
+  /** The one header your reverse proxy sets to the client's address (e.g. `cf-connecting-ip`), for rate limiting. */
   ipHeader?: string;
+  /**
+   * How many reverse proxies stand in front of the server (1 for one Traefik or nginx). The client's address is then
+   * the one the outermost of them appended to `x-forwarded-for` (or to `ipHeader`, if that is a list), not the first
+   * entry, which the client can write itself.
+   */
+  trustedProxies?: number;
   /** Called once, with the user's id, when the owner account has been created. */
   onOwnerCreated?: (userId: string) => void | Promise<void>;
   /**
@@ -133,19 +141,26 @@ export function ownerId(db: Db = getDb()): string | undefined {
  */
 export function createAuth(options: AuthOptions) {
   const db = options.db ?? getDb();
+  hashStoredSessionTokens(db); // sessions from before tokens were hashed keep working
+  const proxies = options.trustedProxies ?? 0;
+  if (!Number.isInteger(proxies) || proxies < 0) throw new Error("trustedProxies must be a whole number, 0 or more");
   /** The pending invitation this sign-up carries, if its email is the one invited. */
   const invitationFor = (headers: Headers | undefined, email: unknown) => {
     const id = headers?.get(INVITATION_HEADER);
     const found = id ? pendingInvitation(id, db) : undefined;
     return found && typeof email === "string" && found.email === email.trim().toLowerCase() ? found : undefined;
   };
-  return betterAuth({
+  const auth = betterAuth({
     secret: options.secret,
     baseURL: options.baseUrl,
     trustedOrigins: options.trustedOrigins,
     // The adapter awaits our synchronous drizzle driver, which works; transactions stay off (its default), because
     // it would hand an async function to the sync driver's transaction.
-    database: drizzleAdapter(db, { provider: "sqlite", schema: { user, session, account, verification, deviceCode } }),
+    // Session tokens are stored hashed (see session-hash.ts).
+    database: (o) =>
+      hashSessionTokens(
+        drizzleAdapter(db, { provider: "sqlite", schema: { user, session, account, verification, deviceCode } })(o),
+      ),
     emailAndPassword: {
       enabled: true,
       resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
@@ -203,7 +218,12 @@ export function createAuth(options: AuthOptions) {
     },
     // The client's address comes from the one header the reverse proxy sets, or from nowhere: Better Auth would
     // otherwise believe x-forwarded-for, which anyone can send, and the rate limit could be walked around by changing it.
-    advanced: { ipAddress: { ipAddressHeaders: options.ipHeader ? [options.ipHeader] : [] } },
+    // With a proxy count the address is worked out by us (`withClientIp` below) and handed over in one header of ours.
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: proxies ? [CLIENT_IP_HEADER] : options.ipHeader ? [options.ipHeader] : [],
+      },
+    },
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.context.returned instanceof APIError) return; // nothing changed
@@ -225,6 +245,19 @@ export function createAuth(options: AuthOptions) {
         const authorization = ctx.headers?.get("authorization");
         if (authorization && /^Bearer\s/i.test(authorization) && !BEARER_PATHS.has(ctx.path))
           throw new APIError("FORBIDDEN", { message: "A device login can only sync, sign out and say who it is." });
+        // Better Auth ends "the other sessions" by comparing their tokens with this one's, which no longer works when a
+        // listing holds hashes (it would end this login too): do it by id. Same effect, including the uncollected codes.
+        if (ctx.path === "/revoke-other-sessions") {
+          const current = await getSessionFromCtx(ctx);
+          if (!current) throw new APIError("UNAUTHORIZED", { message: "Unauthorized" });
+          db.transaction((tx) => {
+            tx.delete(session)
+              .where(and(eq(session.userId, current.user.id), ne(session.id, current.session.id)))
+              .run();
+            tx.delete(deviceCode).where(eq(deviceCode.userId, current.user.id)).run();
+          });
+          return ctx.json({ status: true });
+        }
         if (ctx.path === "/sign-up/email" && options.setupCode && userCount(db) === 0) {
           const given = ctx.headers?.get("x-track-setup-code") ?? "";
           if (!sameSecret(given, options.setupCode))
@@ -276,6 +309,16 @@ export function createAuth(options: AuthOptions) {
       ...(options.plugins ?? []),
     ],
   });
+  if (proxies) {
+    const handle = auth.handler;
+    auth.handler = (request) => handle(withClientIp(request, options.ipHeader ?? "x-forwarded-for", proxies));
+  }
+  return auth;
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** Ends one login by its id (never by its token, which the database no longer holds). Whoever calls checks it is theirs. */
+export function endSession(id: string, db: Db = getDb()) {
+  db.delete(session).where(eq(session.id, id)).run();
+}

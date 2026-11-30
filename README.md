@@ -108,7 +108,7 @@ A server is for **one person** (several devices) or, with accounts, for a **team
 - **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
 - **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; this is what the Docker setup below uses. The dashboard's pages have no login in this mode, so keep them private.
 
-Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) and the password-reset limits are shared by everyone: they can't be walked around, but anyone can use them up (a server others can reach says so in its log at startup).
+Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_PROXIES` (how many proxies there are, usually `1`), or `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) and the password-reset limits are shared by everyone: they can't be walked around, but anyone can use them up (a server others can reach says so in its log at startup).
 
 ```sh
 cd apps/dashboard && bun --bun next build
@@ -199,6 +199,7 @@ All optional, set as environment variables.
 | `TRACK_TZ` | stored setting, else the computer's | Time zone for "today", `log` and the times you type, e.g. `Europe/Berlin`; over `track config timezone` |
 | `BETTER_AUTH_SECRET` | unset | **Server with accounts:** at least 32 random characters. Turns accounts on |
 | `BETTER_AUTH_URL` | unset | **Server with accounts:** the public address, e.g. `https://track.example.com` |
+| `TRACK_TRUSTED_PROXIES` | unset | **Server with accounts:** how many reverse proxies stand in front (usually `1`). The client's address is then the one the outermost proxy appended to `x-forwarded-for`, so rate limits can't be dodged by writing your own header |
 | `TRACK_TRUSTED_IP_HEADER` | unset | **Server with accounts:** the header your reverse proxy sets to the client's address |
 | `TRACK_TRUSTED_ORIGINS` | unset | **Server with accounts:** more addresses allowed to call the login endpoints, comma separated |
 | `TRACK_SETUP_CODE` | random | **Server with accounts:** the code the first account needs on a server others can reach (otherwise a random one is printed in the log) |
