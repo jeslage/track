@@ -1,0 +1,8 @@
+# Extends gitleaks' default rules. The only exception: constants in test files (`const SECRET = "test-secret-…"`),
+# which are fixtures for a temporary server, not credentials. Everything else, including docs and compose files, is scanned.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures"
+paths = ['''(^|/)test/[^/]+\.test\.ts$''']

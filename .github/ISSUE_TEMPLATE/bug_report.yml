@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands or clicks, as short as you can make them.
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [CLI, Dashboard, Menu bar app, Sync server / Docker, Other]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`track --version`, and the image tag if you run the server in Docker."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or logs
+      description: Remove anything private (addresses, tokens, setup codes).
+      render: shell

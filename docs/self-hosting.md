@@ -95,7 +95,8 @@ that copy is your way back (stop, put it at `track.db`, run the old image). Remo
 them. Take a backup (above) before upgrading anyway.
 
 Devices and server must speak the same sync protocol: a device that is too old for the server (or the other way
-round) says so and asks you to update; nothing is lost.
+round) says so and asks you to update; nothing is lost. For a release that changes the protocol, update the server
+first. See [compatibility.md](compatibility.md).
 
 If you ran an earlier image as `root`: the image now runs as the user `bun` (uid 1000). A volume that was written by
 root must be handed over once:
