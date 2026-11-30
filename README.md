@@ -10,31 +10,48 @@ Everything works on a local SQLite database. There is no account and no server u
 
 ## Installation
 
-### Requirements
-
-- [Bun](https://bun.sh) 1.3 or newer
-- macOS, only for the menu bar app (macOS 14+ and the Swift 6 toolchain, i.e. Xcode or the command line tools)
-
 ### Install the CLI
 
+macOS and Linux, Intel and ARM. One file, nothing else to install:
+
 ```sh
-git clone <repo-url> track
+curl -fsSL https://github.com/jeslage/track/releases/latest/download/install.sh | sh
+```
+
+It downloads the release file for your machine, checks it against the release's `SHA256SUMS`, and puts it in `~/.local/bin/track` (set `TRACK_INSTALL_DIR` to put it elsewhere). Make sure `~/.local/bin` is on your `PATH`, then check it:
+
+```sh
+track --version
+track status
+```
+
+Pin a release with `TRACK_VERSION`, e.g. `curl -fsSL … | TRACK_VERSION=0.3.0 sh`. Prefer to look before you run? Download `install.sh` from the [latest release](https://github.com/jeslage/track/releases/latest), read it (it is short), and run it with `sh install.sh`; or download `track-<os>-<arch>` and `SHA256SUMS` from the release yourself and check it with `grep track-darwin-arm64 SHA256SUMS | shasum -a 256 -c -` (`sha256sum -c -` on Linux).
+
+### Updating
+
+```sh
+track update --check     # is there a newer release?
+track update             # install it (also: track update --version 0.3.0)
+```
+
+`track update` does what the install script does: it downloads the release file, checks its checksum, and replaces the binary only if everything matches. Database migrations run automatically on first use of a new version, after a backup copy of the database.
+
+### Build from source
+
+Needs [Bun](https://bun.sh) 1.3 or newer (and, for the menu bar app, macOS 14+ with the Swift 6 toolchain: Xcode or the command line tools).
+
+```sh
+git clone https://github.com/jeslage/track.git
 cd track
 bun install
 bun run install-bin      # builds the binary and installs it to ~/.local/bin/track
 ```
 
-Make sure `~/.local/bin` is on your `PATH`, then check it:
-
-```sh
-track status
-```
-
-To only build without installing, run `bun run build`, which writes `apps/cli/dist/track`.
+`bun run build` only builds (to `apps/cli/dist/track`); `bun run --cwd apps/cli build:release` builds every release file. To update a source install: `git pull`, `bun install`, `bun run install-bin` (and `bun run install-menubar`).
 
 ### Install the menu bar app (optional, macOS)
 
-Install the CLI first: the app only talks to the `track` binary.
+Install the CLI first: the app only talks to the `track` binary. There is no download for the app yet (it isn't signed): build it from a clone of the repository, see [Build from source](#build-from-source).
 
 ```sh
 bun run install-menubar  # builds and installs /Applications/Track.app
@@ -52,16 +69,6 @@ bun run dev:dashboard:local   # no login, on your real local database (ignores .
 ```
 
 It reads the same database as the CLI and updates live when the CLI changes something.
-
-### Updating
-
-```sh
-git pull
-bun install
-bun run install-bin      # and bun run install-menubar if you use it
-```
-
-Database migrations run automatically on first use, after a backup copy of the database.
 
 ## Usage
 
@@ -204,6 +211,7 @@ All optional, set as environment variables.
 | `TRACK_SETUP_CODE` | random | **Server with accounts:** the code the first account needs on a server others can reach (otherwise a random one is printed in the log) |
 | `TRACK_SMTP_URL` | unset | **Server with accounts:** the SMTP server for mail, e.g. `smtps://user:pass@smtp.example.com:465` (needs `TRACK_MAIL_FROM` too; mail is off without both) |
 | `TRACK_MAIL_FROM` | unset | **Server with accounts:** the sender, e.g. `track <track@example.com>` |
+| `TRACK_RELEASE_BASE` | GitHub releases of this project | Where `track update` and `install.sh` look for releases (a mirror) |
 | `TRACK_NO_BROWSER` | unset | `1`: `track login` only prints the address, it doesn't open a browser |
 | `TRACK_SERVER_TOKEN` | unset | **Server, simple mode:** the shared secret (at least 16 characters). Setting it makes a process a sync server |
 | `TRACK_SERVER_USER` | `owner` | **Server:** the name the server's one user goes by |

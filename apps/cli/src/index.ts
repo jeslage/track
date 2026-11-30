@@ -26,6 +26,7 @@ const main = defineCommand({
     whoami: () => import("./commands/whoami").then((m) => m.default),
     sync: () => import("./commands/sync").then((m) => m.default),
     config: () => import("./commands/config").then((m) => m.default),
+    update: () => import("./commands/update").then((m) => m.default),
   },
   // Online mode: bring this machine up to date before the command reads or changes anything.
   async setup() {

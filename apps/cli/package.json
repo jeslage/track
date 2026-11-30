@@ -11,7 +11,8 @@
     "typecheck": "tsc -p . --noUnusedLocals",
     "test": "bun test",
     "build": "bun scripts/build.ts",
-    "install-bin": "bun scripts/build.ts --install"
+    "install-bin": "bun scripts/build.ts --install",
+    "build:release": "bun scripts/build.ts --release"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",

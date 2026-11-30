@@ -38,6 +38,14 @@ are made by Release Please from the Conventional Commits, see [CONTRIBUTING.md](
 protocol number above is separate: it changes only for a change that can't be additive, and then also raises the
 version's minor (or major) number.
 
+## Updating the CLI
+
+`track update` (and `install.sh`) install a release file from GitHub after checking it against that release's
+`SHA256SUMS`; nothing is replaced if a check fails. A CLI and a server need the same protocol number (above), not the
+same version, so an older CLI keeps working with a server that has had additive updates. `track update --version X.Y.Z`
+goes to a specific release, an older one included. Going back to an older CLI than the database it has used needs the
+copy the newer release wrote before migrating (`track.db.bak-v<N>` next to the database).
+
 ## Versions of the image
 
 `ghcr.io/jeslage/track` has the tags `X.Y.Z` (one release, never moved), `X.Y` (the latest patch of a minor) and

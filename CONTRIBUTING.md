@@ -37,7 +37,9 @@ Tests use temporary databases and never touch yours.
 There is one version for everything (the CLI, the dashboard, the menu bar app, the server image). Nobody bumps it by
 hand: Release Please keeps a pull request titled "chore(main): release X.Y.Z" open on `main` with the version bump in
 every `package.json` and `apps/menubar/Resources/Info.plist` and the new `CHANGELOG.md` entry. Merging it tags
-`vX.Y.Z`, creates the GitHub release, and the same workflow publishes the Docker image. Configuration:
+`vX.Y.Z`, creates the GitHub release, and the same workflow publishes the Docker image and attaches the CLI binaries
+(`track-darwin-arm64`, `track-darwin-x64`, `track-linux-x64`, `track-linux-arm64`, `SHA256SUMS` and `install.sh`),
+built with `bun run --cwd apps/cli build:release`. Configuration:
 `release-please-config.json` and `.release-please-manifest.json`.
 The workflow uses a personal access token (repository secret `RELEASE_PLEASE_TOKEN`: contents, pull requests and issues,
 read and write) so that CI runs on the release pull request; it expires, so renew it before then.

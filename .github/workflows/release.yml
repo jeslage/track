@@ -94,3 +94,29 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  binaries:
+    name: Attach the CLI to the release
+    needs: [release-please, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    permissions:
+      contents: write # upload to the release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.14" # keep equal to `packageManager` in package.json
+      - run: bun install --frozen-lockfile
+      # Bun cross-compiles: one machine builds track-{darwin,linux}-{arm64,x64} and SHA256SUMS in apps/cli/dist/release
+      - run: bun run --cwd apps/cli build:release
+      - name: The built version is the release's
+        run: test "$(apps/cli/dist/release/track-linux-x64 --version)" = "${TAG#v}"
+      - name: Upload
+        run: gh release upload "$TAG" apps/cli/dist/release/* install.sh --clobber
+
