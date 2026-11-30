@@ -17,6 +17,7 @@ import {
   account,
   clientMembers,
   type Db,
+  deviceCode,
   getDb,
   invitation,
   member,
@@ -273,6 +274,10 @@ export function removeMember(userId: string, actor: Actor, db: Db = getDb()) {
   if (target.role === "owner") throw new TrackError("The owner can't be removed.");
   db.transaction((tx) => {
     tx.delete(session).where(eq(session.userId, userId)).run();
+    // What they started doesn't outlive them: a `track login` they approved but nobody collected (no foreign key on
+    // `device_code`), and invitations they sent (the foreign key cascades too, but this doesn't depend on it).
+    tx.delete(deviceCode).where(eq(deviceCode.userId, userId)).run();
+    tx.delete(invitation).where(eq(invitation.inviterId, userId)).run();
     tx.delete(projectMembers).where(eq(projectMembers.userId, userId)).run();
     tx.delete(clientMembers).where(eq(clientMembers.userId, userId)).run();
     tx.delete(member).where(eq(member.userId, userId)).run();

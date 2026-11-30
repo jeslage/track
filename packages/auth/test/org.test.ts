@@ -11,6 +11,7 @@ const {
   member,
   organization: organizationTable,
   clientMembers,
+  deviceCode,
   projectMembers,
   projects,
   session,
@@ -275,4 +276,27 @@ test("a person sets their own display zone, and null goes back to the browser's"
   expect(() => org.setUserZone(owner.id, "nope")).toThrow(/isn't a time zone/);
   org.setUserZone(owner.id, null);
   expect(org.userZone(owner.id)).toBeUndefined();
+});
+
+test("what a removed member started doesn't outlive them: their invitations and uncollected device logins go", async () => {
+  const gail = (await signUp("gail@example.com", invite("gail@example.com", "admin").id)).user;
+  const gailActor = org.actorFor(gail.id) as Actor;
+  const pending = invite("accomplice@example.com", "member", gailActor);
+  expect(org.pendingInvitation(pending.id)).toBeDefined();
+  getDb()
+    .insert(deviceCode)
+    .values({
+      id: "dc-gail",
+      deviceCode: "dc-gail",
+      userCode: "GAIL0001",
+      userId: gail.id,
+      expiresAt: new Date(Date.now() + 600_000),
+      status: "approved",
+    })
+    .run();
+
+  org.removeMember(gail.id, ownerActor);
+  expect(org.pendingInvitation(pending.id)).toBeUndefined();
+  await expect(signUp("accomplice@example.com", pending.id)).rejects.toThrow("by invitation");
+  expect(getDb().select().from(deviceCode).where(eq(deviceCode.userId, gail.id)).all()).toEqual([]);
 });
