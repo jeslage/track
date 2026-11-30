@@ -283,3 +283,36 @@ test("merging projects across clients keeps the time of people who reached the s
   mergeProjects(other.id, same.id, owner);
   expect(projectTeam(same.id)).toEqual([]);
 });
+
+test("moving a project to another client keeps the time of people who reached it only through the old client", () => {
+  const H = createClient({ name: "Theta", code: "TH" }, owner);
+  const I = createClient({ name: "Iota", code: "IO" }, owner);
+  const p = createProject({ name: "Theta one", clientId: H.id }, owner);
+  assignClient(H.id, "ann", "member", owner); // tracked on it
+  assignClient(H.id, "bob", "member", owner); // tracked nothing
+  assignClient(H.id, "pat", "lead", owner); // leads the old client, tracked nothing
+  insertRow(
+    entries,
+    { projectId: p.id, startedAt: "2026-01-03T09:00:00Z", endedAt: "2026-01-03T10:00:00Z", userId: "ann" },
+    undefined,
+    owner,
+  );
+  const seen = pull("owner").nextSince;
+  updateProject(p.id, { clientId: I.id }, owner);
+  expect(projectTeam(p.id)).toEqual([{ userId: "ann", role: "member" }]);
+  expect(names(pull("ann", seen))).toContain(`entry:${p.id}`);
+  expect(act("ann").assigned).toContain(p.id);
+  expect(act("bob").assigned).not.toContain(p.id);
+  expect(act("pat").led).not.toContain(p.id);
+  // someone the new client covers needs no row of their own
+  const q = createProject({ name: "Theta two", clientId: H.id }, owner);
+  assignClient(I.id, "ann", "member", owner);
+  insertRow(
+    entries,
+    { projectId: q.id, startedAt: "2026-01-04T09:00:00Z", endedAt: "2026-01-04T10:00:00Z", userId: "ann" },
+    undefined,
+    owner,
+  );
+  updateProject(q.id, { clientId: I.id }, owner);
+  expect(projectTeam(q.id)).toEqual([]);
+});
