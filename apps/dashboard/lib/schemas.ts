@@ -50,12 +50,10 @@ export const historyFilters = historyBase.refine(fromBeforeTo, fromBeforeToIssue
 export type HistoryFilters = z.output<typeof historyFilters>;
 export type HistoryFiltersInput = z.input<typeof historyFilters>;
 
-/** The /entries URL: the filters plus the page number. */
+/** The /entries URL: the filters plus the page number (the timeline has a fixed order, so no `sort`; an old one is ignored). */
 export const historyParams = historyBase
   .extend({
     page: z.coerce.number().int().min(1).default(1),
-    sort: z.string().default(""),
-    dir: z.string().default(""),
   })
   .refine(fromBeforeTo, fromBeforeToIssue);
 

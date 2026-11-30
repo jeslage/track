@@ -33,6 +33,10 @@ describe("historyFilters / historyParams", () => {
     expect(historyFilters.parse({})).toEqual({ from: "", to: "", client: "", project: "" });
     expect(historyParams.parse({}).page).toBe(1);
   });
+  test("an old ?sort= / ?dir= is ignored (the timeline has a fixed order)", () => {
+    const r = historyParams.parse({ sort: "duration", dir: "asc" });
+    expect("sort" in r || "dir" in r).toBe(false);
+  });
   test("empty strings from a form are allowed", () => {
     expect(historyFilters.safeParse({ from: "", to: "", client: "", project: "" }).success).toBe(true);
   });

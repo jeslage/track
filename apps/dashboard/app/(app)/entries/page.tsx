@@ -1,10 +1,9 @@
-import { EntriesTable } from "@/components/entries-table";
+import { EntriesTimeline } from "@/components/entries-timeline";
 import { AddEntryButton } from "@/components/entry-actions";
 import { FilterForm } from "@/components/filter-form";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { getCapabilities, getFilterOptions, getHistory } from "@/lib/data";
-import { parseEntrySort, sortKeep } from "@/lib/entry-sort";
 import { firstValues, historyParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
 
@@ -18,12 +17,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const parsed = historyParams.safeParse(firstValues(await searchParams));
   const query = parsed.success ? parsed.data : historyParams.parse({});
   const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
-  const { page: _page, sort: _sort, dir: _dir, ...filters } = query;
-  const sort = parseEntrySort(query);
+  const { page: _page, ...filters } = query;
   const history = getHistory(actor, query, zone);
 
   // Keep only what's set, so pagination links stay short.
-  const activeParams = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...sortKeep(sort) };
+  const activeParams = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
 
   return (
     <>
@@ -37,18 +35,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <p className="text-destructive text-sm">Ignored unknown {history.unknown.join(" and ")}.</p>
           )}
 
-          <EntriesTable
-            tableId="entries"
-            zone={zone}
-            entries={history.rows}
-            sort={sort}
-            showProject
-            showClient
-            editable
-            empty="No entries match."
-            toolbarStart={<FilterForm path="/entries" defaults={filters} options={getFilterOptions(actor)} />}
-            toolbarEnd={getCapabilities(actor).canTrack ? <AddEntryButton /> : undefined}
-          />
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <FilterForm path="/entries" defaults={filters} options={getFilterOptions(actor)} />
+            {getCapabilities(actor).canTrack && <AddEntryButton />}
+          </div>
+
+          <EntriesTimeline zone={zone} entries={history.rows} editable empty="No entries match." />
 
           <Pagination path="/entries" params={activeParams} {...history} />
         </section>

@@ -19,10 +19,11 @@ import {
   type Zone,
 } from "@track/core";
 import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
-import { ENTRY_DEFAULT_SORT, parseEntrySort, sortEntries } from "./entry-sort";
-import { type Page, paginate } from "./paginate";
+import { ENTRY_DEFAULT_SORT, sortEntries } from "./entry-sort";
+import { type Page, paginate, paginateDays } from "./paginate";
 import type { Period } from "./period";
 import type { Sort } from "./sort";
+import { entryDay } from "./timeline";
 
 export type RunningTimer = {
   id: string;
@@ -462,8 +463,6 @@ export type HistoryQuery = {
   client: string;
   project: string;
   page: number;
-  sort?: string;
-  dir?: string;
 };
 export type HistoryResult = Page<TimerEntry> & {
   /** Filters that named a client or project that doesn't exist (and were ignored). */
@@ -499,7 +498,7 @@ export function getHistory(actor: Actor, q: HistoryQuery, zone: Zone, now = new 
     now,
   ).filter((e) => (!clientId || e.clientId === clientId) && (!projectId || e.projectId === projectId));
 
-  return { ...paginate(sortEntries(entries, parseEntrySort(q)), q.page), unknown };
+  return { ...paginateDays(sortEntries(entries, ENTRY_DEFAULT_SORT), q.page, (e) => entryDay(zone, e)), unknown };
 }
 
 export type FilterOptions = {
