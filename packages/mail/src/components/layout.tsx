@@ -2,7 +2,14 @@ import { Body, Container, Head, Hr, Html, Preview, Section, Text } from "@react-
 import type { ReactNode } from "react";
 
 /** Shared frame of every mail: a plain card, inline styles only (mail clients ignore most of the rest). */
-const colors = { page: "#f4f4f5", card: "#ffffff", text: "#18181b", muted: "#71717a", border: "#e4e4e7" };
+const colors = {
+  page: "#f4f4f5",
+  card: "#ffffff",
+  text: "#18181b",
+  muted: "#71717a",
+  border: "#e4e4e7",
+  brand: "#1447e6",
+};
 
 export function MailLayout({ preview, children, footer }: { preview: string; children: ReactNode; footer: string }) {
   return (
@@ -20,7 +27,28 @@ export function MailLayout({ preview, children, footer }: { preview: string; chi
           }}
         >
           <Section>
-            <Text style={{ margin: "0 0 24px", fontSize: 18, fontWeight: 700, color: colors.text }}>track</Text>
+            <table role="presentation" cellPadding={0} cellSpacing={0} style={{ margin: "0 0 24px" }}>
+              <tbody>
+                <tr>
+                  {/* The ring of the app icon (apps/dashboard/components/logo.tsx), drawn with a border: mail clients drop SVG. */}
+                  <td style={{ paddingRight: 8, paddingTop: 3, verticalAlign: "middle" }}>
+                    <div
+                      style={{
+                        width: 14,
+                        height: 14,
+                        border: `3px solid ${colors.brand}`,
+                        borderRadius: "50%",
+                        fontSize: 0,
+                        lineHeight: 0,
+                      }}
+                    >
+                      &nbsp;
+                    </div>
+                  </td>
+                  <td style={{ verticalAlign: "middle", fontSize: 18, fontWeight: 700, color: colors.text }}>track</td>
+                </tr>
+              </tbody>
+            </table>
           </Section>
           {children}
           <Hr style={{ borderColor: colors.border, margin: "28px 0 16px" }} />
