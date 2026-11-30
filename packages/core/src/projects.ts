@@ -218,10 +218,25 @@ export function updateProject(
   const values = moved
     ? { ...set, number: nextProjectNumber(set.clientId ?? null, who.userId !== null ? who.orgId : null) }
     : set;
-  const updated = updateRow(projects, id, values, db);
-  // The project's members only get the clients of their projects, so the new client has to be sent to them again.
-  if (moved && set.clientId) renumber(clients, eq(clients.id, set.clientId), db);
-  return updated;
+  return db.transaction((tx) => {
+    const oldClient = tx.select({ id: projects.clientId }).from(projects).where(eq(projects.id, id)).get()?.id;
+    const updated = updateRow(projects, id, values, tx);
+    if (moved) {
+      // Those who reached it only through the old client keep the time they tracked on it.
+      const workers = new Set(
+        tx
+          .selectDistinct({ userId: entries.userId })
+          .from(entries)
+          .where(and(eq(entries.projectId, id), isNull(entries.deletedAt)))
+          .all()
+          .map((r) => r.userId),
+      );
+      keepTimeOfClientPeople(tx, id, workers, oldClient, set.clientId ?? null);
+    }
+    // The project's members only get the clients of their projects, so the new client has to be sent to them again.
+    if (moved && set.clientId) renumber(clients, eq(clients.id, set.clientId), tx);
+    return updated;
+  });
 }
 
 /** Idempotent. Throws if the link isn't there afterwards (e.g. a stale unique index on `path` swallowed the insert). */
@@ -272,6 +287,39 @@ export function removeProject(id: string, options: { withEntries?: boolean } = {
   });
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/**
+ * A project that changes client (a move, or a merge into one under another client) would cut off people who reached it
+ * only through the old client, and with it their own time. Those among `workers` (people with entries on it) whom the
+ * new client doesn't cover get a member row on `projectId` and it is sent to them again. The rest of the old client's
+ * people, and its leads, simply stop reaching it.
+ */
+function keepTimeOfClientPeople(
+  tx: Tx,
+  projectId: string,
+  workers: Set<string | null>,
+  fromClient: string | null | undefined,
+  intoClient: string | null | undefined,
+) {
+  if (!fromClient || fromClient === intoClient) return;
+  const covered = new Set(
+    intoClient
+      ? tx
+          .select({ userId: clientMembers.userId })
+          .from(clientMembers)
+          .where(eq(clientMembers.clientId, intoClient))
+          .all()
+          .map((r) => r.userId)
+      : [],
+  );
+  for (const t of tx.select().from(clientMembers).where(eq(clientMembers.clientId, fromClient)).all()) {
+    if (!t.userId || !workers.has(t.userId) || covered.has(t.userId)) continue;
+    tx.insert(projectMembers).values({ projectId, userId: t.userId, role: "member" }).onConflictDoNothing().run();
+    redeliver(t.userId, [projectId], tx);
+  }
+}
+
 /** Moves entries and directory links of `from` onto `into`, then removes `from`. */
 export function mergeProjects(from: string, into: string, actor?: Actor) {
   const who = assertCan(actor, "project:update");
@@ -301,29 +349,9 @@ export function mergeProjects(from: string, into: string, actor?: Actor) {
         .run();
       redeliver(t.userId, [into], tx);
     }
-    // Whoever reached `from` only through its client and has entries there moves with them: if `into` is under another
-    // client they would lose their own time, so they get a row on it.
+    // Whoever reached `from` only through its client and has entries there moves with them.
     const fromClient = tx.select({ id: projects.clientId }).from(projects).where(eq(projects.id, from)).get()?.id;
     const intoClient = tx.select({ id: projects.clientId }).from(projects).where(eq(projects.id, into)).get()?.id;
-    if (fromClient && fromClient !== intoClient) {
-      const covered = new Set(
-        intoClient
-          ? tx
-              .select({ userId: clientMembers.userId })
-              .from(clientMembers)
-              .where(eq(clientMembers.clientId, intoClient))
-              .all()
-              .map((r) => r.userId)
-          : [],
-      );
-      for (const t of tx.select().from(clientMembers).where(eq(clientMembers.clientId, fromClient)).all()) {
-        if (!t.userId || !movers.has(t.userId) || covered.has(t.userId)) continue;
-        tx.insert(projectMembers)
-          .values({ projectId: into, userId: t.userId, role: "member" })
-          .onConflictDoNothing()
-          .run();
-        redeliver(t.userId, [into], tx);
-      }
-    }
+    keepTimeOfClientPeople(tx, into, movers, fromClient, intoClient);
   });
 }
