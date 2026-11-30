@@ -1,7 +1,16 @@
 import "server-only";
 import "./db";
 import { listInvitations, listMembers, pendingInvitation } from "@track/auth";
-import { type Actor, assignmentsOf, can, clientTeam, getProject, projectTeam, type Role } from "@track/core";
+import {
+  type Actor,
+  assignmentsOf,
+  can,
+  clientTeam,
+  getProject,
+  projectTeam,
+  type Role,
+  reachesEverything,
+} from "@track/core";
 import { getClientTree } from "./data";
 
 export type MemberView = {
@@ -20,10 +29,7 @@ export function getMembersView(actor: Actor): { members: MemberView[]; invitatio
   if (!can(actor, "member:invite")) return undefined;
   return {
     members: listMembers().map((m) => {
-      const mine =
-        m.role === "owner" || m.role === "admin" || !can(actor, "project:assign")
-          ? null
-          : assignmentsOf(m.userId, actor);
+      const mine = reachesEverything(m.role) || !can(actor, "project:assign") ? null : assignmentsOf(m.userId, actor);
       return {
         userId: m.userId,
         name: m.name,
@@ -68,7 +74,7 @@ export function getProjectTeamView(actor: Actor, projectId: string): TeamView | 
     canMakeLeads: can(actor, "project:assign"),
     // Owners and admins reach every project anyway: assigning them would change nothing.
     candidates: members
-      .filter((m) => !on.has(m.userId) && !viaIds.has(m.userId) && m.role !== "owner" && m.role !== "admin")
+      .filter((m) => !on.has(m.userId) && !viaIds.has(m.userId) && !reachesEverything(m.role))
       .map((m) => ({ userId: m.userId, name: m.name || m.email })),
   };
 }
@@ -90,7 +96,7 @@ export function getClientTeamView(actor: Actor, clientId: string): TeamView | un
     team,
     canMakeLeads: can(actor, "project:assign"),
     candidates: members
-      .filter((m) => !on.has(m.userId) && m.role !== "owner" && m.role !== "admin")
+      .filter((m) => !on.has(m.userId) && !reachesEverything(m.role))
       .map((m) => ({ userId: m.userId, name: m.name || m.email })),
   };
 }
@@ -116,7 +122,7 @@ export function getMemberAccessView(actor: Actor, userId: string): MemberAccessV
   const m = listMembers().find((x) => x.userId === userId);
   if (!m) return undefined;
   const base = { userId: m.userId, name: m.name || m.email, email: m.email, role: m.role };
-  if (m.role === "owner" || m.role === "admin")
+  if (reachesEverything(m.role))
     return { ...base, reachesEverything: true, clients: [], clientRoles: {}, projectRoles: {} };
   const mine = assignmentsOf(userId, actor);
   return {

@@ -136,6 +136,13 @@ test("a project under a client the person works for gets no row of its own", () 
   setAssignments("ann", { projects: { [b2.id]: null } }, owner);
 });
 
+test("the project Team card refuses a project the person's client already covers", () => {
+  setAssignments("ann", { clients: { [B.id]: "member" } }, owner);
+  expect(() => assignProject(b2.id, "ann", "member", owner)).toThrow(/already covered/);
+  expect(rows().projects).toEqual([]);
+  setAssignments("ann", { clients: { [B.id]: null } }, owner);
+});
+
 test("only the organization-wide right may use it: a client lead, a project lead and a member are refused", () => {
   assignClient(A.id, "pat", "lead", owner);
   assignProject(b1.id, "ann", "lead", owner);

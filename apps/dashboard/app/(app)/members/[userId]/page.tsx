@@ -3,6 +3,7 @@ import { MemberAccess } from "@/components/member-access";
 import { PageHeader } from "@/components/page-header";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { getMemberAccessView } from "@/lib/members";
+import { decodeParam } from "@/lib/params";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,9 @@ export default async function Page({ params }: { params: Promise<{ userId: strin
   if (!accountsEnabled()) notFound();
   const { userId } = await params;
   const { actor } = await requireSession(`/members/${userId}`);
-  const view = getMemberAccessView(actor, decodeURIComponent(userId));
+  const decoded = decodeParam(userId);
+  if (decoded === null) notFound();
+  const view = getMemberAccessView(actor, decoded);
   if (!view) notFound();
   return (
     <>

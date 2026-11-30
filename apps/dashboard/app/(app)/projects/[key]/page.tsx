@@ -21,6 +21,7 @@ import { DayChart } from "@/components/week-charts";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { getCapabilities, getProjectDetail, getRunningTimers } from "@/lib/data";
 import { getProjectTeamView } from "@/lib/members";
+import { decodeParam } from "@/lib/params";
 import { requireSession } from "@/lib/session";
 import { parsePeriodPage, parseProjectTab } from "@/lib/view-params";
 
@@ -46,7 +47,9 @@ export default async function Page({
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
   const requested = parseProjectTab(sp);
-  const detail = getProjectDetail(actor, decodeURIComponent(key), period, page, new Date(), sort);
+  const decoded = decodeParam(key);
+  if (decoded === null) notFound();
+  const detail = getProjectDetail(actor, decoded, period, page, new Date(), sort);
   if (!detail) notFound();
   const { project: p, entries, days, totalMs } = detail;
   const path = `/projects/${p.key}`;
