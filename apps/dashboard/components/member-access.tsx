@@ -157,6 +157,7 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
                         {clientRole ? (
                           <span className="text-muted-foreground text-sm">
                             {clientRole === "lead" ? "Lead" : "Member"} via client
+                            {projects[p.id] && ` · ${projects[p.id] === "lead" ? "Lead" : "Member"} on its own`}
                           </span>
                         ) : (
                           <RoleSelect

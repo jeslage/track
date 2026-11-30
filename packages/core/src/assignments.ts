@@ -147,6 +147,16 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
       .from(projectMembers)
       .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
       .get();
+    // No second row for what the person's client already covers (same rule as `setAssignments`): it would outlive
+    // their client role and keep them on the project after they left the client.
+    if (!before && project.clientId) {
+      const viaClient = tx
+        .select({ role: clientMembers.role })
+        .from(clientMembers)
+        .where(and(eq(clientMembers.clientId, project.clientId), eq(clientMembers.userId, userId)))
+        .get();
+      if (viaClient) throw new TrackError("That project is already covered by the person's client.");
+    }
     tx.insert(projectMembers)
       .values({ projectId, userId, role })
       .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role } })

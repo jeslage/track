@@ -26,6 +26,7 @@ import { accountsEnabled } from "@/lib/auth-mode";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getCapabilities, getClientDetail, getReport, getRunningTimers } from "@/lib/data";
 import { getClientTeamView } from "@/lib/members";
+import { decodeParam } from "@/lib/params";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
@@ -57,7 +58,9 @@ export default async function Page({
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
   const requested = parseClientTab(sp);
 
-  const detail = getClientDetail(actor, decodeURIComponent(slug), period, page, new Date(), sort);
+  const decoded = decodeParam(slug);
+  if (decoded === null) notFound();
+  const detail = getClientDetail(actor, decoded, period, page, new Date(), sort);
   if (!detail) notFound();
   const can = getCapabilities(actor);
 

@@ -243,9 +243,9 @@ test("deleting a client keeps its people on its projects: their own rows, a clie
   const E = createClient({ name: "Epsilon", code: "EP" }, owner);
   const e1 = createProject({ name: "E one", clientId: E.id }, owner);
   const e2 = createProject({ name: "E two", clientId: E.id }, owner);
+  assignProject(e2.id, "ann", "member", owner); // a direct row from before the client role stays as it is
   assignClient(E.id, "ann", "member", owner);
   assignClient(E.id, "pat", "lead", owner);
-  assignProject(e2.id, "ann", "member", owner); // a direct row already there stays as it is
   expect(act("ann").assigned).not.toBe("all");
   removeClient(E.id, owner);
 
