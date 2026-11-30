@@ -223,15 +223,7 @@ export function updateProject(
     const updated = updateRow(projects, id, values, tx);
     if (moved) {
       // Those who reached it only through the old client keep the time they tracked on it.
-      const workers = new Set(
-        tx
-          .selectDistinct({ userId: entries.userId })
-          .from(entries)
-          .where(and(eq(entries.projectId, id), isNull(entries.deletedAt)))
-          .all()
-          .map((r) => r.userId),
-      );
-      keepTimeOfClientPeople(tx, id, workers, oldClient, set.clientId ?? null);
+      keepTimeOfClientPeople(tx, id, workersOn(tx, id), oldClient, set.clientId ?? null);
     }
     // The project's members only get the clients of their projects, so the new client has to be sent to them again.
     if (moved && set.clientId) renumber(clients, eq(clients.id, set.clientId), tx);
@@ -289,13 +281,25 @@ export function removeProject(id: string, options: { withEntries?: boolean } = {
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
+/** Everyone with a live entry on the project (the people a move must not cut off from their own time). */
+export function workersOn(tx: Tx, projectId: string): Set<string | null> {
+  return new Set(
+    tx
+      .selectDistinct({ userId: entries.userId })
+      .from(entries)
+      .where(and(eq(entries.projectId, projectId), isNull(entries.deletedAt)))
+      .all()
+      .map((r) => r.userId),
+  );
+}
+
 /**
  * A project that changes client (a move, or a merge into one under another client) would cut off people who reached it
  * only through the old client, and with it their own time. Those among `workers` (people with entries on it) whom the
  * new client doesn't cover get a member row on `projectId` and it is sent to them again. The rest of the old client's
  * people, and its leads, simply stop reaching it.
  */
-function keepTimeOfClientPeople(
+export function keepTimeOfClientPeople(
   tx: Tx,
   projectId: string,
   workers: Set<string | null>,
