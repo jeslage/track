@@ -31,6 +31,10 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@v4
         with:
+          # A personal access token, not the built-in one: pull requests and tags made with GITHUB_TOKEN start no
+          # workflows, so CI would never run on the release pull request. Contents, pull requests and issues (labels),
+          # read and write, for this repository only. It expires: renew it, or this step fails with an auth error.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 

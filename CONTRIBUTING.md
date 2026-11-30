@@ -39,6 +39,8 @@ hand: Release Please keeps a pull request titled "chore(main): release X.Y.Z" op
 every `package.json` and `apps/menubar/Resources/Info.plist` and the new `CHANGELOG.md` entry. Merging it tags
 `vX.Y.Z`, creates the GitHub release, and the same workflow publishes the Docker image. Configuration:
 `release-please-config.json` and `.release-please-manifest.json`.
+The workflow uses a personal access token (repository secret `RELEASE_PLEASE_TOKEN`: contents, pull requests and issues,
+read and write) so that CI runs on the release pull request; it expires, so renew it before then.
 
 ## Running a server while developing
 
