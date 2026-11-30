@@ -19,7 +19,11 @@ Tests use temporary databases and never touch yours.
 ## Changing things
 
 - Work on a branch and open a pull request against `main`. Keep it to one thing.
-- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …).
+- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …). This is
+  not only style: [Release Please](https://github.com/googleapis/release-please) reads them to pick the next version
+  and write the changelog (below 1.0: `feat:` raises the minor number, `fix:` the patch number, `feat!:` or a
+  `BREAKING CHANGE:` footer also the minor number). A change that bumps `PROTOCOL_VERSION` must say so in a
+  `BREAKING CHANGE:` footer.
 - **Tests** go with the change. A fix gets a test that fails without it. Where a rule decides who may see or change
   something (permissions, scoping, sync), test the refused case too.
 - **Database changes**: edit `packages/db/src/schema.ts` and run `bun run db:generate`; commit the generated files.
@@ -27,6 +31,14 @@ Tests use temporary databases and never touch yours.
   the app. A new app must not carry its own schema.
 - **Security-relevant code** (accounts, sessions, scoping, sync): read the relevant parts of AGENTS.md first, and don't
   weaken a rule to make something work. Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## Releases
+
+There is one version for everything (the CLI, the dashboard, the menu bar app, the server image). Nobody bumps it by
+hand: Release Please keeps a pull request titled "chore(main): release X.Y.Z" open on `main` with the version bump in
+every `package.json` and `apps/menubar/Resources/Info.plist` and the new `CHANGELOG.md` entry. Merging it tags
+`vX.Y.Z`, creates the GitHub release, and the same workflow publishes the Docker image. Configuration:
+`release-please-config.json` and `.release-please-manifest.json`.
 
 ## Running a server while developing
 
