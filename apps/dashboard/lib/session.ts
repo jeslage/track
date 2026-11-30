@@ -47,6 +47,16 @@ export const currentSession = cache(async (): Promise<Session | null> => {
   };
 });
 
+/**
+ * Whether a request's cookie is still a login of a member, asked again later with the headers kept from when it
+ * arrived (a stream that stays open long after the request, where `headers()` no longer works).
+ */
+export async function sessionStillValid(requestHeaders: Headers): Promise<boolean> {
+  if (!accountsEnabled()) return true;
+  const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(requestHeaders) });
+  return !!found && actorFor(found.user.id) !== undefined;
+}
+
 /** The session, or a redirect to the login page (back here afterwards). The check every page makes first. */
 export async function requireSession(next?: string): Promise<Session> {
   const session = await currentSession();
