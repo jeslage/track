@@ -1,36 +1,37 @@
-# Track sync server: the database (a volume) plus an API your devices sync with, e.g. via Dokploy.
+# track with accounts: the dashboard (with a login) and the sync API your devices use, in one container, with the
+# database on a volume. Put it behind a reverse proxy that does HTTPS (Dokploy, Traefik, Caddy, nginx).
 #
-#   TRACK_SERVER_TOKEN=$(openssl rand -hex 32) docker compose up -d --build
-#   track login https://your-domain          # on every device, with that token
+#   cp .env.example .env              # then fill in BETTER_AUTH_SECRET and BETTER_AUTH_URL
+#   docker compose up -d              # pulls ghcr.io/jeslage/track; add --build to build it from this checkout
+#   docker compose logs track         # the setup code for creating the first account is printed here
 #
-# `sync` is the API only, protected by the token: this is the one to put on a domain.
-# `dashboard` (UI + the same API) has no login in this token mode (accounts mode isn't wired into this file yet):
-# enable it with COMPOSE_PROFILES=dashboard and keep it private
-# (VPN, Tailscale, SSH tunnel), never on a public domain.
-x-track: &track
-  build: .
-  restart: unless-stopped
-  environment: &track-env
-    TRACK_DB: /data/track.db
-    TRACK_SERVER_TOKEN: "${TRACK_SERVER_TOKEN:?Set TRACK_SERVER_TOKEN (at least 16 characters; try openssl rand -hex 32)}"
-    TRACK_SERVER_USER: ${TRACK_SERVER_USER:-owner}
-    TZ: ${TZ:-Europe/Berlin}
-  volumes:
-    - track-data:/data
-  expose:
-    - "3000"
-
+# Then open BETTER_AUTH_URL, create the owner account with that code, and on each machine run `track login <url>`.
+# The simple shared-token mode is in docker-compose.token.yml. Everything is explained in docs/self-hosting.md.
 services:
-  sync:
-    <<: *track
-    command: ["bun", "/app/packages/server/src/serve.ts"]
+  track:
+    image: ghcr.io/jeslage/track:${TRACK_VERSION:-latest}
+    build: .
+    restart: unless-stopped
     environment:
-      <<: *track-env
-      PORT: "3000"
-
-  dashboard:
-    <<: *track
-    profiles: ["dashboard"]
+      TRACK_DB: /data/track.db
+      TZ: ${TZ:-Europe/Berlin}
+      # accounts: both are required
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (at least 32 characters; try openssl rand -hex 32)}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to the address people reach this at, e.g. https://track.example.com}"
+      # how many reverse proxies stand in front (the client's address, for rate limits, comes from them)
+      TRACK_TRUSTED_PROXIES: ${TRACK_TRUSTED_PROXIES:-1}
+      TRACK_TRUSTED_ORIGINS: ${TRACK_TRUSTED_ORIGINS:-}
+      TRACK_SETUP_CODE: ${TRACK_SETUP_CODE:-}
+      # optional mail (invitations, password reset): both or neither
+      TRACK_SMTP_URL: ${TRACK_SMTP_URL:-}
+      TRACK_MAIL_FROM: ${TRACK_MAIL_FROM:-}
+    volumes:
+      - track-data:/data
+    expose:
+      - "3000"
+    # published only on this machine, for a proxy running beside it; remove to rely on the proxy network alone
+    ports:
+      - "127.0.0.1:${TRACK_PORT:-3000}:3000"
 
 volumes:
   track-data:

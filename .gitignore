@@ -8,3 +8,4 @@ next-env.d.ts
 # local settings and secrets (e.g. apps/dashboard/.env.local)
 .env
 .env.*
+!.env.example
