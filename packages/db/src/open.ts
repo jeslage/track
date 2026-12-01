@@ -60,6 +60,17 @@ export function getDb(): Db {
 }
 
 /**
+ * Writes a consistent, compacted copy of the database to `dest` while it is in use (`VACUUM INTO`, which also folds in
+ * the WAL file). `dest` must not exist yet. Copying the file by hand is not safe in WAL mode.
+ */
+export function backupDatabase(dest: string) {
+  getDb();
+  if (!cached) throw new Error("database not open");
+  if (existsSync(dest)) throw new Error(`${dest} already exists`);
+  cached.raw.run(`VACUUM INTO '${dest.replaceAll("'", "''")}'`);
+}
+
+/**
  * A number that changes whenever another connection (e.g. the CLI) commits to the database.
  * Commits made through this connection do not change it. Poll it to detect external writes.
  */

@@ -15,6 +15,7 @@
     "dev:mail": "docker compose -f docker-compose.dev.yml up -d",
     "dev:mail:stop": "docker compose -f docker-compose.dev.yml down",
     "server:reset-password": "bun packages/server/src/reset-password.ts",
+    "server:backup": "bun packages/server/src/backup.ts",
     "mail:preview": "bun run --cwd packages/mail preview",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

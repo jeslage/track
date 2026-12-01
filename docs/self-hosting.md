@@ -64,18 +64,36 @@ Every variable is listed in the README's [Configuration](../README.md#configurat
 
 ## Backing up
 
-Everything is in one SQLite file on the `track-data` volume. Take a consistent copy while the server runs:
+Everything is in one SQLite file on the `track-data` volume. The image has a backup command that takes a consistent
+copy while the server runs (`VACUUM INTO`), puts it in `/data/backups/track-YYYYMMDD-HHMMSS.db` (UTC) and deletes the
+oldest copies beyond the newest 14:
 
 ```sh
-docker compose exec track bun -e '
-  import { Database } from "bun:sqlite";
-  new Database("/data/track.db").run("VACUUM INTO \x27/data/backup.db\x27");'
-docker compose cp track:/data/backup.db ./track-$(date +%F).db
-docker compose exec track rm /data/backup.db
+docker compose exec track bun /app/packages/server/src/backup.ts            # --keep <n> (0 keeps all), --dir <folder>
+docker compose cp track:/data/backups ./track-backups                        # fetch them
 ```
 
-Copy the result off the machine, and try restoring one now and then: stop the service, put the file at `/data/track.db`
-on the volume (and remove `track.db-wal` and `track.db-shm`), start it again.
+`TRACK_BACKUP_DIR` changes the default folder. From a source checkout: `bun run server:backup`.
+
+Copies on the same volume protect you against a bad upgrade or a deleted row, **not** against losing the machine. Get
+them off it too (see below), and try restoring one now and then: stop the service, put the file at `/data/track.db` on
+the volume (and remove `track.db-wal` and `track.db-shm`), start it again.
+
+### On a schedule in Dokploy
+
+1. Open the Compose service, go to **Schedules** and create one. (Field names may differ a little between Dokploy
+   versions.)
+2. Type **Compose**, service name `track`, shell `sh`, cron `0 3 * * *` (every night at 03:00 server time).
+3. Command: `bun /app/packages/server/src/backup.ts --keep 14`
+4. Run it once by hand from the same page and look at the log for `Backup written to /data/backups/...`.
+
+The command runs inside the container as the `bun` user with the container's environment, so `TRACK_DB` is already set
+and `/data` is writable. Use `--keep 30` or more if you want a longer history; each copy is about the size of the database.
+
+**Off the machine:** Dokploy's volume backups (Volume Backups on the service, to an S3-compatible destination) can
+back up `track-data`. That volume also holds the live `track.db`, whose copy may be inconsistent (WAL mode), but the
+`backups/` folder in it is always complete, and that is the part to restore from. Alternatively pull the folder with
+`rsync` or `scp` from the host's volume path (`docker volume inspect <project>_track-data`).
 
 Don't copy `track.db` alone while the server is running: in WAL mode some of the data may still be in `track.db-wal`.
 A snapshot of the whole volume is fine as long as it takes all three files at once.
