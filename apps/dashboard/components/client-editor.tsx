@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CURRENCIES, rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -25,9 +26,12 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createClientAction, updateClientAction } from "@/lib/actions/clients";
 import { type ClientForm, clientForm } from "@/lib/schemas";
+
+const NO_CURRENCY = "__none__";
 
 type Palette = { colors: { name: string; hex: string }[]; suggested: string };
 
@@ -38,6 +42,8 @@ export type EditableClient = {
   code: string | null;
   colorName: string | null;
   notes: string | null;
+  currency: string | null;
+  rateCents: number | null;
   projects: unknown[];
 };
 
@@ -82,6 +88,8 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
       code: client?.code ?? "",
       color: client?.colorName ?? palette.suggested,
       notes: client?.notes ?? "",
+      currency: client?.currency ?? "",
+      rate: rateInput(client?.rateCents),
     },
   });
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -89,6 +97,17 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
     const sub = form.watch(() => form.clearErrors("root"));
     return () => sub.unsubscribe();
   }, [form]);
+  // The common ones, plus the client's own if it was set to something else (the CLI takes any ISO code).
+  const currencyItems = useMemo(
+    () => [
+      { value: NO_CURRENCY, label: "None" },
+      ...(client?.currency && !CURRENCIES.some((c) => c.code === client.currency)
+        ? [{ value: client.currency, label: client.currency }]
+        : []),
+      ...CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })),
+    ],
+    [client?.currency],
+  );
   const code = form.watch("code");
   const codeChanged = edit && !!client?.code && code.trim().toUpperCase() !== client.code;
 
@@ -117,7 +136,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
           <DialogTitle>{edit ? "Edit client" : "Add client"}</DialogTitle>
           <DialogDescription>
             {edit
-              ? "Rename the client or change its code, color and notes."
+              ? "Rename the client or change its code, color, rate and notes."
               : "Clients group projects and get a color."}
           </DialogDescription>
         </DialogHeader>
@@ -184,6 +203,51 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
               </Field>
             )}
           />
+          <div className="grid grid-cols-[11rem_1fr] gap-3">
+            <Controller
+              control={form.control}
+              name="currency"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="client-currency">Currency</FieldLabel>
+                  <Select
+                    items={currencyItems}
+                    value={field.value || NO_CURRENCY}
+                    onValueChange={(v) => field.onChange(!v || v === NO_CURRENCY ? "" : v)}
+                  >
+                    <SelectTrigger id="client-currency" className="w-full" aria-invalid={fieldState.invalid}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencyItems.map((i) => (
+                        <SelectItem key={i.value} value={i.value}>
+                          {i.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="rate"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="client-rate">Hourly rate</FieldLabel>
+                  <Input
+                    id="client-rate"
+                    inputMode="decimal"
+                    placeholder="Optional, e.g. 85"
+                    aria-invalid={fieldState.invalid}
+                    {...field}
+                  />
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+          </div>
           <Controller
             control={form.control}
             name="notes"

@@ -1,11 +1,13 @@
 import "./db";
 import {
   type Actor,
+  billableAmount,
   CLIENT_COLORS,
   can,
   canCreateProject,
   clientColorHex,
   durationMs,
+  effectiveRate,
   entriesBetween,
   isForgotten,
   isScoped,
@@ -185,6 +187,10 @@ export type TimerEntry = {
   own: boolean;
   /** Whose it is, when it isn't yours. */
   person: string | null;
+  /** Whether its project is billed (entries inherit it). */
+  billable: boolean;
+  /** The hourly rate that applies, null when there is none or this person may not see it (`entry:read-all`). */
+  rate: { cents: number; currency: string } | null;
 };
 
 const toTimerEntry = (
@@ -209,6 +215,8 @@ const toTimerEntry = (
   running: e.endedAt === null,
   own: !isScoped(actor) || e.userId === actor.userId,
   person: isScoped(actor) && e.userId !== actor.userId ? (names.get(e.userId ?? "") ?? "Someone") : null,
+  billable: e.project.billable,
+  rate: can(actor, "entry:read-all", { projectId: e.projectId }) ? effectiveRate(e.project, e.project.client) : null,
 });
 
 /**
@@ -242,6 +250,9 @@ export type ProjectNode = {
   plannedMinutes: number | null;
   /** Share of the budget used (1 = 100%, may exceed it), null without a budget. */
   usedShare: number | null;
+  /** The project's own hourly rate in cents (null: the client's applies), only for those who see the team's time. */
+  rateCents: number | null;
+  billable: boolean;
   entries: number;
   totalMs: number;
   lastStartedAt: string | null;
@@ -264,6 +275,9 @@ export type ClientNode = {
   /** Palette name of the color (what the edit form stores). */
   colorName: string | null;
   notes: string | null;
+  /** ISO code and default hourly rate (cents); the rate only for those who may see it. */
+  currency: string | null;
+  rateCents: number | null;
   projects: ProjectNode[];
   canManage: boolean;
   /** May create a project under this client (the organization-wide right, or leading it). */
@@ -298,6 +312,8 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       // Budgets are the team's business: only who may read everyone's time on the project sees them.
       plannedMinutes: seesTeam(p.id) ? p.plannedMinutes : null,
       usedShare: seesTeam(p.id) ? plannedUsage(totalMs, p.plannedMinutes) : null,
+      rateCents: seesTeam(p.id) ? p.rateCents : null,
+      billable: p.billable,
       entries: entries.length,
       totalMs,
       lastStartedAt: entries[0]?.startedAt ?? null,
@@ -319,6 +335,8 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       color,
       colorName: c.color,
       notes: c.notes,
+      currency: c.currency,
+      rateCents: can(actor, "entry:read-all", { clientId: c.id }) ? c.rateCents : null,
       projects: projects.filter((p) => p.clientId === c.id).map((p) => toNode(p, color)),
       canManage: can(actor, "client:manage"),
       canCreateProject: canCreateProject(actor, c.id),
@@ -334,6 +352,8 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       color: null,
       colorName: null,
       notes: null,
+      currency: null,
+      rateCents: null,
       projects: orphans,
       canManage: false,
       canCreateProject: canCreateProject(actor, null),
@@ -534,8 +554,17 @@ export type Report = {
     color: string | null;
     entries: number;
     ms: number;
+    /** Billed time: all of it for a billable project with a rate, else 0. */
+    billableMs: number;
+    /** The hourly rate that applies, null when none or not yours to see. */
+    rate: { cents: number; currency: string } | null;
+    /** `billableMs` at the rate, in cents; null without a rate. */
+    amountCents: number | null;
   }[];
   totalMs: number;
+  billableMs: number;
+  /** What the month comes to, per currency (a report of all clients can mix them); empty without rates. */
+  amounts: { currency: string; cents: number }[];
 };
 
 /**
@@ -573,10 +602,21 @@ export function getReport(
       color: e.clientColor,
       entries: 0,
       ms: 0,
+      billableMs: 0,
+      rate: e.rate,
+      amountCents: null,
     };
     row.entries += 1;
     row.ms += e.durationMs;
+    if (e.billable && e.rate) row.billableMs += e.durationMs;
     byProject.set(e.projectId, row);
+  }
+  // Sum the time first and round once per project, so a month never drifts by a cent per entry.
+  const amounts = new Map<string, number>();
+  for (const row of byProject.values()) {
+    if (!row.rate) continue;
+    row.amountCents = billableAmount(row.billableMs, row.rate.cents);
+    amounts.set(row.rate.currency, (amounts.get(row.rate.currency) ?? 0) + row.amountCents);
   }
 
   return {
@@ -585,6 +625,10 @@ export function getReport(
     entries,
     projects: [...byProject.values()].sort((a, b) => a.key.localeCompare(b.key)),
     totalMs: entries.reduce((sum, e) => sum + e.durationMs, 0),
+    billableMs: [...byProject.values()].reduce((sum, p) => sum + p.billableMs, 0),
+    amounts: [...amounts]
+      .map(([currency, cents]) => ({ currency, cents }))
+      .sort((a, b) => a.currency.localeCompare(b.currency)),
   };
 }
 

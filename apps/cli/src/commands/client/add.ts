@@ -1,8 +1,9 @@
 import { intro, outro, text } from "@clack/prompts";
 import {
-  addClient,
   CLIENT_COLORS,
+  createClient,
   findClient,
+  parseRate,
   suggestClientCode,
   suggestClientColor,
   validateClientCode,
@@ -22,6 +23,8 @@ export default defineCommand({
       type: "string",
       description: `Color: ${CLIENT_COLORS.map((c) => c.name).join(", ")} (next free one by default)`,
     },
+    currency: { type: "string", description: "Currency of the client's rates, e.g. EUR" },
+    rate: { type: "string", description: "Default hourly rate, e.g. 85 or 85.50 (needs --currency)" },
   },
   async run({ args }) {
     intro(pc.inverse(" track client add "));
@@ -47,7 +50,11 @@ export default defineCommand({
       const error = validateClientColor(color);
       if (error) fail(error);
     } else if (process.stdin.isTTY) color = await pickColor(suggestClientColor());
-    const client = orFail(() => addClient(name, code || suggestion, color));
+    const rateCents = args.rate ? parseRate(args.rate) : undefined;
+    if (args.rate && rateCents === undefined) fail(`Can't read the rate '${args.rate}'. Try 85 or 85.50.`);
+    const client = orFail(() =>
+      createClient({ name, code: code || suggestion, color, currency: args.currency, rateCents }),
+    );
     outro(
       `Added ${clientDot(client.color)} ${paintClient(client.name, client.color)} (${client.code}), projects will be ${client.code}-1, ${client.code}-2, …`,
     );

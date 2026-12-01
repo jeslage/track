@@ -20,6 +20,9 @@ export default defineCommand({
             client: clientSummary(p),
             archived: !!p.archived,
             plannedMinutes: p.plannedMinutes,
+            rateCents: p.rateCents,
+            currency: p.client?.currency ?? null,
+            billable: p.billable,
           })),
         ),
       );

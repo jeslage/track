@@ -52,13 +52,15 @@ function failed<T>(result: ActionResult<T>) {
 }
 
 const makeClient = async (name: string, code: string) => {
-  ok(await clientsActions.createClientAction({ name, code, color: "", notes: "" }));
+  ok(await clientsActions.createClientAction({ name, code, color: "", notes: "", currency: "", rate: "" }));
   const client = core.findClient(name);
   if (!client) throw new Error("client missing");
   return client;
 };
 const makeProject = async (name: string, client = "", planned = "") => {
-  const { key } = ok(await projectsActions.createProjectAction({ name, client, tags: "", planned }));
+  const { key } = ok(
+    await projectsActions.createProjectAction({ name, client, tags: "", planned, rate: "", billable: true }),
+  );
   const project = core.findProjectByName(key);
   if (!project) throw new Error("project missing");
   return { project, key };
@@ -66,7 +68,9 @@ const makeProject = async (name: string, client = "", planned = "") => {
 
 test("invalid input gives field errors, a broken rule gives its message, and neither refreshes the pages", async () => {
   revalidated.length = 0;
-  const invalid = failed(await clientsActions.createClientAction({ name: "", code: "", color: "", notes: "" }));
+  const invalid = failed(
+    await clientsActions.createClientAction({ name: "", code: "", color: "", notes: "", currency: "", rate: "" }),
+  );
   expect(invalid.fieldErrors?.name).toBe("Enter a name");
 
   const rule = failed(await timer.startTimer({ project: "No such project", description: "" }));
@@ -81,18 +85,44 @@ test("a successful action refreshes the whole layout", async () => {
 });
 
 test("clients: create, reject a duplicate, change the code (the page slug follows), delete keeps projects", async () => {
-  const created = ok(await clientsActions.createClientAction({ name: "Acme Co", code: "ac", color: "", notes: "" }));
+  const created = ok(
+    await clientsActions.createClientAction({
+      name: "Acme Co",
+      code: "ac",
+      color: "",
+      notes: "",
+      currency: "",
+      rate: "",
+    }),
+  );
   expect(created.message).toBe("Added Acme Co");
   expect(created.slug).toBe("AC");
 
   expect(
-    failed(await clientsActions.createClientAction({ name: "acme co", code: "", color: "", notes: "" })).error,
+    failed(
+      await clientsActions.createClientAction({
+        name: "acme co",
+        code: "",
+        color: "",
+        notes: "",
+        currency: "",
+        rate: "",
+      }),
+    ).error,
   ).toContain("already exists");
 
   const client = core.findClient("Acme Co");
   if (!client) throw new Error("client missing");
   const updated = ok(
-    await clientsActions.updateClientAction({ id: client.id, name: "Acme Co", code: "ACM", color: "", notes: "vip" }),
+    await clientsActions.updateClientAction({
+      id: client.id,
+      name: "Acme Co",
+      code: "ACM",
+      color: "",
+      notes: "vip",
+      currency: "",
+      rate: "",
+    }),
   );
   expect(updated.slug).toBe("ACM");
   expect(core.findClient("Acme Co")?.notes).toBe("vip");
@@ -118,6 +148,8 @@ test("projects: planned days, moving to a client changes the key, archive and re
       client: client.id,
       tags: "a, b",
       planned: "7:30",
+      rate: "",
+      billable: true,
     }),
   );
   expect(moved.key).toBe("PL-1");
@@ -132,8 +164,16 @@ test("projects: planned days, moving to a client changes the key, archive and re
   expect(core.getProject(project.id)?.archived).toBeNull();
 
   expect(
-    failed(await projectsActions.createProjectAction({ name: "Bad", client: "", tags: "", planned: "soon" }))
-      .fieldErrors?.planned,
+    failed(
+      await projectsActions.createProjectAction({
+        name: "Bad",
+        client: "",
+        tags: "",
+        planned: "soon",
+        rate: "",
+        billable: true,
+      }),
+    ).fieldErrors?.planned,
   ).toBeTruthy();
 });
 
@@ -266,10 +306,24 @@ test("without a session no action runs, nothing is written and nothing is refres
   signedIn.session = null;
   try {
     const results = [
-      await clientsActions.createClientAction({ name: "Nobody", code: "", color: "", notes: "" }),
+      await clientsActions.createClientAction({
+        name: "Nobody",
+        code: "",
+        color: "",
+        notes: "",
+        currency: "",
+        rate: "",
+      }),
       await timer.startTimer({ project: "Whatever", description: "" }),
       await entriesActions.deleteEntryAction({ id: "x" }),
-      await projectsActions.createProjectAction({ name: "Nobody", client: "", tags: "", planned: "" }),
+      await projectsActions.createProjectAction({
+        name: "Nobody",
+        client: "",
+        tags: "",
+        planned: "",
+        rate: "",
+        billable: true,
+      }),
     ];
     for (const r of results) expect(failed(r).error).toBe("Please sign in.");
     expect(core.listClients()).toHaveLength(before);
@@ -296,10 +350,28 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
     if (leftover) core.finishEntry(leftover.id, new Date(), core.LOCAL_ACTOR);
     expect(ok(await timer.startTimer({ project: project.name, description: "allowed" })).message).toContain("Tracking"); // entry:track
     expect(
-      failed(await clientsActions.createClientAction({ name: "Refused", code: "", color: "", notes: "" })).error,
+      failed(
+        await clientsActions.createClientAction({
+          name: "Refused",
+          code: "",
+          color: "",
+          notes: "",
+          currency: "",
+          rate: "",
+        }),
+      ).error,
     ).toContain("permission");
     expect(
-      failed(await projectsActions.createProjectAction({ name: "Refused", client: "", tags: "", planned: "" })).error,
+      failed(
+        await projectsActions.createProjectAction({
+          name: "Refused",
+          client: "",
+          tags: "",
+          planned: "",
+          rate: "",
+          billable: true,
+        }),
+      ).error,
     ).toContain("create projects");
     expect(core.findClient("Refused")).toBeUndefined();
   } finally {

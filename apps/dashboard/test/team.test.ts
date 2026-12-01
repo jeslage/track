@@ -214,7 +214,7 @@ test("assigning people: a lead on their project, not a member, and the team view
 test("a project owner creates projects only for clients they lead, not for ones they merely work on", async () => {
   as("pat");
   const create = (name: string, client: string) =>
-    projectsActions.createProjectAction({ name, client, tags: "", planned: "" });
+    projectsActions.createProjectAction({ name, client, tags: "", planned: "", rate: "", billable: true });
   expect(failed(await create("Sneaky other", other.id))).toMatch(/clients you lead/);
   expect(failed(await create("Sneaky internal", ""))).toMatch(/clients you lead/);
   expect(data.getClientChoices(as("pat")).map((c) => [c.name, c.canCreate])).toEqual([
@@ -246,7 +246,14 @@ test("client team: a lead adds members, not leads; a member of the client sees a
   // a project made later under the client shows up for ann, and the project's team shows her "via client"
   as("pat");
   const later = ok(
-    await projectsActions.createProjectAction({ name: "Pat later", client: patCo.id, tags: "", planned: "" }),
+    await projectsActions.createProjectAction({
+      name: "Pat later",
+      client: patCo.id,
+      tags: "",
+      planned: "",
+      rate: "",
+      billable: true,
+    }),
   );
   expect(data.getProjects(as("ann")).some((p) => p.key === later.key)).toBe(true);
   const view = membersView.getProjectTeamView(
@@ -262,7 +269,14 @@ test("client team: a lead adds members, not leads; a member of the client sees a
 test("a project owner who creates a project leads it, and sees it at once", async () => {
   as("pat");
   const { key } = ok(
-    await projectsActions.createProjectAction({ name: "Pat's", client: patCo.id, tags: "", planned: "" }),
+    await projectsActions.createProjectAction({
+      name: "Pat's",
+      client: patCo.id,
+      tags: "",
+      planned: "",
+      rate: "",
+      billable: true,
+    }),
   );
   const mine = data.getProjects(as("pat")).find((p) => p.key === key);
   expect([mine?.canEdit, mine?.canAssign, mine?.canDelete]).toEqual([true, true, false]);

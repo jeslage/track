@@ -64,6 +64,78 @@ export function parsePlannedTime(input: string, hoursPerDay: number): PlannedTim
 export const parsePlanned = (input: string, hoursPerDay: number): number | undefined =>
   parsePlannedTime(input, hoursPerDay)?.totalMinutes;
 
+/** Highest hourly rate accepted, in minor units (100 000.00). */
+export const MAX_RATE_CENTS = 10_000_000;
+
+/**
+ * Whether `code` is an ISO 4217 currency with two decimals (EUR, USD, GBP, ...). Rates are stored in hundredths, so
+ * currencies with other decimals (JPY, KWD) are refused rather than shown wrong.
+ */
+export function isCurrency(code: string): boolean {
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  try {
+    return (
+      new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits === 2
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Common currencies for pickers (all two-decimal, a test checks `isCurrency`). The CLI and API accept any other ISO code. */
+export const CURRENCIES: { code: string; name: string }[] = [
+  { code: "EUR", name: "Euro" },
+  { code: "USD", name: "US dollar" },
+  { code: "GBP", name: "British pound" },
+  { code: "CHF", name: "Swiss franc" },
+  { code: "CAD", name: "Canadian dollar" },
+  { code: "AUD", name: "Australian dollar" },
+  { code: "NZD", name: "New Zealand dollar" },
+  { code: "SEK", name: "Swedish krona" },
+  { code: "NOK", name: "Norwegian krone" },
+  { code: "DKK", name: "Danish krone" },
+  { code: "PLN", name: "Polish zloty" },
+  { code: "CZK", name: "Czech koruna" },
+  { code: "HUF", name: "Hungarian forint" },
+  { code: "RON", name: "Romanian leu" },
+  { code: "TRY", name: "Turkish lira" },
+  { code: "INR", name: "Indian rupee" },
+  { code: "SGD", name: "Singapore dollar" },
+  { code: "HKD", name: "Hong Kong dollar" },
+  { code: "ZAR", name: "South African rand" },
+  { code: "BRL", name: "Brazilian real" },
+  { code: "MXN", name: "Mexican peso" },
+];
+
+/** An hourly rate as people write it ("85", "85.5", "85,50") → cents. undefined if unparseable, 0 or too high. */
+export function parseRate(input: string): number | undefined {
+  const text = input.trim().replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return undefined;
+  const cents = Math.round(Number(text) * 100);
+  return cents >= 1 && cents <= MAX_RATE_CENTS ? cents : undefined;
+}
+
+/** Cents → "85.50", for form fields (no currency symbol). */
+export const rateInput = (cents: number | null | undefined): string => (cents == null ? "" : (cents / 100).toFixed(2));
+
+/** 8550, "EUR" → "€85.50" (the `locale` only changes the separators; default English). */
+export function formatMoney(cents: number, currency: string, locale = "en"): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(cents / 100);
+}
+
+/** The rate that applies: the project's own, else its client's. null when none, or no currency to put it in. */
+export function effectiveRate(
+  project: { rateCents: number | null },
+  client: { rateCents: number | null; currency: string | null } | null | undefined,
+): { cents: number; currency: string } | null {
+  const cents = project.rateCents ?? client?.rateCents ?? null;
+  if (cents === null || !client?.currency) return null;
+  return { cents, currency: client.currency };
+}
+
+/** Money for a tracked time at an hourly rate, in cents. Sum the time first, then call this once, so rounding can't drift. */
+export const billableAmount = (ms: number, rateCents: number): number => Math.round((ms / 3_600_000) * rateCents);
+
 /** What a user types to confirm deleting a project together with its entries (`removeProject` with `withEntries`). */
 export const DELETE_PROJECT_PHRASE = "delete project";
 

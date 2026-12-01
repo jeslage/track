@@ -9,6 +9,7 @@ import {
   mergeProjects,
   normalizeTags,
   parseHours,
+  parseRate,
   projectKey,
   removeProject,
   TrackError,
@@ -37,6 +38,9 @@ const plannedOf = (hours: string) => {
   return minutes;
 };
 
+/** Form rate → cents; empty means the client's. */
+const rateOf = (rate: string) => (rate ? (parseRate(rate) ?? null) : null);
+
 const keyOf = (id: string) => {
   const project = getProject(id);
   if (!project) throw new TrackError("That project doesn't exist.");
@@ -51,6 +55,8 @@ export async function createProjectAction(input: ProjectForm): Promise<ActionRes
         clientId: v.client || undefined,
         tags: normalizeTags(v.tags),
         plannedMinutes: plannedOf(v.planned),
+        rateCents: rateOf(v.rate),
+        billable: v.billable,
       },
       actor,
     );
@@ -68,6 +74,8 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<Ac
         clientId: v.client || null,
         tags: normalizeTags(v.tags),
         plannedMinutes: plannedOf(v.planned),
+        rateCents: rateOf(v.rate),
+        billable: v.billable,
       },
       actor,
     );

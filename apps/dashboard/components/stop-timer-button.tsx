@@ -3,6 +3,7 @@
 import { StopIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { isIconSize, type TimerButtonStyle } from "@/components/timer-button-style";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,8 +16,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { useNowInput } from "@/components/zone-context";
 import { stopTimer } from "@/lib/actions/timer";
 
 /**
@@ -36,7 +35,6 @@ export function StopTimerButton({
   forgotten: boolean;
   label: string;
 }) {
-  const nowInput = useNowInput();
   const icon = isIconSize(size);
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -77,19 +75,19 @@ export function StopTimerButton({
       <DialogTrigger render={button} />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>StopIcon {label}</DialogTitle>
+          <DialogTitle>Stop {label}</DialogTitle>
           <DialogDescription>This timer has been running a long time. Forgot to stop it?</DialogDescription>
         </DialogHeader>
         <Field data-invalid={!!error}>
           <FieldLabel htmlFor="stop-at">When did you stop working?</FieldLabel>
-          <Input
+          <DateTimePicker
             id="stop-at"
-            type="datetime-local"
+            optional
+            placeholder="Now"
             value={at}
-            max={nowInput}
-            aria-invalid={!!error}
-            onChange={(e) => {
-              setAt(e.target.value);
+            invalid={!!error}
+            onChange={(v) => {
+              setAt(v);
               setError(undefined);
             }}
           />

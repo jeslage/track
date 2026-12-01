@@ -3,7 +3,8 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
 import { TrackError } from "./errors";
-import { internalPrefix, nextProjectNumber } from "./projects";
+import { checkedRateCents, internalPrefix, nextProjectNumber } from "./projects";
+import { isCurrency } from "./pure";
 import { isScoped, orgWide, projectScope } from "./scope";
 import { insertRow, softDelete, updateRow } from "./store";
 
@@ -98,12 +99,31 @@ function checkedClientName(name: string, actor: Actor, exceptClientId?: string):
   return trimmed;
 }
 
+/** A client's currency and default rate, checked together: a rate needs a currency, and a currency must be a two-decimal ISO code. */
+function checkedMoney(
+  currency: string | null | undefined,
+  rateCents: number | null | undefined,
+): { currency: string | null; rateCents: number | null } {
+  const code = currency?.trim().toUpperCase() || null;
+  if (code && !isCurrency(code)) throw new TrackError(`'${currency}' isn't a currency code like EUR or USD.`);
+  const rate = checkedRateCents(rateCents);
+  if (rate !== null && !code) throw new TrackError("Set a currency before setting a rate.");
+  return { currency: code, rateCents: rate };
+}
+
 /**
  * Adds a client, or throws if the name, code or color is taken or invalid. Without a code one is suggested from
  * the name, without a color the next free palette color is used.
  */
 export function createClient(
-  input: { name: string; code?: string; color?: string; notes?: string },
+  input: {
+    name: string;
+    code?: string;
+    color?: string;
+    notes?: string;
+    currency?: string | null;
+    rateCents?: number | null;
+  },
   actor?: Actor,
 ): Client {
   const who = assertCan(actor, "client:manage");
@@ -120,7 +140,8 @@ export function createClient(
     const error = validateClientColor(color);
     if (error) throw new TrackError(error);
   } else color = suggestClientColor(who);
-  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null }, undefined, who);
+  const money = checkedMoney(input.currency, input.rateCents);
+  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null, ...money }, undefined, who);
 }
 
 /** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
@@ -131,7 +152,7 @@ export function addClient(name: string, code?: string, color?: string, actor?: A
 /** Changes a client; the name, code and color are checked like in `createClient`. Renaming the code changes project keys. */
 export function updateClient(
   id: string,
-  set: Partial<Pick<Client, "name" | "code" | "color" | "notes">>,
+  set: Partial<Pick<Client, "name" | "code" | "color" | "notes" | "currency" | "rateCents">>,
   actor?: Actor,
 ): Client {
   const who = assertCan(actor, "client:manage");
@@ -152,6 +173,15 @@ export function updateClient(
     values.color = color;
   }
   if (typeof set.notes === "string") values.notes = set.notes.trim() || null;
+  if (set.currency !== undefined || set.rateCents !== undefined) {
+    Object.assign(
+      values,
+      checkedMoney(
+        set.currency === undefined ? current.currency : set.currency,
+        set.rateCents === undefined ? current.rateCents : set.rateCents,
+      ),
+    );
+  }
   return updateRow(clients, id, values);
 }
 

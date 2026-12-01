@@ -1,0 +1,100 @@
+"use client";
+
+import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { dayKey } from "@track/core/pure";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useZone } from "@/components/zone-context";
+import { joinMonth, labelMonth, splitMonth } from "@/lib/day-picker";
+import { cn } from "@/lib/utils";
+
+const MONTHS = Array.from({ length: 12 }, (_, i) =>
+  new Date(2000, i, 1, 12).toLocaleDateString("en-GB", { month: "short" }),
+);
+
+/** A month as `YYYY-MM`: a year stepper over a grid of the twelve months. */
+export function MonthPicker({
+  value,
+  onChange,
+  onBlur,
+  invalid,
+  id,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  invalid?: boolean;
+  id?: string;
+}) {
+  const zone = useZone();
+  const [open, setOpen] = useState(false);
+  const selected = splitMonth(value);
+  const thisMonth = splitMonth(dayKey(zone, new Date()).slice(0, 7))!;
+  const [year, setYear] = useState((selected ?? thisMonth)[0]);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setYear((selected ?? thisMonth)[0]);
+        else onBlur?.();
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            id={id}
+            type="button"
+            variant="secondary"
+            aria-invalid={invalid}
+            className={cn("w-44 justify-start font-normal", invalid && "border-destructive")}
+          />
+        }
+      >
+        <CalendarBlankIcon />
+        {labelMonth(value) || <span className="text-muted-foreground">Pick a month</span>}
+      </PopoverTrigger>
+      <PopoverContent className="w-64 gap-3 p-3" align="start">
+        <div className="flex items-center justify-between">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Previous year"
+            onClick={() => setYear(year - 1)}
+          >
+            <CaretLeftIcon />
+          </Button>
+          <span className="text-sm font-medium tabular-nums">{year}</span>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Next year" onClick={() => setYear(year + 1)}>
+            <CaretRightIcon />
+          </Button>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {MONTHS.map((name, i) => {
+            const isSelected = selected?.[0] === year && selected[1] === i + 1;
+            const isNow = thisMonth[0] === year && thisMonth[1] === i + 1;
+            return (
+              <Button
+                key={name}
+                type="button"
+                size="sm"
+                variant={isSelected ? "default" : isNow ? "secondary" : "ghost"}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  onChange(joinMonth(year, i + 1));
+                  setOpen(false);
+                  onBlur?.();
+                }}
+              >
+                {name}
+              </Button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

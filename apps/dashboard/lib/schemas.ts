@@ -1,4 +1,12 @@
-import { INVITABLE_ROLES, isDayKey, isZone, parsePlanned, parseZonedInput } from "@track/core/pure";
+import {
+  INVITABLE_ROLES,
+  isCurrency,
+  isDayKey,
+  isZone,
+  parsePlanned,
+  parseRate,
+  parseZonedInput,
+} from "@track/core/pure";
 import { z } from "zod";
 
 // Shared by the forms (client) and the pages / route handlers (server).
@@ -128,16 +136,36 @@ const clientCode = z
   .trim()
   .regex(/^$|^[A-Za-z][A-Za-z0-9]{1,7}$/, "Use 2-8 letters or digits, starting with a letter");
 
+/** An hourly rate as typed; the shape is core's grammar. Empty = none. */
+const rateField = z
+  .string()
+  .trim()
+  .max(12, "Too long")
+  .refine((v) => !v || parseRate(v) !== undefined, "Enter a rate like 85 or 85.50");
+
 /** Client form. An empty code (or color) is suggested when creating. */
-export const clientForm = z.object({
+const clientFields = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   code: clientCode,
   /** A palette name, or empty. */
   color: z.string().trim(),
   notes: z.string().trim().max(1000, "Keep it under 1000 characters"),
+  /** ISO code like EUR, or empty. */
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((v) => !v || isCurrency(v), "Use a currency code like EUR or USD"),
+  /** Default hourly rate ("85", "85.50"), or empty. */
+  rate: rateField,
 });
+const rateNeedsCurrency = (v: { rate: string; currency: string }) => !v.rate || !!v.currency;
+const rateNeedsCurrencyIssue = { message: "Choose a currency for the rate", path: ["currency"] };
+export const clientForm = clientFields.refine(rateNeedsCurrency, rateNeedsCurrencyIssue);
 export type ClientForm = z.infer<typeof clientForm>;
-export const updateClientInput = clientForm.extend({ id: z.string().min(1) });
+export const updateClientInput = clientFields
+  .extend({ id: z.string().min(1) })
+  .refine(rateNeedsCurrency, rateNeedsCurrencyIssue);
 export type UpdateClientInput = z.infer<typeof updateClientInput>;
 
 /** Project form. `client` is a client id, or empty for none. */
@@ -151,6 +179,10 @@ export const projectForm = z.object({
     .trim()
     .max(16, "Too long")
     .refine((v) => !v || parsePlanned(v, 8) !== undefined, "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h"),
+  /** Hourly rate overriding the client's; empty = the client's. */
+  rate: rateField,
+  /** Whether time on the project is billed. */
+  billable: z.boolean(),
 });
 export type ProjectForm = z.infer<typeof projectForm>;
 export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });

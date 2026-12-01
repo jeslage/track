@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { MonthPicker } from "@/components/month-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FilterOptions } from "@/lib/data";
 import { type ReportParams, reportParams } from "@/lib/schemas";
@@ -54,7 +54,13 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
         render={({ field, fieldState }) => (
           <Field className="w-auto" data-invalid={fieldState.invalid}>
             <FieldLabel htmlFor="month">Month</FieldLabel>
-            <Input id="month" type="month" aria-invalid={fieldState.invalid} {...field} />
+            <MonthPicker
+              id="month"
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              invalid={fieldState.invalid}
+            />
             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
           </Field>
         )}

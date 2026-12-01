@@ -40,7 +40,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                 <StartTimer />
               </AppSidebar>
               <SidebarInset>
-                <div className="flex-1">{children}</div>
+                {/* pages render a <header> and then their content as siblings: the header spans the area, the rest is capped */}
+                <div className="flex-1 [&>*:not(header)]:mx-auto [&>*:not(header)]:max-w-6xl">{children}</div>
                 <AutoRefresh />
                 {accountsEnabled() && <ZoneCookie zone={session.zone} />}
                 <StatusBar />

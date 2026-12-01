@@ -11,7 +11,7 @@ const { and, eq } = await import("drizzle-orm");
 const { assignClient, assignProject, projectTeam, unassignProject } = await import("../src/assignments");
 const { permissionsForRole } = await import("../src/roles");
 const { pullChanges, pushCatalog, pushEntries } = await import("../src/sync-server");
-const { createClient } = await import("../src/clients");
+const { createClient, updateClient } = await import("../src/clients");
 const { createProject, updateProject } = await import("../src/projects");
 const { insertRow, updateRow, useSyncRole } = await import("../src/store");
 type SyncActor = import("@track/sync").SyncActor;
@@ -184,6 +184,8 @@ const wireClient = (name: string, over: Partial<ClientRow> = {}): ClientRow => (
   code: null,
   color: null,
   notes: null,
+  currency: null,
+  rateCents: null,
   createdAt: at(0),
   updatedAt: at(10),
   deletedAt: null,
@@ -201,6 +203,8 @@ const wireProject = (name: string, over: Partial<ProjectRow> = {}): ProjectRow =
   tags: [],
   archived: null,
   plannedMinutes: null,
+  rateCents: null,
+  billable: true,
   createdAt: at(0),
   updatedAt: at(10),
   deletedAt: null,
@@ -431,6 +435,24 @@ test("a budget goes only to those who may see everyone's time on the project", (
   const answer = pushCatalog(sync("ann"), { clients: [], projects: [twin] });
   expect(answer.rejected).toEqual([]);
   expect(answer.projects[0]?.row.plannedMinutes).toBeNull();
+});
+
+test("a rate goes only to those who may see everyone's time, like a budget", () => {
+  updateClient(acme.id, { currency: "EUR", rateCents: 9000 }, owner);
+  const rated = createProject({ name: "Rated", clientId: acme.id, rateCents: 12000 }, owner);
+  assignProject(rated.id, "ann", "member", owner);
+  assignProject(rated.id, "bob", "lead", owner);
+  const rateOf = (id: string) =>
+    (pull(id).changes.find((c) => c.table === "project" && c.row.id === rated.id)?.row as ProjectRow | undefined)
+      ?.rateCents;
+  expect(rateOf("owner")).toBe(12000);
+  expect(rateOf("bob")).toBe(12000);
+  expect(rateOf("ann")).toBeNull();
+  const clientRate = (id: string) =>
+    (pull(id).changes.find((c) => c.table === "client" && c.row.id === acme.id)?.row as ClientRow | undefined)
+      ?.rateCents;
+  expect(clientRate("owner")).toBe(9000);
+  expect(clientRate("ann")).toBeNull();
 });
 
 test("a project moved to another client through the catalog keeps the time of people who reached it only through the old one", () => {

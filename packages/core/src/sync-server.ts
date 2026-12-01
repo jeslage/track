@@ -87,14 +87,21 @@ export function scopeSummary(actor: SyncActor): {
 }
 
 /**
- * A project's budget is for those who may see everyone's time on it (`entry:read-all`: owners, admins, its leads), as
- * in the dashboard. Everybody else gets the project without it. Whoever may edit a project has the right (leading
- * grants both), so a device never uploads the blank it was given.
+ * A project's budget and hourly rate are for those who may see everyone's time on it (`entry:read-all`: owners,
+ * admins, its leads), as in the dashboard. Everybody else gets the project without them. Whoever may edit a project
+ * has the right (leading grants both), so a device never uploads the blank it was given.
  */
-const withBudgetFor = <P extends { id: string; plannedMinutes: number | null }>(who: Actor, row: P): P =>
-  row.plannedMinutes === null || can(who, "entry:read-all", { projectId: row.id })
+const withBudgetFor = <P extends { id: string; plannedMinutes: number | null; rateCents: number | null }>(
+  who: Actor,
+  row: P,
+): P =>
+  (row.plannedMinutes === null && row.rateCents === null) || can(who, "entry:read-all", { projectId: row.id })
     ? row
-    : { ...row, plannedMinutes: null };
+    : { ...row, plannedMinutes: null, rateCents: null };
+
+/** A client's default rate is blanked like a project's (leading the client grants `entry:read-all`; editing needs `client:manage`, which includes it). */
+const withRateFor = <C extends { id: string; rateCents: number | null }>(who: Actor, row: C): C =>
+  row.rateCents === null || can(who, "entry:read-all", { clientId: row.id }) ? row : { ...row, rateCents: null };
 
 /** Rows of the actor's organization (a single-user server has none: NULL matches NULL). */
 const inOrg = (column: AnySQLiteColumn, actor: SyncActor): SQL =>
@@ -166,7 +173,7 @@ export function pullChanges(actor: SyncActor, since: number, limit: number): Pul
       .all(),
   };
   const changes = [
-    ...rows.client.map((row) => ({ table: "client" as const, row })),
+    ...rows.client.map((row) => ({ table: "client" as const, row: withRateFor(who, row) })),
     ...rows.project.map((row) => ({ table: "project" as const, row: withBudgetFor(who, row) })),
     ...rows.entry.map((row) => ({ table: "entry" as const, row })),
   ].filter((change) => canSee(actor, change, { projects: visible, clients: visibleClients }));

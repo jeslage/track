@@ -62,6 +62,8 @@ describe("entriesCsv", () => {
     endedAt: "2026-11-24T09:30:00.000Z",
     durationMs: 90 * 60_000,
     running: false,
+    billable: true,
+    rate: null,
     ...over,
   });
 
@@ -74,6 +76,19 @@ describe("entriesCsv", () => {
     expect(lines[1]).toBe(
       '2026-11-24,09:00,10:30,"Dream, Inc",DRM-1,Website,"Fix ""header"", footer","dev, ui",1.50,1:30',
     );
+  });
+
+  test("rates add money columns: billable, rate, currency and the entry's amount", () => {
+    const rate = { cents: 9000, currency: "EUR" };
+    const lines = entriesCsv([entry({ rate }), entry({ rate, billable: false })], "Europe/Berlin")
+      .replace("﻿", "")
+      .trimEnd()
+      .split("\r\n");
+    expect(lines[0]).toBe(
+      "Date,Start,End,Client,Project key,Project,Description,Tags,Hours,Duration,Billable,Rate,Currency,Amount",
+    );
+    expect(lines[1].endsWith(",1:30,yes,90.00,EUR,135.00")).toBe(true);
+    expect(lines[2].endsWith(",1:30,no,90.00,EUR,0.00")).toBe(true);
   });
 
   test("a running entry has an empty end", () => {

@@ -1,4 +1,4 @@
-import { dayKey, formatClock, type Zone } from "@track/core/pure";
+import { billableAmount, dayKey, formatClock, type Zone } from "@track/core/pure";
 import type { TimerEntry } from "./data";
 
 type Cell = string | number | null | undefined;
@@ -35,6 +35,20 @@ export const CSV_HEADER = [
   "Duration",
 ];
 
+export const MONEY_HEADER = ["Billable", "Rate", "Currency", "Amount"];
+
+/** Billable yes/no, the hourly rate, its currency and the entry's amount (decimal; per entry, so the rows can differ from a project's total by a cent). */
+function moneyCells(e: TimerEntry): Cell[] {
+  if (!e.rate) return ["", "", "", ""];
+  const billed = e.billable;
+  return [
+    billed ? "yes" : "no",
+    (e.rate.cents / 100).toFixed(2),
+    e.rate.currency,
+    billed ? (billableAmount(e.durationMs, e.rate.cents) / 100).toFixed(2) : "0.00",
+  ];
+}
+
 /**
  * The report's entries, one row each; Date, Start and End are on the clock of `zone` (the organization's, so every
  * export of a month reads the same). Hours are decimal (2 places); a running entry has an empty End.
@@ -42,8 +56,10 @@ export const CSV_HEADER = [
 export function entriesCsv(entries: TimerEntry[], zone: Zone): string {
   // A report that has other people's time says whose it is; one that is only yours stays as it always was.
   const withPerson = entries.some((e) => e.person !== null);
+  // Money columns only when some project has a rate (and you may see it), so other exports stay as they were.
+  const withMoney = entries.some((e) => e.rate !== null);
   return toCsv([
-    withPerson ? [...CSV_HEADER, "Person"] : CSV_HEADER,
+    [...CSV_HEADER, ...(withMoney ? MONEY_HEADER : []), ...(withPerson ? ["Person"] : [])],
     ...entries.map((e) => [
       dayKey(zone, e.startedAt),
       formatClock(zone, e.startedAt),
@@ -55,6 +71,7 @@ export function entriesCsv(entries: TimerEntry[], zone: Zone): string {
       e.tags.join(", "),
       (e.durationMs / 3_600_000).toFixed(2),
       hoursMinutes(e.durationMs),
+      ...(withMoney ? moneyCells(e) : []),
       ...(withPerson ? [e.person ?? "You"] : []),
     ]),
   ]);

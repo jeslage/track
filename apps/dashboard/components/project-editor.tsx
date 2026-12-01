@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -26,6 +27,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
 import type { ClientChoice, MergeTarget } from "@/lib/data";
 import { hoursInput, plannedHint } from "@/lib/hours";
@@ -39,6 +41,8 @@ export type EditableProject = {
   clientId: string | null;
   tags: string[];
   plannedMinutes: number | null;
+  rateCents: number | null;
+  billable: boolean;
 };
 
 type Editor = {
@@ -134,6 +138,8 @@ function ProjectDialog({
           : "",
       tags: project?.tags.join(", ") ?? "",
       planned: hoursInput(project?.plannedMinutes),
+      rate: rateInput(project?.rateCents),
+      billable: project?.billable ?? true,
     },
   });
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -254,6 +260,36 @@ function ProjectDialog({
                     `Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is ${hoursPerDay}h.`}
                 </FieldDescription>
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="rate"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="project-rate">Hourly rate</FieldLabel>
+                <Input
+                  id="project-rate"
+                  inputMode="decimal"
+                  placeholder="Optional, e.g. 120"
+                  aria-invalid={fieldState.invalid}
+                  {...field}
+                />
+                <FieldDescription>
+                  Overrides the client's rate, in the client's currency. Empty uses the client's rate.
+                </FieldDescription>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="billable"
+            render={({ field }) => (
+              <Field orientation="horizontal">
+                <Switch id="project-billable" checked={field.value} onCheckedChange={field.onChange} />
+                <FieldLabel htmlFor="project-billable">Billable</FieldLabel>
               </Field>
             )}
           />

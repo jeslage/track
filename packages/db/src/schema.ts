@@ -51,6 +51,10 @@ export const clients = sqliteTable(
     code: text("code"),
     color: text("color"),
     notes: text("notes"),
+    /** ISO 4217 code (EUR, USD, ...) the client's rates are in; NULL = none set. */
+    currency: text("currency"),
+    /** Default hourly rate in minor units (cents); NULL = none. Needs a currency. */
+    rateCents: integer("rate_cents"),
     ...stamps,
     ...syncStamps,
   },
@@ -80,6 +84,10 @@ export const projects = sqliteTable(
     archived: text("archived"),
     /** Optional time budget in whole minutes; NULL = none. */
     plannedMinutes: integer("planned_minutes"),
+    /** Hourly rate in minor units (cents) in the client's currency; overrides the client's rate. NULL = use the client's. */
+    rateCents: integer("rate_cents"),
+    /** Whether time on this project is billed. Entries inherit it. */
+    billable: integer("billable", { mode: "boolean" }).notNull().default(true),
     ...stamps,
     ...syncStamps,
   },

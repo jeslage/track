@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactElement, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +18,6 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useNowInput } from "@/components/zone-context";
 import { startTimer, switchTimer } from "@/lib/actions/timer";
 import type { TrackableProject } from "@/lib/data";
 import { type SwitchTimerInput, switchTimerInput } from "@/lib/schemas";
@@ -40,7 +40,6 @@ export function TimerDialog({
   trigger: ReactElement;
   forgotten?: { label: string };
 }) {
-  const nowInput = useNowInput();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const form = useForm<SwitchTimerInput>({
@@ -124,12 +123,14 @@ export function TimerDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="timer-at">{forgotten.label} ended at</FieldLabel>
-                  <Input
+                  <DateTimePicker
                     id="timer-at"
-                    type="datetime-local"
-                    max={nowInput}
-                    aria-invalid={fieldState.invalid}
-                    {...field}
+                    optional
+                    placeholder="Now"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={fieldState.invalid}
                   />
                   <FieldDescription>It has been running a long time. Leave empty for now.</FieldDescription>
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}

@@ -13,6 +13,7 @@ import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan, assertCanCreateProject } from "./actor";
 import { redeliver } from "./assignments";
 import { normalizeTags, TrackError } from "./errors";
+import { MAX_RATE_CENTS } from "./pure";
 import { entryScope, orgWide, projectScope } from "./scope";
 import { insertRow, renumber, softDelete, updateRow, updateWhere } from "./store";
 
@@ -161,6 +162,21 @@ export function checkedPlannedMinutes(value: number | null | undefined): number 
   return value;
 }
 
+/** A rate is null (use the client's) or whole cents between 1 and `MAX_RATE_CENTS`. */
+export function checkedRateCents(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isInteger(value) || value < 1 || value > MAX_RATE_CENTS)
+    throw new TrackError("A rate must be more than 0 and less than 100000 per hour.");
+  return value;
+}
+
+/** A project's own rate is in its client's currency, so it needs a client that has one. */
+function assertRateHasCurrency(rateCents: number | null, clientId: string | null | undefined) {
+  if (rateCents === null) return;
+  const client = clientId ? getDb().select().from(clients).where(eq(clients.id, clientId)).get() : undefined;
+  if (!client?.currency) throw new TrackError("Give the client a currency before setting a project rate.");
+}
+
 export function createProject(
   input: {
     name: string;
@@ -168,13 +184,17 @@ export function createProject(
     clientId?: string;
     tags?: string[];
     plannedMinutes?: number | null;
+    rateCents?: number | null;
+    billable?: boolean;
   },
   actor?: Actor,
 ): Project {
   const who = assertCanCreateProject(actor, input.clientId);
   const name = checkedProjectName(input.name, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
+  const rateCents = checkedRateCents(input.rateCents);
   if (input.clientId) assertClientExists(input.clientId, who);
+  assertRateHasCurrency(rateCents, input.clientId);
   return getDb().transaction((tx) => {
     const project = insertRow(
       projects,
@@ -185,6 +205,8 @@ export function createProject(
         clientId: input.clientId ?? null,
         tags: normalizeTags(input.tags),
         plannedMinutes,
+        rateCents,
+        billable: input.billable ?? true,
       },
       tx,
       who,
@@ -199,7 +221,12 @@ export function createProject(
 
 export function updateProject(
   id: string,
-  set: Partial<Pick<Project, "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes">>,
+  set: Partial<
+    Pick<
+      Project,
+      "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes" | "rateCents" | "billable"
+    >
+  >,
   actor?: Actor,
 ): Project {
   const who = assertCan(actor, "project:update", { projectId: id });
@@ -208,6 +235,7 @@ export function updateProject(
   if (set.clientId) assertClientExists(set.clientId, who);
   if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
   if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
+  if (set.rateCents !== undefined) set = { ...set, rateCents: checkedRateCents(set.rateCents) };
   const db = getDb();
   // Moving to another client gives the project the next number there (its key changes).
   const moved =
@@ -215,6 +243,9 @@ export function updateProject(
     set.clientId !== db.select().from(projects).where(eq(projects.id, id)).get()?.clientId;
   // A project can only be moved where its mover could have created it.
   if (moved) assertCanCreateProject(who, set.clientId);
+  const targetClient = set.clientId !== undefined ? set.clientId : activeProject(id, who)?.clientId;
+  const targetRate = set.rateCents !== undefined ? set.rateCents : (activeProject(id, who)?.rateCents ?? null);
+  if (set.rateCents !== undefined || moved) assertRateHasCurrency(targetRate, targetClient);
   const values = moved
     ? { ...set, number: nextProjectNumber(set.clientId ?? null, who.userId !== null ? who.orgId : null) }
     : set;

@@ -121,3 +121,20 @@ test("project edit --planned sets and clears the budget", async () => {
   const cleared = await track("project", "list", "--json");
   expect(cleared.json.find((p: { name: string }) => p.name === "Alpha").plannedMinutes).toBeNull();
 });
+
+test("rates: a client's currency and rate, a project's override, and billable, all through the CLI", async () => {
+  const find = async (name: string) =>
+    (await track("project", "list", "--json")).json.find((p: { name: string }) => p.name === name);
+  // a project rate needs a client with a currency
+  expect((await track("project", "edit", "Alpha", "--rate", "120")).code).toBe(1);
+  expect((await track("client", "add", "Rated", "--rate", "90", "--code", "RT")).code).toBe(1); // no currency
+  expect((await track("client", "add", "Rated", "--currency", "EUR", "--rate", "90", "--code", "RT")).code).toBe(0);
+  expect((await track("project", "edit", "Alpha", "--client", "Rated", "--rate", "120")).code).toBe(0);
+  expect(await find("Alpha")).toMatchObject({ rateCents: 12000, currency: "EUR", billable: true });
+  expect((await track("project", "edit", "Alpha", "--non-billable")).code).toBe(0);
+  expect((await find("Alpha")).billable).toBe(false);
+  expect((await track("project", "edit", "Alpha", "--billable", "--rate", "")).code).toBe(0);
+  expect(await find("Alpha")).toMatchObject({ rateCents: null, billable: true });
+  expect((await track("project", "edit", "Alpha", "--rate", "lots")).code).toBe(1);
+  expect((await track("client", "edit", "Rated", "--rate", "")).code).toBe(0);
+});

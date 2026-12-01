@@ -115,4 +115,13 @@ export const migrations: { name: string; statements: string[] }[] = [
       "UPDATE `invitation` SET `role` = 'member' WHERE `role` = 'project_owner';",
     ],
   },
+  {
+    name: "0010_cold_stepford_cuckoos",
+    statements: [
+      "ALTER TABLE `clients` ADD `currency` text;",
+      "ALTER TABLE `clients` ADD `rate_cents` integer;",
+      "ALTER TABLE `projects` ADD `rate_cents` integer;",
+      "ALTER TABLE `projects` ADD `billable` integer DEFAULT true NOT NULL;",
+    ],
+  },
 ];

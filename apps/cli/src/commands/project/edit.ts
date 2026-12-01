@@ -1,5 +1,13 @@
 import { confirm, intro, outro, select, text } from "@clack/prompts";
-import { addClient, findProjectByName, formatHours, listClients, parseHours, updateProject } from "@track/core";
+import {
+  addClient,
+  findProjectByName,
+  formatHours,
+  listClients,
+  parseHours,
+  parseRate,
+  updateProject,
+} from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
@@ -19,6 +27,12 @@ export default defineCommand({
       type: "string",
       description: "Planned time: hours (40, 7.5, 7:30) or working days (5d, 2d 4h); '' clears the budget",
     },
+    rate: {
+      type: "string",
+      description: "Hourly rate overriding the client's (85, 85.50); '' uses the client's rate",
+    },
+    billable: { type: "boolean", description: "Bill time on this project" },
+    "non-billable": { type: "boolean", description: "Don't bill time on this project" },
     archive: { type: "boolean", description: "Archive (hide from pickers)" },
     unarchive: { type: "boolean", description: "Bring back an archived project" },
   },
@@ -26,7 +40,11 @@ export default defineCommand({
     intro(pc.inverse(" track project edit "));
     const project = await pickProject(args.name);
     const flagged =
-      [args.rename, args.client, args.tag, args.planned].some((v) => v !== undefined) || args.archive || args.unarchive;
+      [args.rename, args.client, args.tag, args.planned, args.rate].some((v) => v !== undefined) ||
+      args.archive ||
+      args.unarchive ||
+      args.billable ||
+      args["non-billable"];
     const set: Parameters<typeof updateProject>[1] = {};
 
     if (flagged) {
@@ -43,6 +61,14 @@ export default defineCommand({
         if (minutes === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7:30, 5d or 2d 4h.`);
         set.plannedMinutes = minutes;
       }
+      if (args.rate !== undefined) {
+        const cents = args.rate ? parseRate(args.rate) : null;
+        if (cents === undefined) fail(`Can't read the rate '${args.rate}'. Try 120 or 85.50.`);
+        set.rateCents = cents;
+      }
+      if (args.billable && args["non-billable"]) fail("Choose --billable or --non-billable, not both.");
+      if (args.billable) set.billable = true;
+      if (args["non-billable"]) set.billable = false;
       if (args.archive) set.archived = new Date().toISOString();
       if (args.unarchive) set.archived = null;
     } else {

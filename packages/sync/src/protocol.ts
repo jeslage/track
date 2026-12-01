@@ -32,6 +32,9 @@ export const clientRow = z.object({
   code: text,
   color: text,
   notes: text,
+  // Additive (protocol 1): a device from before rates sends neither field.
+  currency: text.default(null),
+  rateCents: z.number().int().nullable().default(null),
   ...stamps,
 });
 
@@ -45,6 +48,8 @@ export const projectRow = z.object({
   tags,
   archived: text,
   plannedMinutes: z.number().int().nullable(),
+  rateCents: z.number().int().nullable().default(null),
+  billable: z.boolean().default(true),
   ...stamps,
 });
 

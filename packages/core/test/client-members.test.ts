@@ -195,6 +195,8 @@ test("the catalog: creating under a client you don't lead is refused, under one 
     tags: [],
     archived: null,
     plannedMinutes: null,
+    rateCents: null,
+    billable: true,
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
     deletedAt: null,

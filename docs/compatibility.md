@@ -22,7 +22,7 @@ request carries the device's number in the `x-track-protocol` header.
 
 `track status --json`, `project list --json` and `start|switch|stop --json` are what the menu bar app (and your own
 scripts) read. They change **additively only**: fields may be added, never renamed or removed. The menu bar app
-ignores fields it doesn't know.
+ignores fields it doesn't know. `project list --json` gained `rateCents`, `currency` and `billable` this way.
 
 ## Database
 

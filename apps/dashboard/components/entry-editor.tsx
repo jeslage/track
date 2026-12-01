@@ -14,6 +14,7 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,7 +27,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useNowInput, useZone } from "@/components/zone-context";
+import { useZone } from "@/components/zone-context";
 import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
 import type { TimerEntry, TrackableProject } from "@/lib/data";
 import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
@@ -94,7 +95,6 @@ function EntryDialog({
   onClose: () => void;
 }) {
   const zone = useZone();
-  const nowInput = useNowInput();
   const edit = target.mode === "edit";
   const running = edit && target.entry.running;
   const [pending, startTransition] = useTransition();
@@ -184,12 +184,12 @@ function EntryDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="entry-start">Start</FieldLabel>
-                  <Input
+                  <DateTimePicker
                     id="entry-start"
-                    type="datetime-local"
-                    max={nowInput}
-                    aria-invalid={fieldState.invalid}
-                    {...field}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={fieldState.invalid}
                   />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
@@ -202,12 +202,12 @@ function EntryDialog({
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor="entry-end">End</FieldLabel>
-                    <Input
+                    <DateTimePicker
                       id="entry-end"
-                      type="datetime-local"
-                      max={nowInput}
-                      aria-invalid={fieldState.invalid}
-                      {...field}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      invalid={fieldState.invalid}
                     />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>

@@ -3,13 +3,14 @@ import {
   CaretLeftIcon,
   CaretRightIcon,
   ClockIcon,
+  CurrencyCircleDollarIcon,
   DownloadSimpleIcon,
   FolderIcon,
   ListBulletsIcon,
   TimerIcon,
   UserIcon,
 } from "@phosphor-icons/react/dist/ssr";
-import { formatDuration, workdayHours } from "@track/core";
+import { formatDuration, formatMoney, workdayHours } from "@track/core";
 import Link from "next/link";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -27,7 +28,7 @@ import { parseSort, type Sort, sortRows } from "@/lib/sort";
 const days = (ms: number) => (ms / (workdayHours() * 3_600_000)).toFixed(2);
 
 export const REPORT_DEFAULT_SORT: Sort = { id: "hours", dir: "desc" };
-const REPORT_SORT_IDS = ["project", "client", "entries", "hours", "days", "hm"];
+const REPORT_SORT_IDS = ["project", "client", "entries", "hours", "days", "hm", "billable", "amount"];
 
 /** `?sort=&dir=` of the report table; bad values give the default (most time first). */
 export const parseReportSort = (raw: { sort?: string; dir?: string }) =>
@@ -60,10 +61,14 @@ export async function ReportView({
       hours: (p) => p.ms,
       days: (p) => p.ms,
       hm: (p) => p.ms,
+      billable: (p) => p.billableMs,
+      amount: (p) => p.amountCents ?? -1,
     },
     sort,
   );
   const num = "text-right tabular-nums";
+  // Money columns only when some project in the report has a rate you may see.
+  const withMoney = report.projects.some((p) => p.rate);
   const columns: ColumnSpec[] = [
     { id: "project", label: "Project", icon: <FolderIcon />, sortable: true, hideable: false },
     ...(report.client ? [] : [{ id: "client", label: "Client", icon: <UserIcon />, sortable: true }]),
@@ -71,6 +76,13 @@ export async function ReportView({
     { id: "hours", label: "Hours", icon: <ClockIcon />, sortable: true, className: num },
     { id: "days", label: "Days", icon: <CalendarBlankIcon />, sortable: true, className: num },
     { id: "hm", label: "h:mm", icon: <TimerIcon />, sortable: true, className: num },
+    ...(withMoney
+      ? [
+          { id: "billable", label: "Billable h", icon: <ClockIcon />, sortable: true, className: num },
+          { id: "rate", label: "Rate", icon: <CurrencyCircleDollarIcon />, className: num },
+          { id: "amount", label: "Amount", icon: <CurrencyCircleDollarIcon />, sortable: true, className: num },
+        ]
+      : []),
   ];
   const rows = sorted.map((p) => ({
     id: p.key,
@@ -90,6 +102,9 @@ export async function ReportView({
       hours: (p.ms / 3_600_000).toFixed(2),
       days: days(p.ms),
       hm: hoursMinutes(p.ms),
+      billable: p.rate ? (p.billableMs / 3_600_000).toFixed(2) : "–",
+      rate: p.rate ? `${formatMoney(p.rate.cents, p.rate.currency)}/h` : "–",
+      amount: p.amountCents !== null && p.rate ? formatMoney(p.amountCents, p.rate.currency) : "–",
     },
   }));
 
@@ -154,6 +169,15 @@ export async function ReportView({
               hours: <span className="font-semibold">{(report.totalMs / 3_600_000).toFixed(2)}</span>,
               days: <span className="font-semibold">{days(report.totalMs)}</span>,
               hm: <span className="font-semibold">{hoursMinutes(report.totalMs)}</span>,
+              billable: withMoney ? (
+                <span className="font-semibold">{(report.billableMs / 3_600_000).toFixed(2)}</span>
+              ) : undefined,
+              // One line per currency: a report of all clients can mix them.
+              amount: withMoney ? (
+                <span className="font-semibold">
+                  {report.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ") || "–"}
+                </span>
+              ) : undefined,
             }}
           />
         )}

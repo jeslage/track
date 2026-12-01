@@ -1,23 +1,18 @@
 "use client";
 
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
+import { dayKey } from "@track/core/pure";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useZone } from "@/components/zone-context";
+import { dateToDay, dayToDate } from "@/lib/day-picker";
 import { cn } from "@/lib/utils";
 
-// The calendar works on plain days, so these are the browser's own calendar dates: no zone, no instants.
-const parseDate = (s: string) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-const formatDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
 const show = (s: string) =>
-  parseDate(s).toLocaleDateString("en-GB", {
+  dayToDate(s).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -37,9 +32,11 @@ export function DateRangePicker({
   invalid?: boolean;
   id?: string;
 }) {
+  const zone = useZone();
+  const today = dayToDate(dayKey(zone, new Date()));
   const [open, setOpen] = useState(false);
   const selected: DateRange | undefined = from
-    ? { from: parseDate(from), to: to ? parseDate(to) : undefined }
+    ? { from: dayToDate(from), to: to ? dayToDate(to) : undefined }
     : undefined;
 
   const label =
@@ -67,11 +64,10 @@ export function DateRangePicker({
           mode="range"
           numberOfMonths={2}
           weekStartsOn={1}
-          defaultMonth={selected?.from ?? new Date()}
+          today={today}
+          defaultMonth={selected?.from ?? today}
           selected={selected}
-          onSelect={(range) =>
-            onChange(range?.from ? formatDate(range.from) : "", range?.to ? formatDate(range.to) : "")
-          }
+          onSelect={(range) => onChange(range?.from ? dateToDay(range.from) : "", range?.to ? dateToDay(range.to) : "")}
         />
         <div className="flex justify-end gap-2 border-t p-2">
           <Button type="button" variant="ghost" size="sm" disabled={!label} onClick={() => onChange("", "")}>
