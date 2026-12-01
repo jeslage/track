@@ -11,6 +11,7 @@ import {
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { clientDot, paintClient } from "../lib/color";
+import { activeProfile } from "../lib/profiles";
 import { ago } from "../lib/sync";
 
 export default defineCommand({
@@ -26,7 +27,7 @@ export default defineCommand({
     const total = snapshot.todayMs;
 
     if (args.json) {
-      console.log(JSON.stringify(snapshot));
+      console.log(JSON.stringify({ ...snapshot, profile: activeProfile() }));
     } else if (args.short) {
       if (running)
         console.log(
@@ -46,6 +47,7 @@ export default defineCommand({
     } else {
       console.log(`${pc.dim("○")} Not tracking · today ${formatDuration(total)}`);
     }
+    if (!args.json && !args.short && activeProfile()) console.log(pc.dim(`  profile ${activeProfile()}`));
     if (!args.json && !args.short && snapshot.sync.linked)
       console.log(pc.dim(`  synced ${ago(snapshot.sync.lastSyncedAt, now)} · ${snapshot.sync.pending} waiting`));
     if (!args.json && !args.short && snapshot.sync.authFailed)

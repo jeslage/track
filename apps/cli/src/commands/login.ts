@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
-import { intro, log, outro, password, spinner, text } from "@clack/prompts";
-import { clearAuthFailed, linkedUserId, syncState } from "@track/core";
+import { confirm, intro, log, outro, password, spinner, text } from "@clack/prompts";
+import { clearAuthFailed, linkedUserId, pendingCount, syncState } from "@track/core";
 import { DeviceFlowError, deviceLogin } from "@track/sync";
 import { defineCommand } from "citty";
 import pc from "picocolors";
@@ -45,6 +45,10 @@ export default defineCommand({
         "A shared token instead of the browser login (servers without accounts; keeps it out of your shell history if you leave it out and are asked)",
     },
     sync: { type: "boolean", default: true, description: "Sync right away (--no-sync to only log in)" },
+    "upload-existing": {
+      type: "boolean",
+      description: "Upload what this database already holds to the server, without asking",
+    },
     yes: { type: "boolean", alias: "y", description: "No questions (needs the address)" },
   },
   async run({ args }) {
@@ -93,6 +97,16 @@ export default defineCommand({
       fail(
         "This database is linked to a different account. Run `track logout --reset` first to log in as someone else.",
       );
+
+    // A database that never synced still holds everything the first sync will upload: make sure that is meant.
+    const waiting = linked ? 0 : pendingCount();
+    if (waiting > 0 && !args.yes && !args["upload-existing"]) {
+      log.warn(
+        `This database has ${waiting} items that will be uploaded to ${pc.bold(new URL(url).host)}. For data that must stay apart, use a separate profile (\`track profile add <name>\`).`,
+      );
+      if (!process.stdin.isTTY) fail("Not logged in. Pass --upload-existing if they should be uploaded.");
+      if (!guard(await confirm({ message: "Upload them?", initialValue: false }))) fail("Not logged in.");
+    }
 
     writeLink(link);
     clearAuthFailed();

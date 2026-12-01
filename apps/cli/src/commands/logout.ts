@@ -24,7 +24,9 @@ export default defineCommand({
     forgetLinkScope(); // not under the server's rules any more
     if (args.reset) {
       resetSync();
-      log.success(`Logged out and forgot the server. ${pendingCount()} items will be uploaded to the next one.`);
+      log.success(
+        `Logged out and forgot the server. ${pendingCount()} items will be uploaded to the next one. For data that must stay apart, use a separate profile instead (\`track profile add <name>\`).`,
+      );
     } else if (had)
       log.success(
         `Logged out${ended ? " (this device's login was ended on the server)" : ""}. Your data stays here; \`track login\` picks up where you left off.`,

@@ -3,6 +3,18 @@ import { linkActor, useDefaultActor } from "@track/core";
 import { useBunSqlite } from "@track/db/bun";
 import { defineCommand, runMain } from "citty";
 import pkg from "../package.json";
+import { applyProfile, readRegistry, resolveProfile, stripProfileFlag } from "./lib/profiles";
+
+// Which profile (database + server login) this run uses; before anything opens the database. `--profile` is
+// taken out of the arguments so the rest of the CLI never sees it, and the env it sets reaches the background sync.
+try {
+  const { argv, name } = stripProfileFlag(process.argv.slice(2));
+  process.argv = [...process.argv.slice(0, 2), ...argv];
+  applyProfile(resolveProfile({ flag: name, env: process.env, registry: readRegistry() }));
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+}
 
 useBunSqlite();
 // Linked to a team server, a command may only do what the server lets this person do (checked offline).
@@ -26,6 +38,7 @@ const main = defineCommand({
     whoami: () => import("./commands/whoami").then((m) => m.default),
     sync: () => import("./commands/sync").then((m) => m.default),
     config: () => import("./commands/config").then((m) => m.default),
+    profile: () => import("./commands/profile").then((m) => m.default),
     update: () => import("./commands/update").then((m) => m.default),
   },
   // Online mode: bring this machine up to date before the command reads or changes anything.
