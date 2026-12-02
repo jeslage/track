@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "track-cli-"));
-const env = { ...process.env, TRACK_DB: join(dir, "t.db"), TRACK_MIN_SECONDS: "0", NO_COLOR: "1" };
+// TRACK_CONFIG too: without it the CLI reads the real ~/.config/track/server.json and would sync with that server.
+const env = {
+  ...process.env,
+  TRACK_DB: join(dir, "t.db"),
+  TRACK_CONFIG: join(dir, "server.json"),
+  TRACK_AUTO_SYNC: "0",
+  TRACK_MIN_SECONDS: "0",
+  NO_COLOR: "1",
+};
 const entry = join(import.meta.dir, "../src/index.ts");
 
 // biome-ignore lint/suspicious/noExplicitAny: parsed CLI output, asserted field by field

@@ -155,6 +155,21 @@ let statusSynced = """
   #expect(SyncInfo(linked: true, lastSyncedAt: last, pending: 0).state == .upToDate(lastSyncedAt: last))
 }
 
+@Test func statusNamesTheProfileOnlyWhenItIsNotTheDefault() throws {
+  let named = #"{"running":null,"todayMs":0,"profile":"work"}"#
+  #expect(try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(named.utf8)).profile == "work")
+  let null = #"{"running":null,"todayMs":0,"profile":null}"#
+  #expect(try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(null.utf8)).profile == nil)
+  // a CLI from before profiles has no field at all
+  #expect(try TrackDecoding.decoder().decode(StatusSnapshot.self, from: Data(statusIdle.utf8)).profile == nil)
+}
+
+@Test func profileShowTellsWhereTheDatabaseIs() throws {
+  let json = #"{"name":"work","db":"/d/work/track.db","config":"/c/work/server.json"}"#
+  let info = try TrackDecoding.decoder().decode(ProfileInfo.self, from: Data(json.utf8))
+  #expect(info == ProfileInfo(name: "work", db: "/d/work/track.db", config: "/c/work/server.json"))
+}
+
 @Test func actionResultsCarrySyncToo() throws {
   let json = #"{"sync":{"linked":true,"lastSyncedAt":null,"pending":1,"authFailed":true},"running":null,"todayMs":0}"#
   let result = try TrackDecoding.decoder().decode(ActionResult.self, from: Data(json.utf8))

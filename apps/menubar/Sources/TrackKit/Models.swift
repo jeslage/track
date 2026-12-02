@@ -69,14 +69,30 @@ public struct StatusSnapshot: Codable, Equatable, Sendable {
   public let todayMs: Int
   /// Absent from CLIs that predate sync.
   public let sync: SyncInfo?
+  /// The CLI profile in use (`track profile`); nil for the default one and for CLIs that predate profiles.
+  public let profile: String?
 
-  public init(running: RunningTimer?, todayMs: Int, sync: SyncInfo? = nil) {
+  public init(running: RunningTimer?, todayMs: Int, sync: SyncInfo? = nil, profile: String? = nil) {
     self.running = running
     self.todayMs = todayMs
     self.sync = sync
+    self.profile = profile
   }
 
   public var syncState: SyncState { sync?.state ?? .notLinked }
+}
+
+/// `track profile show --json`: the profile in use and the files it keeps (the watcher follows `db`).
+public struct ProfileInfo: Codable, Equatable, Sendable {
+  public let name: String
+  public let db: String
+  public let config: String
+
+  public init(name: String, db: String, config: String) {
+    self.name = name
+    self.db = db
+    self.config = config
+  }
 }
 
 public struct StoppedTimer: Codable, Equatable, Sendable {

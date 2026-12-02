@@ -43,6 +43,11 @@ public struct TrackClient: Sendable {
     try decode(StatusSnapshot.self, from: try await run(["status", "--json"]))
   }
 
+  /// The profile this CLI uses and where its database is. Throws on CLIs that predate profiles.
+  public func profile() async throws -> ProfileInfo {
+    try decode(ProfileInfo.self, from: try await run(["profile", "show", "--json"]))
+  }
+
   public func projects() async throws -> [ProjectInfo] {
     try decode([ProjectInfo].self, from: try await run(["project", "list", "--json"]))
   }

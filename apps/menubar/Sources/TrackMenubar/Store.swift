@@ -12,6 +12,8 @@ final class Store {
   private(set) var binaryMissing = false
   /// Sync, as of the last status: a revoked login, changes waiting, or all good.
   var syncState: SyncState { snapshot.syncState }
+  /// The CLI profile in use, when it isn't the default.
+  var profile: String? { snapshot.profile }
   /// A failure from the CLI or a note such as "too short, discarded"; cleared by the next successful action.
   private(set) var message: Message?
 
@@ -26,6 +28,8 @@ final class Store {
   private var watcher: DatabaseWatcher?
   private var fallback: Timer?
   private var started = false
+  /// Which profile the watcher was set up for (`.some(nil)` = the default one); nil until the first status.
+  private var watchedProfile: String??
 
   func start() {
     guard !started else { return }
@@ -46,11 +50,22 @@ final class Store {
     defer { onUpdate?() }
     do {
       snapshot = try await client.status()
+      if watchedProfile != .some(snapshot.profile) { await follow(snapshot.profile, with: client) }
       projects = try await client.projects().filter { !$0.archived }
       if message?.isError == true { message = nil }
     } catch {
       message = Message(text: error.localizedDescription, isError: true)
     }
+  }
+
+  /// Watches the database of the profile the CLI now uses (it changes with `track profile use`).
+  private func follow(_ profile: String?, with client: TrackClient) async {
+    watchedProfile = .some(profile)
+    let path = (try? await client.profile())?.db ?? DatabaseWatcher.databasePath()
+    watcher?.stop()
+    let next = DatabaseWatcher(path: path) { [weak self] in Task { @MainActor in await self?.refresh() } }
+    next.start()
+    watcher = next
   }
 
   func startTimer(project: String, description: String) async {
@@ -76,7 +91,8 @@ final class Store {
     }
     do {
       let result = try await work(client)
-      snapshot = result.snapshot
+      let fresh = result.snapshot
+      snapshot = StatusSnapshot(running: fresh.running, todayMs: fresh.todayMs, sync: fresh.sync, profile: snapshot.profile)
       message = result.stopped.flatMap { stopped in
         stopped.discarded ? Message(text: "\(stopped.key) was too short to keep, discarded.", isError: false) : nil
       }

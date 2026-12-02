@@ -7,6 +7,7 @@ const dir = mkdtempSync(join(tmpdir(), "track-tz-"));
 const base = {
   ...process.env,
   TRACK_DB: join(dir, "t.db"),
+  TRACK_CONFIG: join(dir, "server.json"),
   TRACK_MIN_SECONDS: "0",
   TRACK_AUTO_SYNC: "0",
   NO_COLOR: "1",

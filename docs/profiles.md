@@ -34,6 +34,7 @@ synced (`--upload-existing` or `-y` to say yes without asking); a new profile st
 `track profile remove <name>` forgets the profile and keeps its files. `--delete-data` also deletes the database
 and login after you type the name.
 
-## Not covered yet
+## Menu bar
 
-The menu bar app watches the default database. Start it with `TRACK_PROFILE` (or `TRACK_DB`) set to follow a profile.
+The menu bar app follows the profile the CLI uses: it shows a non-default profile's name in the popover and watches that
+profile's database, also after `track profile use`.

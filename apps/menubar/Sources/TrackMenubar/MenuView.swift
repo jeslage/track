@@ -32,6 +32,7 @@ struct MenuView: View {
         projectList
       }
       Divider()
+      profileLine
       syncLine
       footer
     }
@@ -122,6 +123,13 @@ struct MenuView: View {
   /// Width of the key column: the longest key, so every title starts at the same x (callout monospaced ≈ 8 pt a character).
   private var keyWidth: CGFloat {
     CGFloat(store.projects.map(\.key.count).max() ?? 5) * 8
+  }
+
+  /// Which profile the CLI is using; nothing for the default one.
+  @ViewBuilder private var profileLine: some View {
+    if let profile = store.profile {
+      Label("Profile \(profile)", systemImage: "person.2").font(.caption).foregroundStyle(.secondary)
+    }
   }
 
   /// Changes waiting, or when it last synced. Quiet when sync isn't set up; a revoked login has its own warning above.
