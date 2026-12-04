@@ -110,6 +110,7 @@ export function AppSidebar({
   account,
   showMembers = false,
   title = "track",
+  version,
 }: {
   children?: ReactNode;
   account?: { email: string; name: string | null };
@@ -117,6 +118,8 @@ export function AppSidebar({
   showMembers?: boolean;
   /** The name next to the logo (`TRACK_SIDEBAR_TITLE`). */
   title?: string;
+  /** The running release, shown under the account menu. */
+  version?: string;
 }) {
   const pathname = usePathname();
   const nav = [...items, ...(showMembers ? [{ href: "/members", label: "Members", icon: UsersThreeIcon }] : [])];
@@ -167,6 +170,7 @@ export function AppSidebar({
             </SidebarMenuItem>
           </SidebarMenu>
         )}
+        {version && <p className="text-center text-muted-foreground text-xs">v{version}</p>}
       </SidebarFooter>
     </Sidebar>
   );

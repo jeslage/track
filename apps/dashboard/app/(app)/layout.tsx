@@ -15,6 +15,7 @@ import { accountsEnabled } from "@/lib/auth-mode";
 import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
 import { currentSession } from "@/lib/session";
 import { sidebarTitle } from "@/lib/sidebar-title";
+import { version } from "../../package.json";
 
 // The status bar reads the database, so never prerender the layout.
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <SidebarProvider>
               <AppSidebar
                 title={sidebarTitle()}
+                version={version}
                 account={session.email ? { email: session.email, name: session.name ?? null } : undefined}
                 showMembers={accountsEnabled() && can(session.actor, "member:invite")}
               >
