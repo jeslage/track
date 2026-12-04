@@ -25,6 +25,8 @@ services:
       # optional mail (invitations, password reset): both or neither
       TRACK_SMTP_URL: ${TRACK_SMTP_URL:-}
       TRACK_MAIL_FROM: ${TRACK_MAIL_FROM:-}
+      # optional: the name at the top of the sidebar and in tab titles (default: track)
+      TRACK_SIDEBAR_TITLE: ${TRACK_SIDEBAR_TITLE:-}
     volumes:
       - track-data:/data
     expose:

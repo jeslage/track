@@ -15,6 +15,7 @@ x-track: &track
     TRACK_SERVER_TOKEN: "${TRACK_SERVER_TOKEN:?Set TRACK_SERVER_TOKEN (at least 16 characters; try openssl rand -hex 32)}"
     TRACK_SERVER_USER: ${TRACK_SERVER_USER:-owner}
     TZ: ${TZ:-Europe/Berlin}
+    TRACK_SIDEBAR_TITLE: ${TRACK_SIDEBAR_TITLE:-}
   volumes:
     - track-data:/data
   expose:

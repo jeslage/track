@@ -59,6 +59,7 @@ Every variable is listed in the README's [Configuration](../README.md#configurat
 | `BETTER_AUTH_URL` | The public address. Cookies are `Secure` when it starts with `https://`; links in mail use it. |
 | `TRACK_TRUSTED_PROXIES` | How many proxies stand in front. With `1` the client's address is the one your proxy appended to `x-forwarded-for`. With `0` (or unset) no address is believed and the login's rate limit is **one bucket for everyone**, so anybody can use it up and lock the owner out. |
 | `TRACK_TRUSTED_ORIGINS` | More addresses that may call the login endpoints, comma separated. Rarely needed. |
+| `TRACK_SIDEBAR_TITLE` | The name at the top of the sidebar and in tab titles. Default: `track`. |
 | `TRACK_SMTP_URL`, `TRACK_MAIL_FROM` | Mail. Both or neither: one without the other stops the server at startup. |
 | `TZ` | The server's time zone (people and the organization have their own; see Settings). |
 
