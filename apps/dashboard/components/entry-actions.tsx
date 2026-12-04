@@ -60,7 +60,7 @@ export function EntryActions({ entry }: { entry: TimerEntry }) {
 export function AddEntryButton({ project }: { project?: string }) {
   const editor = useEntryEditor();
   return (
-    <Button size="sm" onClick={() => editor.add(project)}>
+    <Button size="lg" onClick={() => editor.add(project)}>
       <PlusIcon data-icon="inline-start" /> Add entry
     </Button>
   );

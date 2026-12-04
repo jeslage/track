@@ -97,6 +97,8 @@ export const projects = sqliteTable(
       .$type<{ key: string; value: string }[]>()
       .notNull()
       .default(sql`'[]'`),
+    /** Free-form notes as Markdown (bold, italic, links, lists); NULL = none. */
+    notes: text("notes"),
     ...stamps,
     ...syncStamps,
   },

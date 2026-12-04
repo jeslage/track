@@ -27,6 +27,10 @@ export default defineCommand({
     "non-billable": { type: "boolean", description: "Don't bill time on this project" },
     prop: { type: "string", description: PROP_HELP },
     unprop: { type: "string", description: UNPROP_HELP },
+    notes: {
+      type: "string",
+      description: "Notes ('' clears them), Markdown works (**bold**, _italic_, - lists, [links](https://…))",
+    },
     archive: { type: "boolean", description: "Archive (hide from pickers)" },
     unarchive: { type: "boolean", description: "Bring back an archived project" },
   },
@@ -34,7 +38,9 @@ export default defineCommand({
     intro(pc.inverse(" track project edit "));
     const project = await pickProject(args.name);
     const flagged =
-      [args.rename, args.client, args.planned, args.rate, args.prop, args.unprop].some((v) => v !== undefined) ||
+      [args.rename, args.client, args.planned, args.rate, args.prop, args.unprop, args.notes].some(
+        (v) => v !== undefined,
+      ) ||
       args.archive ||
       args.unarchive ||
       args.billable ||
@@ -62,6 +68,7 @@ export default defineCommand({
       if (args.billable && args["non-billable"]) fail("Choose --billable or --non-billable, not both.");
       if (args.billable) set.billable = true;
       if (args["non-billable"]) set.billable = false;
+      if (args.notes !== undefined) set.notes = args.notes;
       if (args.archive) set.archived = new Date().toISOString();
       if (args.unarchive) set.archived = null;
     } else {

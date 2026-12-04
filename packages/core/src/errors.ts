@@ -1,4 +1,4 @@
-import { cleanProperties, type Property, propertiesError } from "./pure";
+import { cleanNotes, cleanProperties, MAX_NOTES_LENGTH, type Property, propertiesError } from "./pure";
 
 /** A rule the user broke (bad times, unknown project, …). Apps show `message`; anything else is a bug. */
 export class TrackError extends Error {
@@ -11,4 +11,12 @@ export function checkedProperties(input: readonly Property[] | null | undefined)
   const problem = propertiesError(list);
   if (problem) throw new TrackError(problem);
   return list;
+}
+
+/** Notes as stored (trimmed, null when empty); throws a `TrackError` when they are too long. */
+export function checkedNotes(input: string | null | undefined): string | null {
+  const notes = cleanNotes(input);
+  if (notes && notes.length > MAX_NOTES_LENGTH)
+    throw new TrackError(`Keep the notes under ${MAX_NOTES_LENGTH.toLocaleString("en-US")} characters.`);
+  return notes;
 }

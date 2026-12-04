@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <div className="space-y-4">
             <TableToolbar
               start={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
-              end={can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton /> : undefined}
+              end={can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined}
             />
             <EmptyState title="No projects yet" description="Add your first project to start tracking." />
           </div>
@@ -96,7 +96,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             sort={sort}
             defaultSort={DEFAULT_SORT}
             toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
-            toolbarEnd={can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton /> : undefined}
+            toolbarEnd={
+              can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined
+            }
           />
         )}
       </div>

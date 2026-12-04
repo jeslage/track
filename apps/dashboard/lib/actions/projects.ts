@@ -57,6 +57,7 @@ export async function createProjectAction(input: ProjectForm): Promise<ActionRes
         rateCents: rateOf(v.rate),
         billable: v.billable,
         properties: cleanProperties(v.properties),
+        notes: v.notes,
       },
       actor,
     );
@@ -76,6 +77,7 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<Ac
         rateCents: rateOf(v.rate),
         billable: v.billable,
         properties: cleanProperties(v.properties),
+        notes: v.notes,
       },
       actor,
     );

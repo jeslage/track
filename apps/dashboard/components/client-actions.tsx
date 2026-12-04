@@ -28,9 +28,11 @@ import { deleteClientAction } from "@/lib/actions/clients";
 export function ClientActions({
   client,
   redirectAfterDelete,
+  size = "icon-sm",
 }: {
   client: EditableClient;
   redirectAfterDelete?: string;
+  size?: "icon-sm" | "icon" | "icon-lg";
 }) {
   const editor = useClientEditor();
   const router = useRouter();
@@ -51,9 +53,7 @@ export function ClientActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${client.name}`} />}
-        >
+        <DropdownMenuTrigger render={<Button variant="ghost" size={size} aria-label={`Actions for ${client.name}`} />}>
           <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -88,10 +88,10 @@ export function ClientActions({
   );
 }
 
-export function AddClientButton() {
+export function AddClientButton({ size = "sm" }: { size?: "sm" | "default" | "lg" }) {
   const editor = useClientEditor();
   return (
-    <Button size="sm" onClick={editor.add}>
+    <Button size={size} onClick={editor.add}>
       <PlusIcon data-icon="inline-start" /> Add client
     </Button>
   );

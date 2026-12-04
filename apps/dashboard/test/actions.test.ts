@@ -75,6 +75,7 @@ const makeProject = async (name: string, client = "", planned = "") => {
       planned,
       rate: "",
       properties: [],
+      notes: "",
       billable: true,
     }),
   );
@@ -177,6 +178,7 @@ test("projects: planned days, moving to a client changes the key, archive and re
       planned: "7:30",
       rate: "",
       properties: [],
+      notes: "",
       billable: true,
     }),
   );
@@ -198,6 +200,7 @@ test("projects: planned days, moving to a client changes the key, archive and re
         planned: "soon",
         rate: "",
         properties: [],
+        notes: "",
         billable: true,
       }),
     ).fieldErrors?.planned,
@@ -348,6 +351,7 @@ test("without a session no action runs, nothing is written and nothing is refres
         planned: "",
         rate: "",
         properties: [],
+        notes: "",
         billable: true,
       }),
     ];
@@ -396,6 +400,7 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
           planned: "",
           rate: "",
           properties: [],
+          notes: "",
           billable: true,
         }),
       ).error,
@@ -448,4 +453,24 @@ test("preferences: a machine without accounts keeps its zone in meta, and a bad 
     process.env.TRACK_TZ = saved ?? "";
     core.deleteMeta(core.ZONE_META_KEY);
   }
+});
+
+test("project notes are saved as Markdown, cleared with an empty value, and capped", async () => {
+  const { project } = await makeProject("Notes project");
+  const form = (notes: string) => ({
+    id: project.id,
+    name: "Notes project",
+    client: "",
+    planned: "",
+    rate: "",
+    properties: [],
+    notes,
+    billable: true,
+  });
+  ok(await projectsActions.updateProjectAction(form("**Call** first\n\n- one\n- two")));
+  expect(core.getProject(project.id)?.notes).toBe("**Call** first\n\n- one\n- two");
+  ok(await projectsActions.updateProjectAction(form("")));
+  expect(core.getProject(project.id)?.notes).toBeNull();
+  const tooLong = failed(await projectsActions.updateProjectAction(form("a".repeat(10_001))));
+  expect(tooLong.fieldErrors?.notes).toContain("10,000");
 });

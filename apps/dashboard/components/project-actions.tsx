@@ -64,7 +64,15 @@ export type ManagedProject = EditableProject & {
  * phrase.
  * On the project's own page, pass `redirectAfter` (e.g. "/projects") for where to go once it's gone.
  */
-export function ProjectActions({ project, redirectAfter }: { project: ManagedProject; redirectAfter?: string }) {
+export function ProjectActions({
+  project,
+  redirectAfter,
+  size = "icon-sm",
+}: {
+  project: ManagedProject;
+  redirectAfter?: string;
+  size?: "icon-sm" | "icon" | "icon-lg";
+}) {
   const editor = useProjectEditor();
   const router = useRouter();
   const pathname = usePathname();
@@ -115,9 +123,7 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${project.key}`} />}
-        >
+        <DropdownMenuTrigger render={<Button variant="ghost" size={size} aria-label={`Actions for ${project.key}`} />}>
           <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -253,10 +259,16 @@ export function ProjectActions({ project, redirectAfter }: { project: ManagedPro
 }
 
 /** "Add project" button; `clientId` preselects the client. */
-export function AddProjectButton({ clientId }: { clientId?: string }) {
+export function AddProjectButton({
+  clientId,
+  size = "default",
+}: {
+  clientId?: string;
+  size?: "sm" | "default" | "lg";
+}) {
   const editor = useProjectEditor();
   return (
-    <Button size="sm" onClick={() => editor.add(clientId)}>
+    <Button size={size} onClick={() => editor.add(clientId)}>
       <PlusIcon data-icon="inline-start" /> Add project
     </Button>
   );

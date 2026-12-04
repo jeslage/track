@@ -68,6 +68,7 @@ const wireProject = (over: Partial<ProjectRow> = {}): ProjectRow => ({
   plannedMinutes: null,
   rateCents: null,
   properties: [],
+  notes: null,
   billable: true,
   createdAt: at(0),
   updatedAt: at(10),
@@ -315,4 +316,19 @@ test("putRow numbering means a catalog and pushes share one counter", () => {
   pushEntries(actor, [wire({ projectId: p.id })], NOW);
   expect(counter()).toBeGreaterThan(before + 2);
   expect(putRow).toBeDefined();
+});
+
+test("a project's notes are uploaded, stored and an uploaded edit wins only if newer", () => {
+  const p = wireProject({ name: "Noted", notes: "**first**" });
+  expect(pushCatalog(actor, { clients: [], projects: [p] }).projects[0].row.notes).toBe("**first**");
+  const row = getDb().select().from(projects).where(eq(projects.id, p.id)).get() as ProjectRow;
+  expect(row.notes).toBe("**first**");
+
+  const stale = pushCatalog(actor, { clients: [], projects: [{ ...row, notes: "stale", updatedAt: at(-60) }] });
+  expect(stale.projects[0].row.notes).toBe("**first**");
+  const fresh = pushCatalog(actor, {
+    clients: [],
+    projects: [{ ...row, notes: "- fresh", updatedAt: new Date(Date.now() + 1000).toISOString() }],
+  });
+  expect(fresh.projects[0].row.notes).toBe("- fresh");
 });

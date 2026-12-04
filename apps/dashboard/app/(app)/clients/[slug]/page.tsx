@@ -10,6 +10,7 @@ import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table
 import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
+import { Notes } from "@/components/notes";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -162,18 +163,21 @@ export default async function Page({
       <PageHeader title={c.name} parents={[{ label: "Clients", href: "/clients" }]} />
 
       <div className="space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="space-y-2">
             {c.code && <ProjectKey value={c.code} color={c.color} />}
             <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">{c.name}</h1>
             <PropertiesList properties={c.properties} />
+            <Notes markdown={c.notes} className="max-w-prose" />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm self-end">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             {c.id && (
               <>
-                {c.canManage && <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" />}
-                {c.canCreateProject && <AddProjectButton clientId={c.id} />}
+                {c.canManage && (
+                  <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" size="icon-lg" />
+                )}
+                {c.canCreateProject && <AddProjectButton clientId={c.id} size="lg" />}
               </>
             )}
           </div>

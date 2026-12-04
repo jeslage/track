@@ -14,7 +14,7 @@ import {
 export function ViewOptions<TData>({ columns }: { columns: Column<TData, unknown>[] }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Columns" />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label="Columns" />}>
         <SlidersHorizontalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">

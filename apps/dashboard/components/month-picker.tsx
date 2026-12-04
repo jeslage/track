@@ -3,6 +3,7 @@
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
 import { useState } from "react";
+import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useZone } from "@/components/zone-context";
@@ -42,17 +43,7 @@ export function MonthPicker({
         else onBlur?.();
       }}
     >
-      <PopoverTrigger
-        render={
-          <Button
-            id={id}
-            type="button"
-            variant="secondary"
-            aria-invalid={invalid}
-            className={cn("w-44 justify-start font-normal", invalid && "border-destructive")}
-          />
-        }
-      >
+      <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-44")}>
         <CalendarBlankIcon />
         {labelMonth(value) || <span className="text-muted-foreground">Pick a month</span>}
       </PopoverTrigger>

@@ -3,6 +3,7 @@
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
 import { useState } from "react";
+import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,7 +20,6 @@ import {
   minuteOptions,
   splitInput,
 } from "@/lib/day-picker";
-import { cn } from "@/lib/utils";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -79,17 +79,7 @@ export function DateTimePicker({
         if (!next) onBlur?.();
       }}
     >
-      <PopoverTrigger
-        render={
-          <Button
-            id={id}
-            type="button"
-            variant="secondary"
-            aria-invalid={invalid}
-            className={cn("w-full justify-start font-normal", invalid && "border-destructive")}
-          />
-        }
-      >
+      <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={pickerTrigger}>
         <CalendarBlankIcon />
         {value ? labelInput(value) : <span className="text-muted-foreground">{placeholder}</span>}
       </PopoverTrigger>

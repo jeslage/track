@@ -4,6 +4,7 @@ import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
+import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -44,17 +45,7 @@ export function DateRangePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            id={id}
-            type="button"
-            variant="secondary"
-            aria-invalid={invalid}
-            className={cn("w-72 justify-start font-normal", invalid && "border-destructive")}
-          />
-        }
-      >
+      <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-72")}>
         <CalendarBlankIcon />
         {label ?? "Any date"}
       </PopoverTrigger>

@@ -2,7 +2,7 @@ import { type Client, clientMembers, clients, getDb, projectMembers, projects } 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
-import { checkedProperties, TrackError } from "./errors";
+import { checkedNotes, checkedProperties, TrackError } from "./errors";
 import { checkedRateCents, internalPrefix, nextProjectNumber } from "./projects";
 import { isCurrency, type Property } from "./pure";
 import { isScoped, orgWide, projectScope } from "./scope";
@@ -120,7 +120,7 @@ export function createClient(
     name: string;
     code?: string;
     color?: string;
-    notes?: string;
+    notes?: string | null;
     properties?: Property[];
     currency?: string | null;
     rateCents?: number | null;
@@ -148,7 +148,7 @@ export function createClient(
       name,
       code,
       color,
-      notes: input.notes?.trim() || null,
+      notes: checkedNotes(input.notes),
       properties: checkedProperties(input.properties),
       ...money,
     },
@@ -185,7 +185,7 @@ export function updateClient(
     if (error) throw new TrackError(error);
     values.color = color;
   }
-  if (typeof set.notes === "string") values.notes = set.notes.trim() || null;
+  if (set.notes !== undefined) values.notes = checkedNotes(set.notes);
   if (set.properties !== undefined) values.properties = checkedProperties(set.properties);
   if (set.currency !== undefined || set.rateCents !== undefined) {
     Object.assign(

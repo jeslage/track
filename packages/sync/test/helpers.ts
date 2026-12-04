@@ -41,6 +41,7 @@ export function project(over: Partial<ProjectRow> = {}): ProjectRow {
     rateCents: null,
     billable: true,
     properties: [],
+    notes: null,
     createdAt: at(0),
     updatedAt: at(0),
     deletedAt: null,

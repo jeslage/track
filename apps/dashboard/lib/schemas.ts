@@ -4,6 +4,7 @@ import {
   isCurrency,
   isDayKey,
   isZone,
+  MAX_NOTES_LENGTH,
   parsePlanned,
   parseRate,
   parseZonedInput,
@@ -151,12 +152,18 @@ const propertiesField = z.array(z.object({ key: z.string(), value: z.string() })
 });
 
 /** Client form. An empty code (or color) is suggested when creating. */
+/** Notes are Markdown from the editor; empty = none. The cap is core's. */
+const notesField = z
+  .string()
+  .trim()
+  .max(MAX_NOTES_LENGTH, `Keep the notes under ${MAX_NOTES_LENGTH.toLocaleString("en-US")} characters`);
+
 const clientFields = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   code: clientCode,
   /** A palette name, or empty. */
   color: z.string().trim(),
-  notes: z.string().trim().max(1000, "Keep it under 1000 characters"),
+  notes: notesField,
   /** ISO code like EUR, or empty. */
   currency: z
     .string()
@@ -190,6 +197,7 @@ export const projectForm = z.object({
   rate: rateField,
   /** Whether time on the project is billed. */
   billable: z.boolean(),
+  notes: notesField,
   properties: propertiesField,
 });
 export type ProjectForm = z.infer<typeof projectForm>;

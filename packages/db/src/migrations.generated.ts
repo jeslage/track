@@ -139,4 +139,8 @@ export const migrations: { name: string; statements: string[] }[] = [
     name: "0013_absent_bloodaxe",
     statements: ["ALTER TABLE `user` ADD `theme` text;"],
   },
+  {
+    name: "0014_hesitant_puma",
+    statements: ["ALTER TABLE `projects` ADD `notes` text;"],
+  },
 ];

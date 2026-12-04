@@ -24,6 +24,7 @@ export default defineCommand({
             currency: p.client?.currency ?? null,
             billable: p.billable,
             properties: p.properties,
+            notes: p.notes,
           })),
         ),
       );

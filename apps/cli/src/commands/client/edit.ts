@@ -22,7 +22,7 @@ export default defineCommand({
     rename: { type: "string", description: "New name" },
     code: { type: "string", description: "New short code" },
     color: { type: "string", description: `Color: ${CLIENT_COLORS.map((c) => c.name).join(", ")}` },
-    notes: { type: "string", description: "Notes" },
+    notes: { type: "string", description: "Notes, Markdown works ('' clears them)" },
     currency: { type: "string", description: "Currency of the client's rates, e.g. EUR; '' clears it" },
     rate: { type: "string", description: "Default hourly rate, e.g. 85 or 85.50 (needs a currency); '' clears it" },
     prop: { type: "string", description: PROP_HELP },

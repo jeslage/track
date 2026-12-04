@@ -18,6 +18,7 @@ export default defineCommand({
     },
     "non-billable": { type: "boolean", description: "Time on this project isn't billed" },
     prop: { type: "string", description: PROP_HELP },
+    notes: { type: "string", description: "Notes, Markdown works (**bold**, _italic_, - lists, [links](https://…))" },
     link: { type: "boolean", default: true, description: "Link the current repo (--no-link for none)" },
     yes: { type: "boolean", alias: "y", description: "No questions" },
   },
@@ -39,6 +40,7 @@ export default defineCommand({
     if (planned !== undefined) extra.plannedMinutes = planned;
     if (rateCents !== undefined) extra.rateCents = rateCents;
     if (args["non-billable"]) extra.billable = false;
+    if (args.notes !== undefined) extra.notes = args.notes;
     if (args.prop !== undefined) extra.properties = propsFromFlags(flagValues(rawArgs, "prop"));
     if (Object.keys(extra).length) orFail(() => updateProject(project.id, extra));
     outro(`Added ${projectLabel(project)}${project.client ? ` · ${project.client.name}` : ""}`);

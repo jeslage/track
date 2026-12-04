@@ -27,6 +27,7 @@ export default defineCommand({
     currency: { type: "string", description: "Currency of the client's rates, e.g. EUR" },
     rate: { type: "string", description: "Default hourly rate, e.g. 85 or 85.50 (needs --currency)" },
     prop: { type: "string", description: PROP_HELP },
+    notes: { type: "string", description: "Notes, Markdown works (**bold**, _italic_, - lists, [links](https://…))" },
   },
   async run({ args, rawArgs }) {
     intro(pc.inverse(" track client add "));
@@ -62,6 +63,7 @@ export default defineCommand({
         currency: args.currency,
         rateCents,
         properties: propsFromFlags(flagValues(rawArgs, "prop")),
+        notes: args.notes,
       }),
     );
     outro(

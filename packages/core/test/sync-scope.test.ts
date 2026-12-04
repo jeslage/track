@@ -204,6 +204,7 @@ const wireProject = (name: string, over: Partial<ProjectRow> = {}): ProjectRow =
   plannedMinutes: null,
   rateCents: null,
   properties: [],
+  notes: null,
   billable: true,
   createdAt: at(0),
   updatedAt: at(10),

@@ -253,6 +253,8 @@ export type ProjectNode = {
   billable: boolean;
   /** Free key/value pairs (ticket numbers, links, ...). */
   properties: Property[];
+  /** Markdown notes, or null. */
+  notes: string | null;
   entries: number;
   totalMs: number;
   lastStartedAt: string | null;
@@ -315,6 +317,7 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       rateCents: seesTeam(p.id) ? p.rateCents : null,
       billable: p.billable,
       properties: p.properties ?? [],
+      notes: p.notes ?? null,
       entries: entries.length,
       totalMs,
       lastStartedAt: entries[0]?.startedAt ?? null,
@@ -664,11 +667,17 @@ export function getRecentProjects(actor: Actor, limit = 5, now = new Date()): Re
   return out;
 }
 
-export type ClientChoice = { id: string; name: string; code: string | null; canCreate: boolean };
+export type ClientChoice = { id: string; name: string; code: string | null; color: string | null; canCreate: boolean };
 
 /** Clients for the project form's select: `canCreate` says whether the person may put a new project under it. */
 export const getClientChoices = (actor: Actor): ClientChoice[] =>
-  listClients(actor).map((c) => ({ id: c.id, name: c.name, code: c.code, canCreate: canCreateProject(actor, c.id) }));
+  listClients(actor).map((c) => ({
+    id: c.id,
+    name: c.name,
+    code: c.code,
+    color: clientColorHex(c.color) ?? null,
+    canCreate: canCreateProject(actor, c.id),
+  }));
 
 /** Colors for the client form: the palette and the one a new client would get. */
 export function getClientPalette(actor: Actor): { colors: { name: string; hex: string }[]; suggested: string } {

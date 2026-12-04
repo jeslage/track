@@ -219,6 +219,7 @@ test("a project owner creates projects only for clients they lead, not for ones 
       planned: "",
       rate: "",
       properties: [],
+      notes: "",
       billable: true,
     });
   expect(failed(await create("Sneaky other", other.id))).toMatch(/clients you lead/);
@@ -258,6 +259,7 @@ test("client team: a lead adds members, not leads; a member of the client sees a
       planned: "",
       rate: "",
       properties: [],
+      notes: "",
       billable: true,
     }),
   );
@@ -281,6 +283,7 @@ test("a project owner who creates a project leads it, and sees it at once", asyn
       planned: "",
       rate: "",
       properties: [],
+      notes: "",
       billable: true,
     }),
   );

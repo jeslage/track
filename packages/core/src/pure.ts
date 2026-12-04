@@ -357,6 +357,12 @@ export function formatDay(zone: Zone, at: Date | number | string, options: Intl.
 
 export type Property = { key: string; value: string };
 
+/** Longest notes text (Markdown) on a client or project. */
+export const MAX_NOTES_LENGTH = 10_000;
+
+/** Notes as stored: trimmed, and `null` when there is nothing in them. */
+export const cleanNotes = (text: string | null | undefined): string | null => text?.trim() || null;
+
 export const MAX_PROPERTIES = 30;
 export const MAX_PROPERTY_KEY = 50;
 export const MAX_PROPERTY_VALUE = 500;

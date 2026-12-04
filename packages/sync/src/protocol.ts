@@ -52,6 +52,8 @@ export const projectRow = z.object({
   rateCents: z.number().int().nullable().default(null),
   billable: z.boolean().default(true),
   properties,
+  // Additive (protocol 1): a device from before project notes sends none. Markdown.
+  notes: text.default(null),
   ...stamps,
 });
 

@@ -146,3 +146,25 @@ test("planned minutes: set, clear and validate", () => {
   expect(() => updateProject(p.id, { plannedMinutes: 1.5 })).toThrow(TrackError);
   expect(() => createProject({ name: "Too much", plannedMinutes: 1e9 })).toThrow(TrackError);
 });
+
+test("notes on a project and a client are trimmed, cleared with empty or null, and capped", () => {
+  const c = createClient({ name: "Notes Co", code: "NC", notes: "  **hello**  " });
+  expect(c.notes).toBe("**hello**");
+  const p = createProject({ name: "Docs", clientId: c.id, notes: " - one\n- two " });
+  expect(getProject(p.id)?.notes).toBe("- one\n- two");
+  expect(createProject({ name: "Plain", clientId: c.id }).notes).toBeNull();
+
+  expect(updateProject(p.id, { notes: "new" }).notes).toBe("new");
+  expect(updateProject(p.id, { name: "Docs 2" }).notes).toBe("new"); // not touched when not given
+  expect(updateProject(p.id, { notes: "   " }).notes).toBeNull();
+  expect(updateProject(p.id, { notes: "again" }).notes).toBe("again");
+  expect(updateProject(p.id, { notes: null }).notes).toBeNull();
+  expect(updateClient(c.id, { notes: "x" }).notes).toBe("x");
+  expect(updateClient(c.id, { notes: null }).notes).toBeNull(); // the CLI clears with null
+
+  const tooLong = "a".repeat(10_001);
+  expect(() => updateProject(p.id, { notes: tooLong })).toThrow("under 10,000 characters");
+  expect(() => updateClient(c.id, { notes: tooLong })).toThrow("under 10,000 characters");
+  expect(() => createProject({ name: "Big", notes: tooLong })).toThrow(TrackError);
+  expect(updateProject(p.id, { notes: "a".repeat(10_000) }).notes).toHaveLength(10_000);
+});

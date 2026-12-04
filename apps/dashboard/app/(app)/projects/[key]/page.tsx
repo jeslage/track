@@ -6,6 +6,7 @@ import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
+import { Notes } from "@/components/notes";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -85,7 +86,7 @@ export default async function Page({
     <>
       <PageHeader title={`${p.key} ${p.name}`} parents={[{ label: "Projects", href: "/projects" }]} />
       <div className="space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <ProjectKey value={p.key} color={p.color} />
@@ -106,10 +107,15 @@ export default async function Page({
             )}
 
             <PropertiesList properties={p.properties} />
+            <Notes markdown={p.notes} className="max-w-prose" />
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-2">
             {(p.canEdit || p.canDelete) && (
-              <ProjectActions project={{ ...p, tracked: formatDuration(p.totalMs) }} redirectAfter="/projects" />
+              <ProjectActions
+                project={{ ...p, tracked: formatDuration(p.totalMs) }}
+                redirectAfter="/projects"
+                size="icon-lg"
+              />
             )}
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>

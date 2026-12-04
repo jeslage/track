@@ -167,3 +167,16 @@ test("properties: set, replace, remove and reject through the CLI", async () => 
   expect((await track("client", "add", "Linked", "--code", "LK", "--prop", "crm=4711")).code).toBe(0);
   expect((await track("client", "edit", "Linked", "--unprop", "crm")).code).toBe(0);
 });
+
+test("notes: set on a project and a client, listed in the json, cleared with an empty value", async () => {
+  const find = async (name: string) =>
+    (await track("project", "list", "--json")).json.find((p: { name: string }) => p.name === name);
+  expect((await find("Beta")).notes).toBeNull();
+  expect((await track("project", "edit", "Beta", "--notes", "**Call** first\n- one\n- two")).code).toBe(0);
+  expect((await find("Beta")).notes).toBe("**Call** first\n- one\n- two");
+  expect((await track("project", "edit", "Beta", "--notes", "")).code).toBe(0);
+  expect((await find("Beta")).notes).toBeNull();
+  expect((await track("client", "add", "Noted", "--code", "NT", "--notes", "_hi_")).code).toBe(0);
+  expect((await track("client", "edit", "Noted", "--notes", "")).code).toBe(0);
+  expect((await track("project", "edit", "Beta", "--notes", "x".repeat(10_001))).code).toBe(1);
+});

@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan, assertCanCreateProject } from "./actor";
 import { redeliver } from "./assignments";
-import { checkedProperties, TrackError } from "./errors";
+import { checkedNotes, checkedProperties, TrackError } from "./errors";
 import { MAX_RATE_CENTS, type Property } from "./pure";
 import { entryScope, orgWide, projectScope } from "./scope";
 import { insertRow, renumber, softDelete, updateRow, updateWhere } from "./store";
@@ -206,6 +206,7 @@ export function createProject(
     rateCents?: number | null;
     billable?: boolean;
     properties?: Property[];
+    notes?: string | null;
   },
   actor?: Actor,
 ): Project {
@@ -227,6 +228,7 @@ export function createProject(
         rateCents,
         billable: input.billable ?? true,
         properties: checkedProperties(input.properties),
+        notes: checkedNotes(input.notes),
       },
       tx,
       who,
@@ -244,7 +246,16 @@ export function updateProject(
   set: Partial<
     Pick<
       Project,
-      "name" | "slug" | "clientId" | "color" | "archived" | "plannedMinutes" | "rateCents" | "billable" | "properties"
+      | "name"
+      | "slug"
+      | "clientId"
+      | "color"
+      | "archived"
+      | "plannedMinutes"
+      | "rateCents"
+      | "billable"
+      | "properties"
+      | "notes"
     >
   >,
   actor?: Actor,
@@ -260,6 +271,7 @@ export function updateProject(
   }
   if (set.clientId) assertClientExists(set.clientId, who);
   if (set.properties !== undefined) set = { ...set, properties: checkedProperties(set.properties) };
+  if (set.notes !== undefined) set = { ...set, notes: checkedNotes(set.notes) };
   if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
   if (set.rateCents !== undefined) set = { ...set, rateCents: checkedRateCents(set.rateCents) };
   const db = getDb();
