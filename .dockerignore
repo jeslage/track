@@ -4,3 +4,7 @@
 **/dist
 apps/menubar/.build
 .git
+docs
+**/.next/cache
+**/*.tsbuildinfo
+.github

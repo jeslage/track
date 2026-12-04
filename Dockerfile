@@ -6,8 +6,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 
 FROM base AS build
 COPY . .
-RUN bun install --frozen-lockfile
-RUN bun run --cwd apps/dashboard build
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+RUN bun run --cwd apps/dashboard build \
+ && rm -rf apps/dashboard/.next/cache
+
+# Runtime dependencies only: no tailwind, typescript, biome, turbo, drizzle-kit, ...
+FROM base AS deps
+COPY . .
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --production
 
 FROM base
 ARG VERSION=dev
@@ -20,9 +26,17 @@ ENV NODE_ENV=production \
     TRACK_DB=/data/track.db \
     PORT=3000 \
     HOSTNAME=0.0.0.0
-# Not as root: the app owns only its code's cache and the data volume.
-COPY --from=build --chown=bun:bun /app /app
-RUN mkdir /data && chown bun:bun /data
+# Not as root: the app owns only the data volume. Only what runs is copied: the production dependencies, the internal
+# packages (TypeScript source, run by Bun), and the dashboard's build; not the CLI, the menu bar app or the docs.
+WORKDIR /app
+COPY package.json bun.lock ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages/ ./packages/
+COPY apps/dashboard/package.json apps/dashboard/next.config.ts apps/dashboard/tsconfig.json ./apps/dashboard/
+COPY apps/dashboard/public ./apps/dashboard/public
+COPY --from=deps /app/apps/dashboard/node_modules ./apps/dashboard/node_modules
+COPY --from=build /app/apps/dashboard/.next ./apps/dashboard/.next
+RUN mkdir /data && chown bun:bun /data /app/apps/dashboard/.next
 USER bun
 VOLUME /data
 EXPOSE 3000
