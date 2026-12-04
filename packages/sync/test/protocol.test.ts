@@ -32,7 +32,6 @@ test("a valid entry parses, and what is not an entry does not", () => {
   expect(entryRow.safeParse(entry()).success).toBe(true);
   expect(entryRow.safeParse({ ...entry(), startedAt: "yesterday" }).success).toBe(false);
   expect(entryRow.safeParse({ ...entry(), source: "robot" }).success).toBe(false);
-  expect(entryRow.safeParse({ ...entry(), tags: "a,b" }).success).toBe(false);
   expect(entryRow.safeParse({ ...entry(), serverSeq: 1.5 }).success).toBe(false);
   expect(entryRow.safeParse({ ...entry(), id: "" }).success).toBe(false);
 });

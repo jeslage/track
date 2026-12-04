@@ -4,7 +4,6 @@ import {
   CalendarBlankIcon,
   ClockIcon,
   FolderIcon,
-  TagIcon,
   TextAlignLeftIcon,
   TimerIcon,
   UserIcon,
@@ -17,7 +16,6 @@ import { DataTable } from "@/components/data-table/data-table";
 import { EntryActions } from "@/components/entry-actions";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
-import { Badge } from "@/components/ui/badge";
 import type { TimerEntry } from "@/lib/data";
 import { ENTRY_DEFAULT_SORT } from "@/lib/entry-sort";
 import type { Sort } from "@/lib/sort";
@@ -100,24 +98,12 @@ function columns(opts: {
       cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.person ?? "You"}</span>,
     });
   }
-  cols.push(
-    {
-      id: "description",
-      meta: { label: "Description", icon: <TextAlignLeftIcon />, className: "max-w-0 truncate" },
-      enableSorting: true,
-      cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.description ?? "–"}</span>,
-    },
-    {
-      id: "tags",
-      meta: { label: "Tags", icon: <TagIcon />, className: "w-px space-x-1" },
-      cell: ({ row }) =>
-        row.original.entry.tags.map((tag) => (
-          <Badge key={tag} variant="outline">
-            {tag}
-          </Badge>
-        )),
-    },
-  );
+  cols.push({
+    id: "description",
+    meta: { label: "Description", icon: <TextAlignLeftIcon />, className: "max-w-0 truncate" },
+    enableSorting: true,
+    cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.description ?? "–"}</span>,
+  });
   if (opts.editable) {
     cols.push({
       id: "actions",

@@ -23,6 +23,7 @@ export default defineCommand({
             rateCents: p.rateCents,
             currency: p.client?.currency ?? null,
             billable: p.billable,
+            properties: p.properties,
           })),
         ),
       );

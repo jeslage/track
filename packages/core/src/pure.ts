@@ -352,3 +352,43 @@ export function formatDay(zone: Zone, at: Date | number | string, options: Intl.
     ...options,
   }).format(new Date(at));
 }
+
+// --- Properties: free key/value pairs on a client or project (ticket numbers, links, ...) ---
+
+export type Property = { key: string; value: string };
+
+export const MAX_PROPERTIES = 30;
+export const MAX_PROPERTY_KEY = 50;
+export const MAX_PROPERTY_VALUE = 500;
+
+/** Trims every pair and drops the ones with neither key nor value (an empty form row). Keeps the order. */
+export const cleanProperties = (list: readonly Property[] | null | undefined): Property[] =>
+  (list ?? []).map((p) => ({ key: p.key.trim(), value: p.value.trim() })).filter((p) => p.key !== "" || p.value !== "");
+
+/** Why a (cleaned) list can't be stored, or undefined: a key is needed, keys are unique ignoring case, lengths are capped. */
+export function propertiesError(list: readonly Property[]): string | undefined {
+  if (list.length > MAX_PROPERTIES) return `Use at most ${MAX_PROPERTIES} properties.`;
+  const seen = new Set<string>();
+  for (const { key, value } of list) {
+    if (!key) return `A property needs a name (its value is '${value}').`;
+    if (key.length > MAX_PROPERTY_KEY) return `Keep a property name under ${MAX_PROPERTY_KEY} characters ('${key}').`;
+    if (value.length > MAX_PROPERTY_VALUE) return `Keep the value of '${key}' under ${MAX_PROPERTY_VALUE} characters.`;
+    const lower = key.toLowerCase();
+    if (seen.has(lower)) return `There are two properties called '${key}'.`;
+    seen.add(lower);
+  }
+  return undefined;
+}
+
+/** "ticket=https://x/y?a=b" → { key: "ticket", value: "https://x/y?a=b" } (splits at the first `=`); undefined without one. */
+export function parseProperty(text: string): Property | undefined {
+  const at = text.indexOf("=");
+  if (at < 0) return undefined;
+  return { key: text.slice(0, at).trim(), value: text.slice(at + 1).trim() };
+}
+
+/** The link a value stands for, or null. Only http(s) and mailto: a stored `javascript:` value must never become a link. */
+export function propertyHref(value: string): string | null {
+  const v = value.trim();
+  return /^(https?:\/\/\S+|mailto:\S+)$/i.test(v) ? v : null;
+}

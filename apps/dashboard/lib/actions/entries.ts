@@ -8,7 +8,6 @@ import {
   findProjectByName,
   formatDuration,
   getEntry,
-  normalizeTags,
   parseZonedInput,
   projectLabel,
   restoreEntry,
@@ -50,7 +49,6 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
         description: v.description,
         startedAt: typed(zone, v.start),
         endedAt: typed(zone, v.end),
-        tags: normalizeTags(v.tags),
       },
       actor,
     );
@@ -71,8 +69,6 @@ export async function editEntryAction(input: EditEntryInput): Promise<ActionResu
     const project = projectOf(v.project, actor);
     if (project.id !== entry.projectId) set.projectId = project.id;
     if (v.description !== (entry.description ?? "")) set.description = v.description || null;
-    const tags = normalizeTags(v.tags);
-    if (tags.join(",") !== entry.tags.join(",")) set.tags = tags;
     if (v.start !== toZonedInput(zone, entry.startedAt)) set.startedAt = typed(zone, v.start).toISOString();
     if (entry.endedAt) {
       if (!v.end) throw new TrackError("Enter an end time.");

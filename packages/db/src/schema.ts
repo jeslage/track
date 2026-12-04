@@ -55,6 +55,11 @@ export const clients = sqliteTable(
     currency: text("currency"),
     /** Default hourly rate in minor units (cents); NULL = none. Needs a currency. */
     rateCents: integer("rate_cents"),
+    /** Free key/value pairs (ticket numbers, links, ...), in the order the person gave them. */
+    properties: text("properties", { mode: "json" })
+      .$type<{ key: string; value: string }[]>()
+      .notNull()
+      .default(sql`'[]'`),
     ...stamps,
     ...syncStamps,
   },
@@ -80,7 +85,6 @@ export const projects = sqliteTable(
     /** Identity key: git origin slug (owner/repo) when known. */
     slug: text("slug"),
     color: text("color"),
-    tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     archived: text("archived"),
     /** Optional time budget in whole minutes; NULL = none. */
     plannedMinutes: integer("planned_minutes"),
@@ -88,6 +92,11 @@ export const projects = sqliteTable(
     rateCents: integer("rate_cents"),
     /** Whether time on this project is billed. Entries inherit it. */
     billable: integer("billable", { mode: "boolean" }).notNull().default(true),
+    /** Free key/value pairs (ticket numbers, links, ...), in the order the person gave them. */
+    properties: text("properties", { mode: "json" })
+      .$type<{ key: string; value: string }[]>()
+      .notNull()
+      .default(sql`'[]'`),
     ...stamps,
     ...syncStamps,
   },
@@ -131,7 +140,6 @@ export const entries = sqliteTable(
     /** NULL while the timer is running. */
     endedAt: text("ended_at"),
     branch: text("branch"),
-    tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     source: text("source", { enum: ["cli", "manual", "import"] })
       .notNull()
       .default("cli"),

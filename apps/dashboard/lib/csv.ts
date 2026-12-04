@@ -30,7 +30,6 @@ export const CSV_HEADER = [
   "Project key",
   "Project",
   "Description",
-  "Tags",
   "Hours",
   "Duration",
 ];
@@ -68,7 +67,6 @@ export function entriesCsv(entries: TimerEntry[], zone: Zone): string {
       e.key,
       e.project,
       e.description,
-      e.tags.join(", "),
       (e.durationMs / 3_600_000).toFixed(2),
       hoursMinutes(e.durationMs),
       ...(withMoney ? moneyCells(e) : []),

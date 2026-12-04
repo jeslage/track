@@ -47,7 +47,7 @@ test("updates keep the id and created_at", async () => {
 
   await tick();
   updateClient(client.id, { notes: "n" });
-  updateProject(project.id, { tags: ["t"] });
+  updateProject(project.id, { color: "t" });
   updateEntry(entry.id, { description: "d" });
 
   for (const [before, after] of [

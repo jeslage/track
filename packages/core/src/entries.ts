@@ -1,7 +1,7 @@
 import { type Entry, entries, getDb } from "@track/db";
 import { and, desc, eq, gte, isNull, like, lt } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
-import { normalizeTags, TrackError } from "./errors";
+import { TrackError } from "./errors";
 import { getProject, type ProjectWithClient, projectLabel } from "./projects";
 import { entryScope, ownsEntry } from "./scope";
 import { insertRow, softDelete, updateRow } from "./store";
@@ -61,7 +61,6 @@ export function startEntry(
     description?: string;
     startedAt: Date;
     branch?: string;
-    tags?: string[];
   },
   actor?: Actor,
 ): Entry {
@@ -76,7 +75,6 @@ export function startEntry(
       description: input.description || null,
       startedAt: input.startedAt.toISOString(),
       branch: input.branch ?? null,
-      tags: normalizeTags(input.tags),
     },
     undefined,
     who,
@@ -90,7 +88,6 @@ export function addEntry(
     description?: string;
     startedAt: Date;
     endedAt: Date;
-    tags?: string[];
   },
   actor?: Actor,
 ): Entry {
@@ -110,7 +107,6 @@ export function addEntry(
       description: input.description || null,
       startedAt: input.startedAt.toISOString(),
       endedAt: input.endedAt.toISOString(),
-      tags: normalizeTags(input.tags),
       source: "manual",
     },
     undefined,
@@ -147,7 +143,7 @@ export function getEntry(idOrPrefix: string, actor?: Actor): EntryWithProject | 
 
 export function updateEntry(
   id: string,
-  set: Partial<Pick<Entry, "projectId" | "description" | "startedAt" | "endedAt" | "tags">>,
+  set: Partial<Pick<Entry, "projectId" | "description" | "startedAt" | "endedAt">>,
   actor?: Actor,
 ): Entry {
   const who = assertCan(actor, "entry:track");
@@ -155,8 +151,7 @@ export function updateEntry(
   if (set.projectId && set.projectId !== current.projectId) assertTrackable(set.projectId, who);
   if (set.endedAt && !current.endedAt) throw new TrackError("This entry is still running. Stop it first.");
   assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
-  const values = set.tags ? { ...set, tags: normalizeTags(set.tags) } : set;
-  return updateRow(entries, id, values);
+  return updateRow(entries, id, set);
 }
 
 export function deleteEntry(id: string, actor?: Actor) {
@@ -206,7 +201,6 @@ export function switchEntry(
     startedAt: Date;
     stopAt?: Date;
     branch?: string;
-    tags?: string[];
   },
   actor?: Actor,
 ): { started: Entry; stopped?: { entry: Entry; discarded: boolean } } {

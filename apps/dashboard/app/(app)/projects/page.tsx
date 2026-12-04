@@ -1,4 +1,4 @@
-import { ChartBarHorizontalIcon, FolderIcon, HashIcon, TagIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
+import { ChartBarHorizontalIcon, FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackedOfPlanned } from "@/components/budget-usage";
@@ -28,7 +28,6 @@ const COLUMNS: ColumnSpec[] = [
   { id: "key", label: "Key", icon: <HashIcon />, sortable: true, className: "w-px font-mono" },
   { id: "name", label: "Name", icon: <FolderIcon />, sortable: true, hideable: false },
   { id: "client", label: "Client", icon: <UserIcon />, sortable: true, className: "w-px" },
-  { id: "tags", label: "Tags", icon: <TagIcon />, className: "w-px space-x-1" },
   { id: "progress", label: "Progress", icon: <ChartBarHorizontalIcon />, sortable: true, className: "w-px text-right" },
   { id: "timer", label: "Timer", hideable: false, hideHeader: true, className: "w-10 text-right" },
 ];
@@ -71,11 +70,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       ) : (
         "–"
       ),
-      tags: p.tags.map((tag) => (
-        <Badge key={tag} variant="outline">
-          {tag}
-        </Badge>
-      )),
       progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
       timer: <ProjectTimerButton size="icon-sm" project={p} running={running} archived={p.archived} />,
     },

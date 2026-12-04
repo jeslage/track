@@ -15,17 +15,19 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { PropertiesField } from "@/components/properties-field";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
@@ -39,10 +41,10 @@ export type EditableProject = {
   key: string;
   name: string;
   clientId: string | null;
-  tags: string[];
   plannedMinutes: number | null;
   rateCents: number | null;
   billable: boolean;
+  properties: { key: string; value: string }[];
 };
 
 type Editor = {
@@ -136,10 +138,10 @@ function ProjectDialog({
         : target.mode === "add"
           ? (target.clientId ?? (allowNoClient ? "" : (clients.find((c) => c.canCreate)?.id ?? "")))
           : "",
-      tags: project?.tags.join(", ") ?? "",
       planned: hoursInput(project?.plannedMinutes),
       rate: rateInput(project?.rateCents),
       billable: project?.billable ?? true,
+      properties: project?.properties ?? [],
     },
   });
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -179,128 +181,123 @@ function ProjectDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{edit ? `Edit ${project?.key}` : "Add project"}</DialogTitle>
-          <DialogDescription>
-            {edit
-              ? "Rename the project or change its client and default tags."
-              : "A project's key comes from its client, e.g. MA-1."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-name">Name</FieldLabel>
-                <Input id="project-name" aria-invalid={fieldState.invalid} {...field} />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="client"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-client">Client</FieldLabel>
-                <Select
-                  items={items}
-                  value={field.value || NONE}
-                  onValueChange={(v) => field.onChange(!v || v === NONE ? "" : v)}
-                >
-                  <SelectTrigger id="project-client" className="w-full" aria-invalid={fieldState.invalid}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {items.map((i) => (
-                      <SelectItem key={i.value} value={i.value}>
-                        {i.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {clientChanged && (
-                  <FieldDescription>Moving to another client gives the project a new key.</FieldDescription>
+    <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
+      <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
+        <DrawerHeader className="border-b pb-4">
+          <DrawerTitle>{edit ? `Edit ${project?.key}` : "Add project"}</DrawerTitle>
+          <DrawerDescription>
+            {edit ? "Rename the project or change its client." : "A project's key comes from its client, e.g. MA-1."}
+          </DrawerDescription>
+        </DrawerHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-4 p-4">
+              <Controller
+                control={form.control}
+                name="name"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="project-name">Name</FieldLabel>
+                    <Input id="project-name" aria-invalid={fieldState.invalid} {...field} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
                 )}
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="tags"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-tags">Default tags</FieldLabel>
-                <Input id="project-tags" placeholder="design, review" aria-invalid={fieldState.invalid} {...field} />
-                <FieldDescription>Comma separated. New timers on this project start with them.</FieldDescription>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="planned"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-planned">Planned time</FieldLabel>
-                <Input
-                  id="project-planned"
-                  inputMode="decimal"
-                  placeholder="e.g. 40h or 5d"
-                  aria-invalid={fieldState.invalid}
-                  {...field}
-                />
-                <FieldDescription>
-                  {plannedHint(field.value, hoursPerDay) ??
-                    `Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is ${hoursPerDay}h.`}
-                </FieldDescription>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="rate"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="project-rate">Hourly rate</FieldLabel>
-                <Input
-                  id="project-rate"
-                  inputMode="decimal"
-                  placeholder="Optional, e.g. 120"
-                  aria-invalid={fieldState.invalid}
-                  {...field}
-                />
-                <FieldDescription>
-                  Overrides the client's rate, in the client's currency. Empty uses the client's rate.
-                </FieldDescription>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="billable"
-            render={({ field }) => (
-              <Field orientation="horizontal">
-                <Switch id="project-billable" checked={field.value} onCheckedChange={field.onChange} />
-                <FieldLabel htmlFor="project-billable">Billable</FieldLabel>
-              </Field>
-            )}
-          />
-          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
-          <DialogFooter>
+              />
+              <Controller
+                control={form.control}
+                name="client"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="project-client">Client</FieldLabel>
+                    <Select
+                      items={items}
+                      value={field.value || NONE}
+                      onValueChange={(v) => field.onChange(!v || v === NONE ? "" : v)}
+                    >
+                      <SelectTrigger id="project-client" className="w-full" aria-invalid={fieldState.invalid}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {items.map((i) => (
+                          <SelectItem key={i.value} value={i.value}>
+                            {i.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {clientChanged && (
+                      <FieldDescription>Moving to another client gives the project a new key.</FieldDescription>
+                    )}
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="planned"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="project-planned">Planned time</FieldLabel>
+                    <Input
+                      id="project-planned"
+                      inputMode="decimal"
+                      placeholder="e.g. 40h or 5d"
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
+                    <FieldDescription>
+                      {plannedHint(field.value, hoursPerDay) ??
+                        `Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is ${hoursPerDay}h.`}
+                    </FieldDescription>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="rate"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="project-rate">Hourly rate</FieldLabel>
+                    <Input
+                      id="project-rate"
+                      inputMode="decimal"
+                      placeholder="Optional, e.g. 120"
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
+                    <FieldDescription>
+                      Overrides the client's rate, in the client's currency. Empty uses the client's rate.
+                    </FieldDescription>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="billable"
+                render={({ field }) => (
+                  <Field orientation="horizontal">
+                    <Switch id="project-billable" checked={field.value} onCheckedChange={field.onChange} />
+                    <FieldLabel htmlFor="project-billable">Billable</FieldLabel>
+                  </Field>
+                )}
+              />
+              <PropertiesField
+                control={form.control}
+                idPrefix="project"
+                error={form.formState.errors.properties?.root?.message ?? form.formState.errors.properties?.message}
+              />
+              {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+            </div>
+          </ScrollArea>
+          <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
               {edit ? "Save" : "Add"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

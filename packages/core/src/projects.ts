@@ -12,8 +12,8 @@ import {
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { type Actor, assertCan, assertCanCreateProject } from "./actor";
 import { redeliver } from "./assignments";
-import { normalizeTags, TrackError } from "./errors";
-import { MAX_RATE_CENTS } from "./pure";
+import { checkedProperties, TrackError } from "./errors";
+import { MAX_RATE_CENTS, type Property } from "./pure";
 import { entryScope, orgWide, projectScope } from "./scope";
 import { insertRow, renumber, softDelete, updateRow, updateWhere } from "./store";
 
@@ -202,10 +202,10 @@ export function createProject(
     name: string;
     slug?: string;
     clientId?: string;
-    tags?: string[];
     plannedMinutes?: number | null;
     rateCents?: number | null;
     billable?: boolean;
+    properties?: Property[];
   },
   actor?: Actor,
 ): Project {
@@ -223,10 +223,10 @@ export function createProject(
         number: nextProjectNumber(input.clientId ?? null, who.userId !== null ? who.orgId : null),
         slug: input.slug ?? null,
         clientId: input.clientId ?? null,
-        tags: normalizeTags(input.tags),
         plannedMinutes,
         rateCents,
         billable: input.billable ?? true,
+        properties: checkedProperties(input.properties),
       },
       tx,
       who,
@@ -244,7 +244,7 @@ export function updateProject(
   set: Partial<
     Pick<
       Project,
-      "name" | "slug" | "clientId" | "tags" | "color" | "archived" | "plannedMinutes" | "rateCents" | "billable"
+      "name" | "slug" | "clientId" | "color" | "archived" | "plannedMinutes" | "rateCents" | "billable" | "properties"
     >
   >,
   actor?: Actor,
@@ -259,7 +259,7 @@ export function updateProject(
     if (set.name !== undefined) set = { ...set, name: checked };
   }
   if (set.clientId) assertClientExists(set.clientId, who);
-  if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
+  if (set.properties !== undefined) set = { ...set, properties: checkedProperties(set.properties) };
   if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
   if (set.rateCents !== undefined) set = { ...set, rateCents: checkedRateCents(set.rateCents) };
   const db = getDb();

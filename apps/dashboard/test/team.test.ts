@@ -103,7 +103,6 @@ test("a member can't edit, delete or restore somebody else's entry through the a
     id: annsEntry.id,
     project: "Site",
     description: "mine",
-    tags: "",
     start: "2026-01-01T09:00",
     end: "2026-01-01T10:00",
   };
@@ -214,7 +213,14 @@ test("assigning people: a lead on their project, not a member, and the team view
 test("a project owner creates projects only for clients they lead, not for ones they merely work on", async () => {
   as("pat");
   const create = (name: string, client: string) =>
-    projectsActions.createProjectAction({ name, client, tags: "", planned: "", rate: "", billable: true });
+    projectsActions.createProjectAction({
+      name,
+      client,
+      planned: "",
+      rate: "",
+      properties: [],
+      billable: true,
+    });
   expect(failed(await create("Sneaky other", other.id))).toMatch(/clients you lead/);
   expect(failed(await create("Sneaky internal", ""))).toMatch(/clients you lead/);
   expect(data.getClientChoices(as("pat")).map((c) => [c.name, c.canCreate])).toEqual([
@@ -249,9 +255,9 @@ test("client team: a lead adds members, not leads; a member of the client sees a
     await projectsActions.createProjectAction({
       name: "Pat later",
       client: patCo.id,
-      tags: "",
       planned: "",
       rate: "",
+      properties: [],
       billable: true,
     }),
   );
@@ -272,9 +278,9 @@ test("a project owner who creates a project leads it, and sees it at once", asyn
     await projectsActions.createProjectAction({
       name: "Pat's",
       client: patCo.id,
-      tags: "",
       planned: "",
       rate: "",
+      properties: [],
       billable: true,
     }),
   );

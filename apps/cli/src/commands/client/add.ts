@@ -12,6 +12,7 @@ import {
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { clientDot, paintClient, pickColor } from "../../lib/color";
+import { flagValues, PROP_HELP, propsFromFlags } from "../../lib/properties";
 import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
@@ -25,8 +26,9 @@ export default defineCommand({
     },
     currency: { type: "string", description: "Currency of the client's rates, e.g. EUR" },
     rate: { type: "string", description: "Default hourly rate, e.g. 85 or 85.50 (needs --currency)" },
+    prop: { type: "string", description: PROP_HELP },
   },
-  async run({ args }) {
+  async run({ args, rawArgs }) {
     intro(pc.inverse(" track client add "));
     const name =
       args.name ?? guard(await text({ message: "Client name", validate: (v) => (v ? undefined : "Required.") }));
@@ -53,7 +55,14 @@ export default defineCommand({
     const rateCents = args.rate ? parseRate(args.rate) : undefined;
     if (args.rate && rateCents === undefined) fail(`Can't read the rate '${args.rate}'. Try 85 or 85.50.`);
     const client = orFail(() =>
-      createClient({ name, code: code || suggestion, color, currency: args.currency, rateCents }),
+      createClient({
+        name,
+        code: code || suggestion,
+        color,
+        currency: args.currency,
+        rateCents,
+        properties: propsFromFlags(flagValues(rawArgs, "prop")),
+      }),
     );
     outro(
       `Added ${clientDot(client.color)} ${paintClient(client.name, client.color)} (${client.code}), projects will be ${client.code}-1, ${client.code}-2, …`,

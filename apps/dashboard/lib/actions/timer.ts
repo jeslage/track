@@ -47,7 +47,7 @@ function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>) {
 export async function startTimer(input: StartTimerInput): Promise<ActionResult<Done>> {
   return runAction(startTimerInput, input, (v, actor) => {
     const project = projectOf(v.project, actor);
-    startEntry({ projectId: project.id, description: v.description, startedAt: new Date(), tags: project.tags }, actor);
+    startEntry({ projectId: project.id, description: v.description, startedAt: new Date() }, actor);
     return { message: `Tracking ${projectLabel(project)}` };
   });
 }
@@ -71,7 +71,6 @@ export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult
         description: v.description,
         startedAt: new Date(),
         stopAt: at(zone, v.at),
-        tags: project.tags,
       },
       actor,
     );

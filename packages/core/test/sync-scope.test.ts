@@ -95,7 +95,6 @@ const wire = (projectId: string, over: Partial<EntryRow> = {}): EntryRow => ({
   startedAt: at(0),
   endedAt: at(30),
   branch: null,
-  tags: [],
   source: "cli",
   userId: null,
   orgId: null,
@@ -142,7 +141,7 @@ test("a member's pull has others' entries on a shared project left out", () => {
 test("after an unassignment the server stops sending that project", () => {
   const upTo = pull("bob").nextSince;
   unassignProject(site.id, "bob", owner);
-  updateProject(site.id, { tags: ["edited"] }, owner);
+  updateProject(site.id, { color: "edited" }, owner);
   // nor their own entries on it: a device can't hold an entry whose project it was never given
   const bobs = db
     .select()
@@ -186,6 +185,7 @@ const wireClient = (name: string, over: Partial<ClientRow> = {}): ClientRow => (
   notes: null,
   currency: null,
   rateCents: null,
+  properties: [],
   createdAt: at(0),
   updatedAt: at(10),
   deletedAt: null,
@@ -200,10 +200,10 @@ const wireProject = (name: string, over: Partial<ProjectRow> = {}): ProjectRow =
   number: 0,
   slug: null,
   color: null,
-  tags: [],
   archived: null,
   plannedMinutes: null,
   rateCents: null,
+  properties: [],
   billable: true,
   createdAt: at(0),
   updatedAt: at(10),
@@ -252,14 +252,14 @@ test("editing needs the right on that project: a lead may, another project owner
     ...over,
   });
 
-  const lead = pushCatalog(sync("pat"), { clients: [], projects: [edit({ tags: ["x"] })] });
-  expect(lead.projects.map((x) => x.row.tags)).toEqual([["x"]]);
+  const lead = pushCatalog(sync("pat"), { clients: [], projects: [edit({ color: "x" })] });
+  expect(lead.projects.map((x) => x.row.color)).toEqual(["x"]);
   // a project they don't lead
   const site_ = db.select().from(projects).where(eq(projects.id, site.id)).get() as unknown as ProjectRow;
   assignProject(site.id, "pat", "member", owner);
   const notLead = pushCatalog(sync("pat"), {
     clients: [],
-    projects: [{ ...site_, updatedAt: new Date(Date.now() + 60_000).toISOString(), tags: ["y"] }],
+    projects: [{ ...site_, updatedAt: new Date(Date.now() + 60_000).toISOString(), color: "y" }],
   });
   expect(notLead.rejected?.map((r) => r.table)).toEqual(["project"]);
   // leading doesn't allow deleting
@@ -338,7 +338,7 @@ test("a lead's catalog edit can't pin a far-future time, bring back a deleted pr
     .projects[0]?.row as ProjectRow;
   const pat = sync("pat"); // now it leads the project
   const future = new Date(Date.now() + 365 * 86_400_000).toISOString();
-  const stored = pushCatalog(pat, { clients: [], projects: [{ ...mine, tags: ["x"], updatedAt: future }] });
+  const stored = pushCatalog(pat, { clients: [], projects: [{ ...mine, color: "x", updatedAt: future }] });
   expect(Date.parse(stored.projects[0]?.row.updatedAt as string)).toBeLessThan(Date.now() + 6 * 60_000);
 
   const rename = pushCatalog(pat, {

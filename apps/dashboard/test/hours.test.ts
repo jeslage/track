@@ -28,7 +28,7 @@ describe("planned hours", () => {
     expect(usageLevel(1.01)).toBe("over");
   });
   test("project form validates `planned`", () => {
-    const base = { name: "X", client: "", tags: "", rate: "", billable: true };
+    const base = { name: "X", client: "", rate: "", billable: true, properties: [] };
     expect(projectForm.safeParse({ ...base, planned: "12.5" }).success).toBe(true);
     expect(projectForm.safeParse({ ...base, planned: "40d" }).success).toBe(true);
     expect(projectForm.safeParse({ ...base, planned: "" }).success).toBe(true);
@@ -43,17 +43,34 @@ describe("planned hours", () => {
   });
 
   test("forms validate rates with core's grammar, and a client rate needs a currency", () => {
-    const project = { name: "X", client: "", tags: "", planned: "", billable: true };
+    const project = { name: "X", client: "", planned: "", billable: true, properties: [] };
     for (const ok of ["", "85", "85.5", "85,50"])
       expect(projectForm.safeParse({ ...project, rate: ok }).success).toBe(true);
     for (const bad of ["abc", "0", "1.234"])
       expect(projectForm.safeParse({ ...project, rate: bad }).success).toBe(false);
-    const client = { name: "A", code: "", color: "", notes: "", currency: "", rate: "" };
+    const client = { name: "A", code: "", color: "", notes: "", currency: "", rate: "", properties: [] };
     expect(clientForm.safeParse(client).success).toBe(true);
     expect(clientForm.safeParse({ ...client, currency: "eur", rate: "90" }).success).toBe(true);
     const missing = clientForm.safeParse({ ...client, rate: "90" });
     expect(missing.success).toBe(false);
     expect(missing.error?.issues[0].path).toEqual(["currency"]);
     expect(clientForm.safeParse({ ...client, currency: "JPY" }).success).toBe(false);
+  });
+
+  test("forms validate properties with core's rules; empty rows are fine", () => {
+    const project = { name: "X", client: "", planned: "", rate: "", billable: true };
+    const ok = [
+      { key: "ticket", value: "PRJ-1" },
+      { key: "", value: "" },
+    ];
+    expect(projectForm.safeParse({ ...project, properties: ok }).success).toBe(true);
+    const nameless = projectForm.safeParse({ ...project, properties: [{ key: "", value: "x" }] });
+    expect(nameless.success).toBe(false);
+    expect(nameless.error?.issues[0].path).toEqual(["properties"]);
+    const twice = [
+      { key: "a", value: "1" },
+      { key: "A", value: "2" },
+    ];
+    expect(projectForm.safeParse({ ...project, properties: twice }).success).toBe(false);
   });
 });

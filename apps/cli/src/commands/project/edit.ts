@@ -3,18 +3,18 @@ import { addClient, formatHours, listClients, parseHours, parseRate, updateProje
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
+import { changeProperties, flagValues, PROP_HELP, propsFromFlags, UNPROP_HELP } from "../../lib/properties";
 import { fail, guard, orFail } from "../../lib/ui";
 
 const NONE = "__none__";
 const NEW = "__new__";
 
 export default defineCommand({
-  meta: { name: "edit", description: "Rename a project, change its client or tags, archive it" },
+  meta: { name: "edit", description: "Rename a project, change its client, archive it" },
   args: {
     name: { type: "positional", required: false, description: "Project (picker if omitted)" },
     rename: { type: "string", description: "New name" },
     client: { type: "string", alias: "c", description: "Client name (created if new); '' for none" },
-    tag: { type: "string", alias: "t", description: "Replace default tags (comma separated)" },
     planned: {
       type: "string",
       description: "Planned time: hours (40, 7.5, 7:30) or working days (5d, 2d 4h); '' clears the budget",
@@ -25,14 +25,16 @@ export default defineCommand({
     },
     billable: { type: "boolean", description: "Bill time on this project" },
     "non-billable": { type: "boolean", description: "Don't bill time on this project" },
+    prop: { type: "string", description: PROP_HELP },
+    unprop: { type: "string", description: UNPROP_HELP },
     archive: { type: "boolean", description: "Archive (hide from pickers)" },
     unarchive: { type: "boolean", description: "Bring back an archived project" },
   },
-  async run({ args }) {
+  async run({ args, rawArgs }) {
     intro(pc.inverse(" track project edit "));
     const project = await pickProject(args.name);
     const flagged =
-      [args.rename, args.client, args.tag, args.planned, args.rate].some((v) => v !== undefined) ||
+      [args.rename, args.client, args.planned, args.rate, args.prop, args.unprop].some((v) => v !== undefined) ||
       args.archive ||
       args.unarchive ||
       args.billable ||
@@ -43,16 +45,15 @@ export default defineCommand({
       if (args.rename) set.name = args.rename;
       if (args.client !== undefined)
         set.clientId = args.client ? orFail(() => addClient(args.client as string)).id : null;
-      if (args.tag !== undefined)
-        set.tags = args.tag
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean);
       if (args.planned !== undefined) {
         const minutes = args.planned ? parseHours(args.planned) : null;
         if (minutes === undefined) fail(`Can't read planned hours '${args.planned}'. Try 40, 7:30, 5d or 2d 4h.`);
         set.plannedMinutes = minutes;
       }
+      const setProps = propsFromFlags(flagValues(rawArgs, "prop"));
+      const unsetProps = flagValues(rawArgs, "unprop");
+      if (setProps.length || unsetProps.length)
+        set.properties = changeProperties(project.properties, setProps, unsetProps);
       if (args.rate !== undefined) {
         const cents = args.rate ? parseRate(args.rate) : null;
         if (cents === undefined) fail(`Can't read the rate '${args.rate}'. Try 120 or 85.50.`);
@@ -89,13 +90,6 @@ export default defineCommand({
             : picked;
       if (clientId !== project.clientId) set.clientId = clientId;
 
-      const tags = guard(
-        await text({ message: "Default tags (comma separated)", initialValue: project.tags.join(", ") }),
-      )
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-      if (tags.join(",") !== project.tags.join(",")) set.tags = tags;
       const planned = guard(
         await text({
           message: "Planned time, hours or days (empty for none)",

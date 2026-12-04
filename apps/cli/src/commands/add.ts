@@ -1,14 +1,5 @@
 import { intro, outro } from "@clack/prompts";
-import {
-  addEntry,
-  detect,
-  durationMs,
-  formatDuration,
-  normalizeTags,
-  parseAt,
-  parseDuration,
-  projectLabel,
-} from "@track/core";
+import { addEntry, detect, durationMs, formatDuration, parseAt, parseDuration, projectLabel } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { resolveProject } from "../lib/resolve";
@@ -22,7 +13,6 @@ export default defineCommand({
     project: { type: "string", alias: "p", description: "Project name (default: detected from the directory)" },
     at: { type: "string", description: "When it started, e.g. 09:30 (default: it ended just now)" },
     date: { type: "string", description: "Day for --at, YYYY-MM-DD (default: today)" },
-    tag: { type: "string", alias: "t", description: "Tag (comma separated)" },
     yes: { type: "boolean", alias: "y", description: "Accept detected defaults, no questions" },
   },
   async run({ args }) {
@@ -47,7 +37,6 @@ export default defineCommand({
         description: args.description,
         startedAt,
         endedAt,
-        tags: args.tag === undefined ? project.tags : normalizeTags(args.tag),
       }),
     );
     outro(`Added ${pc.bold(formatDuration(durationMs(entry)))} to ${pc.bold(projectLabel(project))}`);

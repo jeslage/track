@@ -2,9 +2,9 @@ import { type Client, clientMembers, clients, getDb, projectMembers, projects } 
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Actor, assertCan } from "./actor";
 import { CLIENT_COLORS, type ClientColorName, isClientColor } from "./colors";
-import { TrackError } from "./errors";
+import { checkedProperties, TrackError } from "./errors";
 import { checkedRateCents, internalPrefix, nextProjectNumber } from "./projects";
-import { isCurrency } from "./pure";
+import { isCurrency, type Property } from "./pure";
 import { isScoped, orgWide, projectScope } from "./scope";
 import { insertRow, softDelete, updateRow } from "./store";
 
@@ -121,6 +121,7 @@ export function createClient(
     code?: string;
     color?: string;
     notes?: string;
+    properties?: Property[];
     currency?: string | null;
     rateCents?: number | null;
   },
@@ -141,7 +142,19 @@ export function createClient(
     if (error) throw new TrackError(error);
   } else color = suggestClientColor(who);
   const money = checkedMoney(input.currency, input.rateCents);
-  return insertRow(clients, { name, code, color, notes: input.notes?.trim() || null, ...money }, undefined, who);
+  return insertRow(
+    clients,
+    {
+      name,
+      code,
+      color,
+      notes: input.notes?.trim() || null,
+      properties: checkedProperties(input.properties),
+      ...money,
+    },
+    undefined,
+    who,
+  );
 }
 
 /** Like `createClient`, but an existing client of that name is returned as is (for "use or create" flows). */
@@ -152,7 +165,7 @@ export function addClient(name: string, code?: string, color?: string, actor?: A
 /** Changes a client; the name, code and color are checked like in `createClient`. Renaming the code changes project keys. */
 export function updateClient(
   id: string,
-  set: Partial<Pick<Client, "name" | "code" | "color" | "notes" | "currency" | "rateCents">>,
+  set: Partial<Pick<Client, "name" | "code" | "color" | "notes" | "currency" | "rateCents" | "properties">>,
   actor?: Actor,
 ): Client {
   const who = assertCan(actor, "client:manage");
@@ -173,6 +186,7 @@ export function updateClient(
     values.color = color;
   }
   if (typeof set.notes === "string") values.notes = set.notes.trim() || null;
+  if (set.properties !== undefined) values.properties = checkedProperties(set.properties);
   if (set.currency !== undefined || set.rateCents !== undefined) {
     Object.assign(
       values,

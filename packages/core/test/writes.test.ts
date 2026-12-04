@@ -47,7 +47,7 @@ test("client and project updates bump updated_at", async () => {
   expect(clientStamp(c.id) > c.updatedAt).toBe(true);
 
   await tick();
-  updateProject(p.id, { tags: ["a"] });
+  updateProject(p.id, { color: "a" });
   expect(projectStamp(p.id) > p.updatedAt).toBe(true);
 });
 

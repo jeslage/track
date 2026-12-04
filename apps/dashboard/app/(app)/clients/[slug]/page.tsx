@@ -18,6 +18,7 @@ import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ClientTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
+import { PropertiesList } from "@/components/properties-list";
 import { parseReportSort, ReportView } from "@/components/report-view";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
@@ -162,9 +163,10 @@ export default async function Page({
 
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div>
+          <div className="space-y-2">
             {c.code && <ProjectKey value={c.code} color={c.color} />}
             <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">{c.name}</h1>
+            <PropertiesList properties={c.properties} />
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm self-end">

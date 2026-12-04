@@ -57,9 +57,9 @@ test("stopping a timer below the threshold discards it, longer ones are kept", a
   delete process.env.TRACK_MIN_SECONDS;
 });
 
-test("entries are validated: project, order, future, overlap, tags", async () => {
+test("entries are validated: project, order, future, overlap", async () => {
   const { addEntry, getEntry, updateEntry, deleteEntry } = await import("../src/entries");
-  const { TrackError, normalizeTags } = await import("../src/errors");
+  const { TrackError } = await import("../src/errors");
   const { updateProject } = await import("../src/projects");
   const leftover = runningEntry();
   if (leftover) stopEntry(leftover.id, new Date());
@@ -67,16 +67,13 @@ test("entries are validated: project, order, future, overlap, tags", async () =>
   const hour = 3_600_000;
   const ago = (h: number) => new Date(Date.now() - h * hour);
 
-  expect(normalizeTags(" a, b ,a,,")).toEqual(["a", "b"]);
-
   expect(() => startEntry({ projectId: "nope", startedAt: new Date() })).toThrow(TrackError);
   expect(() => addEntry({ projectId: p.id, startedAt: ago(1), endedAt: ago(2) })).toThrow("before the start");
   expect(() => addEntry({ projectId: p.id, startedAt: ago(1), endedAt: new Date(Date.now() + hour) })).toThrow(
     "future",
   );
 
-  const e = addEntry({ projectId: p.id, startedAt: ago(3), endedAt: ago(2), tags: ["x", "x", " y "] });
-  expect(e.tags).toEqual(["x", "y"]);
+  const e = addEntry({ projectId: p.id, startedAt: ago(3), endedAt: ago(2) });
   expect(() => updateEntry(e.id, { startedAt: ago(1).toISOString() })).toThrow("before the start");
   expect(updateEntry(e.id, { description: "ok" }).description).toBe("ok");
 

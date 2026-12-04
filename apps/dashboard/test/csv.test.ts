@@ -55,7 +55,6 @@ describe("entriesCsv", () => {
     clientSlug: null,
     clientColor: null,
     description: 'Fix "header", footer',
-    tags: ["dev", "ui"],
     own: true,
     person: null,
     startedAt: "2026-11-24T08:00:00.000Z",
@@ -72,10 +71,8 @@ describe("entriesCsv", () => {
       .replace("﻿", "")
       .trimEnd()
       .split("\r\n");
-    expect(lines[0]).toBe("Date,Start,End,Client,Project key,Project,Description,Tags,Hours,Duration");
-    expect(lines[1]).toBe(
-      '2026-11-24,09:00,10:30,"Dream, Inc",DRM-1,Website,"Fix ""header"", footer","dev, ui",1.50,1:30',
-    );
+    expect(lines[0]).toBe("Date,Start,End,Client,Project key,Project,Description,Hours,Duration");
+    expect(lines[1]).toBe('2026-11-24,09:00,10:30,"Dream, Inc",DRM-1,Website,"Fix ""header"", footer",1.50,1:30');
   });
 
   test("rates add money columns: billable, rate, currency and the entry's amount", () => {
@@ -85,7 +82,7 @@ describe("entriesCsv", () => {
       .trimEnd()
       .split("\r\n");
     expect(lines[0]).toBe(
-      "Date,Start,End,Client,Project key,Project,Description,Tags,Hours,Duration,Billable,Rate,Currency,Amount",
+      "Date,Start,End,Client,Project key,Project,Description,Hours,Duration,Billable,Rate,Currency,Amount",
     );
     expect(lines[1].endsWith(",1:30,yes,90.00,EUR,135.00")).toBe(true);
     expect(lines[2].endsWith(",1:30,no,90.00,EUR,0.00")).toBe(true);

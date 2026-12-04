@@ -9,7 +9,6 @@ import {
   formatDuration,
   isForgotten,
   localZone,
-  normalizeTags,
   parseAt,
   projectLabel,
   runningEntry,
@@ -18,8 +17,6 @@ import {
 import pc from "picocolors";
 import { resolveProject } from "./resolve";
 import { fail, guard, orFail } from "./ui";
-
-const parseTags = (raw?: string) => (raw === undefined ? undefined : normalizeTags(raw));
 
 /**
  * When a timer ends. Normally `fallback`; a timer that has been running suspiciously long
@@ -58,7 +55,6 @@ export type StartArgs = {
   description?: string;
   project?: string;
   client?: string;
-  tag?: string;
   at?: string;
   new?: boolean;
   yes?: boolean;
@@ -68,13 +64,11 @@ export type StartArgs = {
 export async function startTracking(args: StartArgs, switching: boolean): Promise<void> {
   const now = new Date();
   const startedAt = args.at ? (parseAt(args.at, now) ?? fail(`Can't read time '${args.at}'.`)) : now;
-  const tags = parseTags(args.tag);
 
   const found: Detected = await detect();
   const project = await resolveProject(found, {
     project: args.project,
     client: args.client,
-    tag: tags,
     yes: args.yes,
     new: args.new,
   });
@@ -101,7 +95,6 @@ export async function startTracking(args: StartArgs, switching: boolean): Promis
       description: args.description,
       startedAt,
       branch: found.branch,
-      tags: tags ?? project.tags,
     }),
   );
   const client = project.client ? ` ${pc.dim(`· ${project.client.name}`)}` : "";

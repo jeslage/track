@@ -90,7 +90,6 @@ Useful flags:
 | --- | --- |
 | `-p, --project` | Project name or key; overrides detection |
 | `-c, --client` | Client for a new project |
-| `-t, --tag` | Tags, comma separated |
 | `--at` | Start or stop time, e.g. `09:30` or `15m ago` |
 | `-y, --yes` | Accept defaults, no questions |
 | `--json` | Machine-readable output, never prompts |

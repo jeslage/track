@@ -124,4 +124,15 @@ export const migrations: { name: string; statements: string[] }[] = [
       "ALTER TABLE `projects` ADD `billable` integer DEFAULT true NOT NULL;",
     ],
   },
+  {
+    name: "0011_cooing_kitty_pryde",
+    statements: ["ALTER TABLE `entries` DROP COLUMN `tags`;", "ALTER TABLE `projects` DROP COLUMN `tags`;"],
+  },
+  {
+    name: "0012_familiar_wallow",
+    statements: [
+      "ALTER TABLE `clients` ADD `properties` text DEFAULT '[]' NOT NULL;",
+      "ALTER TABLE `projects` ADD `properties` text DEFAULT '[]' NOT NULL;",
+    ],
+  },
 ];

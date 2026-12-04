@@ -52,14 +52,31 @@ function failed<T>(result: ActionResult<T>) {
 }
 
 const makeClient = async (name: string, code: string) => {
-  ok(await clientsActions.createClientAction({ name, code, color: "", notes: "", currency: "", rate: "" }));
+  ok(
+    await clientsActions.createClientAction({
+      name,
+      code,
+      color: "",
+      notes: "",
+      currency: "",
+      rate: "",
+      properties: [],
+    }),
+  );
   const client = core.findClient(name);
   if (!client) throw new Error("client missing");
   return client;
 };
 const makeProject = async (name: string, client = "", planned = "") => {
   const { key } = ok(
-    await projectsActions.createProjectAction({ name, client, tags: "", planned, rate: "", billable: true }),
+    await projectsActions.createProjectAction({
+      name,
+      client,
+      planned,
+      rate: "",
+      properties: [],
+      billable: true,
+    }),
   );
   const project = core.findProjectByName(key);
   if (!project) throw new Error("project missing");
@@ -69,7 +86,15 @@ const makeProject = async (name: string, client = "", planned = "") => {
 test("invalid input gives field errors, a broken rule gives its message, and neither refreshes the pages", async () => {
   revalidated.length = 0;
   const invalid = failed(
-    await clientsActions.createClientAction({ name: "", code: "", color: "", notes: "", currency: "", rate: "" }),
+    await clientsActions.createClientAction({
+      name: "",
+      code: "",
+      color: "",
+      notes: "",
+      currency: "",
+      rate: "",
+      properties: [],
+    }),
   );
   expect(invalid.fieldErrors?.name).toBe("Enter a name");
 
@@ -93,6 +118,7 @@ test("clients: create, reject a duplicate, change the code (the page slug follow
       notes: "",
       currency: "",
       rate: "",
+      properties: [],
     }),
   );
   expect(created.message).toBe("Added Acme Co");
@@ -107,6 +133,7 @@ test("clients: create, reject a duplicate, change the code (the page slug follow
         notes: "",
         currency: "",
         rate: "",
+        properties: [],
       }),
     ).error,
   ).toContain("already exists");
@@ -122,6 +149,7 @@ test("clients: create, reject a duplicate, change the code (the page slug follow
       notes: "vip",
       currency: "",
       rate: "",
+      properties: [],
     }),
   );
   expect(updated.slug).toBe("ACM");
@@ -146,15 +174,14 @@ test("projects: planned days, moving to a client changes the key, archive and re
       id: project.id,
       name: "Budgeted",
       client: client.id,
-      tags: "a, b",
       planned: "7:30",
       rate: "",
+      properties: [],
       billable: true,
     }),
   );
   expect(moved.key).toBe("PL-1");
   expect(core.getProject(project.id)?.plannedMinutes).toBe(450);
-  expect(core.getProject(project.id)?.tags).toEqual(["a", "b"]);
 
   expect(ok(await projectsActions.archiveProjectAction({ id: project.id, archived: true })).message).toBe(
     "Archived Budgeted",
@@ -168,9 +195,9 @@ test("projects: planned days, moving to a client changes the key, archive and re
       await projectsActions.createProjectAction({
         name: "Bad",
         client: "",
-        tags: "",
         planned: "soon",
         rate: "",
+        properties: [],
         billable: true,
       }),
     ).fieldErrors?.planned,
@@ -207,7 +234,6 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
     await entriesActions.addEntryAction({
       project: key,
       description: "wrote",
-      tags: "x",
       start: "2026-01-05T09:00",
       end: "2026-01-05T10:30",
     }),
@@ -228,7 +254,6 @@ test("entries: add, an untouched edit keeps its seconds, edit, delete and undo",
     id: withSeconds.id,
     project: key,
     description: "",
-    tags: "",
     start: toZonedInput(ZONE, withSeconds.startedAt),
     end: toZonedInput(ZONE, withSeconds.endedAt as string),
   };
@@ -313,15 +338,16 @@ test("without a session no action runs, nothing is written and nothing is refres
         notes: "",
         currency: "",
         rate: "",
+        properties: [],
       }),
       await timer.startTimer({ project: "Whatever", description: "" }),
       await entriesActions.deleteEntryAction({ id: "x" }),
       await projectsActions.createProjectAction({
         name: "Nobody",
         client: "",
-        tags: "",
         planned: "",
         rate: "",
+        properties: [],
         billable: true,
       }),
     ];
@@ -358,6 +384,7 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
           notes: "",
           currency: "",
           rate: "",
+          properties: [],
         }),
       ).error,
     ).toContain("permission");
@@ -366,9 +393,9 @@ test("the signed-in actor is the one core checks, so a missing permission is ref
         await projectsActions.createProjectAction({
           name: "Refused",
           client: "",
-          tags: "",
           planned: "",
           rate: "",
+          properties: [],
           billable: true,
         }),
       ).error,
@@ -390,7 +417,6 @@ test("a time typed in the form is read on the signed-in person's clock, whatever
       await entriesActions.addEntryAction({
         project: key,
         description: zone,
-        tags: "",
         start: "2026-07-01T09:00",
         end: "2026-07-01T10:00",
       }),

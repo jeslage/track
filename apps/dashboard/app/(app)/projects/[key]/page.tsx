@@ -14,6 +14,7 @@ import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
+import { PropertiesList } from "@/components/properties-list";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Badge } from "@/components/ui/badge";
@@ -98,16 +99,13 @@ export default async function Page({
               {p.running && <PingDot className="size-4" />}
             </h1>
 
-            {(p.archived || p.tags.length > 0) && (
+            {p.archived && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {p.archived && <Badge variant="secondary">archived</Badge>}
-                {p.tags.map((tag) => (
-                  <Badge key={tag} variant="outline">
-                    {tag}
-                  </Badge>
-                ))}
+                <Badge variant="secondary">archived</Badge>
               </div>
             )}
+
+            <PropertiesList properties={p.properties} />
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             {(p.canEdit || p.canDelete) && (

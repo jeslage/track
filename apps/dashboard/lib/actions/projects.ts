@@ -7,7 +7,6 @@ import {
   getProject,
   isDeleteProjectPhrase,
   mergeProjects,
-  normalizeTags,
   parseHours,
   parseRate,
   projectKey,
@@ -15,6 +14,7 @@ import {
   TrackError,
   updateProject,
 } from "@track/core";
+import { cleanProperties } from "@track/core/pure";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import {
@@ -53,10 +53,10 @@ export async function createProjectAction(input: ProjectForm): Promise<ActionRes
       {
         name: v.name,
         clientId: v.client || undefined,
-        tags: normalizeTags(v.tags),
         plannedMinutes: plannedOf(v.planned),
         rateCents: rateOf(v.rate),
         billable: v.billable,
+        properties: cleanProperties(v.properties),
       },
       actor,
     );
@@ -72,10 +72,10 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<Ac
       {
         name: v.name,
         clientId: v.client || null,
-        tags: normalizeTags(v.tags),
         plannedMinutes: plannedOf(v.planned),
         rateCents: rateOf(v.rate),
         billable: v.billable,
+        properties: cleanProperties(v.properties),
       },
       actor,
     );

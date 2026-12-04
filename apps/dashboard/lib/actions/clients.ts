@@ -1,6 +1,7 @@
 "use server";
 
 import { clientProjectCount, createClient, parseRate, removeClient, updateClient } from "@track/core";
+import { cleanProperties } from "@track/core/pure";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { clientSlug } from "@/lib/data";
@@ -28,6 +29,7 @@ export async function createClientAction(input: ClientForm): Promise<ActionResul
         notes: v.notes,
         currency: v.currency || null,
         rateCents: rateOf(v.rate),
+        properties: cleanProperties(v.properties),
       },
       actor,
     );
@@ -47,6 +49,7 @@ export async function updateClientAction(input: UpdateClientInput): Promise<Acti
         notes: v.notes,
         currency: v.currency || null,
         rateCents: rateOf(v.rate),
+        properties: cleanProperties(v.properties),
       },
       actor,
     );

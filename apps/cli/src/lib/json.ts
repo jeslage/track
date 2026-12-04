@@ -2,7 +2,6 @@ import {
   durationMs,
   findProjectByName,
   finishEntry,
-  normalizeTags,
   parseAt,
   projectKey,
   projectLabel,
@@ -51,7 +50,6 @@ export function startJson(args: StartArgs, switching: boolean): ActionResult {
     projectId: project.id,
     description: args.description,
     startedAt,
-    tags: args.tag === undefined ? project.tags : normalizeTags(args.tag),
   });
   return { ...statusSnapshot(), ...(running && stopped && stoppedSummary(running.project, stopped)) };
 }

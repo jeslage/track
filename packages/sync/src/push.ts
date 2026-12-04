@@ -47,7 +47,7 @@ function sameEntry(a: EntryRow, b: EntryRow): boolean {
   const keys = Object.keys(a) as (keyof EntryRow)[];
   return keys.every((k) => {
     if (k === "serverSeq") return true;
-    return k === "tags" ? a.tags.join("\u0000") === b.tags.join("\u0000") : a[k] === b[k];
+    return a[k] === b[k];
   });
 }
 

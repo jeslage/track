@@ -1,4 +1,5 @@
 import {
+  cleanProperties,
   INVITABLE_ROLES,
   isCurrency,
   isDayKey,
@@ -6,6 +7,7 @@ import {
   parsePlanned,
   parseRate,
   parseZonedInput,
+  propertiesError,
 } from "@track/core/pure";
 import { z } from "zod";
 
@@ -105,8 +107,6 @@ const entryBase = z.object({
   /** A project key (MA-1) or name. */
   project: z.string().trim().min(1, "Choose a project"),
   description: z.string().trim().max(500, "Keep it under 500 characters"),
-  /** Comma separated. */
-  tags: z.string().trim().max(200, "Keep it under 200 characters"),
   start: requiredDateTime("Enter a start time"),
   /** Empty for a running timer. */
   end: optionalDateTime,
@@ -143,6 +143,12 @@ const rateField = z
   .max(12, "Too long")
   .refine((v) => !v || parseRate(v) !== undefined, "Enter a rate like 85 or 85.50");
 
+/** Free key/value pairs. Empty rows are dropped by the action; the rules are core's (`propertiesError`). */
+const propertiesField = z.array(z.object({ key: z.string(), value: z.string() })).superRefine((list, ctx) => {
+  const problem = propertiesError(cleanProperties(list));
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
 /** Client form. An empty code (or color) is suggested when creating. */
 const clientFields = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
@@ -158,6 +164,7 @@ const clientFields = z.object({
     .refine((v) => !v || isCurrency(v), "Use a currency code like EUR or USD"),
   /** Default hourly rate ("85", "85.50"), or empty. */
   rate: rateField,
+  properties: propertiesField,
 });
 const rateNeedsCurrency = (v: { rate: string; currency: string }) => !v.rate || !!v.currency;
 const rateNeedsCurrencyIssue = { message: "Choose a currency for the rate", path: ["currency"] };
@@ -172,7 +179,6 @@ export type UpdateClientInput = z.infer<typeof updateClientInput>;
 export const projectForm = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
   client: z.string(),
-  tags: z.string().trim().max(200, "Keep it under 200 characters"),
   /** Planned time ("40", "7.5", "7:30", "5d", "2d 4h"); empty = no budget. The shape is core's grammar. */
   planned: z
     .string()
@@ -183,6 +189,7 @@ export const projectForm = z.object({
   rate: rateField,
   /** Whether time on the project is billed. */
   billable: z.boolean(),
+  properties: propertiesField,
 });
 export type ProjectForm = z.infer<typeof projectForm>;
 export const updateProjectInput = projectForm.extend({ id: z.string().min(1) });

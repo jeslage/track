@@ -46,8 +46,7 @@ test("updateClient validates and a code change renames project keys", () => {
 
 test("projects: names and clients are checked, removing needs no entries", () => {
   const c = createClient({ name: "Proj Co", code: "PC" });
-  const a = createProject({ name: "Alpha", clientId: c.id, tags: [" x", "x", "y "] });
-  expect(a.tags).toEqual(["x", "y"]);
+  const a = createProject({ name: "Alpha", clientId: c.id });
 
   expect(() => createProject({ name: "alpha", clientId: c.id })).toThrow("already exists");
   expect(() => createProject({ name: "PC-1" })).toThrow("already exists"); // another project's key

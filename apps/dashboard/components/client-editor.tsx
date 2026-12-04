@@ -15,17 +15,19 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { PropertiesField } from "@/components/properties-field";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createClientAction, updateClientAction } from "@/lib/actions/clients";
@@ -44,6 +46,7 @@ export type EditableClient = {
   notes: string | null;
   currency: string | null;
   rateCents: number | null;
+  properties: { key: string; value: string }[];
   projects: unknown[];
 };
 
@@ -90,6 +93,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
       notes: client?.notes ?? "",
       currency: client?.currency ?? "",
       rate: rateInput(client?.rateCents),
+      properties: client?.properties ?? [],
     },
   });
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
@@ -130,149 +134,158 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{edit ? "Edit client" : "Add client"}</DialogTitle>
-          <DialogDescription>
+    <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
+      <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
+        <DrawerHeader className="border-b pb-4">
+          <DrawerTitle>{edit ? "Edit client" : "Add client"}</DrawerTitle>
+          <DrawerDescription>
             {edit
               ? "Rename the client or change its code, color, rate and notes."
               : "Clients group projects and get a color."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <Controller
-            control={form.control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="client-name">Name</FieldLabel>
-                <Input id="client-name" aria-invalid={fieldState.invalid} {...field} />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="code"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="client-code">Code</FieldLabel>
-                <Input
-                  id="client-code"
-                  className="not-placeholder-shown:uppercase"
-                  placeholder={edit ? undefined : "Suggested from the name"}
-                  aria-invalid={fieldState.invalid}
-                  {...field}
-                />
-                <FieldDescription>
-                  {codeChanged && client && client.projects.length > 0
-                    ? `Project keys of ${client.projects.length} project${client.projects.length === 1 ? "" : "s"} change (e.g. ${code.trim().toUpperCase()}-1).`
-                    : "Prefix of project keys, e.g. MA-1."}
-                </FieldDescription>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="color"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel>Color</FieldLabel>
-                <div className="flex flex-wrap gap-2">
-                  {palette.colors.map((c) => (
-                    <label key={c.name} title={c.name} className="relative cursor-pointer">
-                      <input
-                        type="radio"
-                        name="client-color"
-                        value={c.name}
-                        checked={field.value === c.name}
-                        onChange={() => field.onChange(c.name)}
-                        className="peer sr-only"
-                      />
-                      <span
-                        className="ring-offset-background peer-checked:ring-foreground peer-focus-visible:ring-ring block size-7 rounded-full ring-offset-2 peer-checked:ring-2 peer-focus-visible:ring-2"
-                        style={{ backgroundColor: c.hex }}
-                      />
-                      <span className="sr-only">{c.name}</span>
-                    </label>
-                  ))}
-                </div>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <div className="grid grid-cols-[11rem_1fr] gap-3">
-            <Controller
-              control={form.control}
-              name="currency"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="client-currency">Currency</FieldLabel>
-                  <Select
-                    items={currencyItems}
-                    value={field.value || NO_CURRENCY}
-                    onValueChange={(v) => field.onChange(!v || v === NO_CURRENCY ? "" : v)}
-                  >
-                    <SelectTrigger id="client-currency" className="w-full" aria-invalid={fieldState.invalid}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {currencyItems.map((i) => (
-                        <SelectItem key={i.value} value={i.value}>
-                          {i.label}
-                        </SelectItem>
+          </DrawerDescription>
+        </DrawerHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-4 p-4">
+              <Controller
+                control={form.control}
+                name="name"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="client-name">Name</FieldLabel>
+                    <Input id="client-name" aria-invalid={fieldState.invalid} {...field} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="code"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="client-code">Code</FieldLabel>
+                    <Input
+                      id="client-code"
+                      className="not-placeholder-shown:uppercase"
+                      placeholder={edit ? undefined : "Suggested from the name"}
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
+                    <FieldDescription>
+                      {codeChanged && client && client.projects.length > 0
+                        ? `Project keys of ${client.projects.length} project${client.projects.length === 1 ? "" : "s"} change (e.g. ${code.trim().toUpperCase()}-1).`
+                        : "Prefix of project keys, e.g. MA-1."}
+                    </FieldDescription>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <Controller
+                control={form.control}
+                name="color"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel>Color</FieldLabel>
+                    <div className="flex flex-wrap gap-2">
+                      {palette.colors.map((c) => (
+                        <label key={c.name} title={c.name} className="relative cursor-pointer">
+                          <input
+                            type="radio"
+                            name="client-color"
+                            value={c.name}
+                            checked={field.value === c.name}
+                            onChange={() => field.onChange(c.name)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            className="ring-offset-background peer-checked:ring-foreground peer-focus-visible:ring-ring block size-7 rounded-full ring-offset-2 peer-checked:ring-2 peer-focus-visible:ring-2"
+                            style={{ backgroundColor: c.hex }}
+                          />
+                          <span className="sr-only">{c.name}</span>
+                        </label>
                       ))}
-                    </SelectContent>
-                  </Select>
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="rate"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="client-rate">Hourly rate</FieldLabel>
-                  <Input
-                    id="client-rate"
-                    inputMode="decimal"
-                    placeholder="Optional, e.g. 85"
-                    aria-invalid={fieldState.invalid}
-                    {...field}
-                  />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
-          </div>
-          <Controller
-            control={form.control}
-            name="notes"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="client-notes">Notes</FieldLabel>
-                <Textarea
-                  id="client-notes"
-                  rows={3}
-                  placeholder="Optional"
-                  aria-invalid={fieldState.invalid}
-                  {...field}
+                    </div>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <div className="grid grid-cols-[11rem_1fr] gap-3">
+                <Controller
+                  control={form.control}
+                  name="currency"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="client-currency">Currency</FieldLabel>
+                      <Select
+                        items={currencyItems}
+                        value={field.value || NO_CURRENCY}
+                        onValueChange={(v) => field.onChange(!v || v === NO_CURRENCY ? "" : v)}
+                      >
+                        <SelectTrigger id="client-currency" className="w-full" aria-invalid={fieldState.invalid}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {currencyItems.map((i) => (
+                            <SelectItem key={i.value} value={i.value}>
+                              {i.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
                 />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
-          <DialogFooter>
+                <Controller
+                  control={form.control}
+                  name="rate"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="client-rate">Hourly rate</FieldLabel>
+                      <Input
+                        id="client-rate"
+                        inputMode="decimal"
+                        placeholder="Optional, e.g. 85"
+                        aria-invalid={fieldState.invalid}
+                        {...field}
+                      />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+              </div>
+              <Controller
+                control={form.control}
+                name="notes"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="client-notes">Notes</FieldLabel>
+                    <Textarea
+                      id="client-notes"
+                      rows={3}
+                      placeholder="Optional"
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <PropertiesField
+                control={form.control}
+                idPrefix="client"
+                error={form.formState.errors.properties?.root?.message ?? form.formState.errors.properties?.message}
+              />
+              {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+            </div>
+          </ScrollArea>
+          <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
               {edit ? "Save" : "Add"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

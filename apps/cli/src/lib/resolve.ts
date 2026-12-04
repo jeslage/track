@@ -14,7 +14,7 @@ import { fail, guard, orFail } from "./ui";
 
 const NEW = "__new__";
 
-export type ResolveFlags = { project?: string; client?: string; tag?: string[]; yes?: boolean; new?: boolean };
+export type ResolveFlags = { project?: string; client?: string; yes?: boolean; new?: boolean };
 
 /**
  * The project for the current directory. A repo can hold several projects:

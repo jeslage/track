@@ -134,8 +134,8 @@ test("a project lead sees everyone's entries on their project, and may edit it",
   expect(seen).toContain(annsEntry.id);
   expect(seen).not.toContain(bobsEntry.id); // on a project the lead doesn't lead
   expect(projectTotalMs(site.id, new Date(), lead)).toBeGreaterThan(projectTotalMs(site.id, new Date(), ann));
-  expect(updateProject(site.id, { tags: ["x"] }, lead).tags).toEqual(["x"]);
-  expect(() => updateProject(app.id, { tags: ["x"] }, lead)).toThrow(/permission|doesn't exist/);
+  expect(updateProject(site.id, { color: "x" }, lead).color).toEqual("x");
+  expect(() => updateProject(app.id, { color: "x" }, lead)).toThrow(/permission|doesn't exist/);
   expect(() => removeProject(site.id, { withEntries: true }, lead)).toThrow(/permission/);
 });
 

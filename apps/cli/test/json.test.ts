@@ -147,3 +147,23 @@ test("rates: a client's currency and rate, a project's override, and billable, a
   expect((await track("project", "edit", "Alpha", "--rate", "lots")).code).toBe(1);
   expect((await track("client", "edit", "Rated", "--rate", "")).code).toBe(0);
 });
+
+test("properties: set, replace, remove and reject through the CLI", async () => {
+  const find = async (name: string) =>
+    (await track("project", "list", "--json")).json.find((p: { name: string }) => p.name === name);
+  expect(
+    (await track("project", "edit", "Beta", "--prop", "ticket=PRJ-1", "--prop", "docs=https://x.io/a?b=c")).code,
+  ).toBe(0);
+  expect((await find("Beta")).properties).toEqual([
+    { key: "ticket", value: "PRJ-1" },
+    { key: "docs", value: "https://x.io/a?b=c" },
+  ]);
+  // the same key (any case) is replaced, not added
+  expect((await track("project", "edit", "Beta", "--prop", "Ticket=PRJ-2")).code).toBe(0);
+  expect((await find("Beta")).properties[0]).toEqual({ key: "Ticket", value: "PRJ-2" });
+  expect((await track("project", "edit", "Beta", "--unprop", "docs")).code).toBe(0);
+  expect((await find("Beta")).properties).toEqual([{ key: "Ticket", value: "PRJ-2" }]);
+  expect((await track("project", "edit", "Beta", "--prop", "nokey")).code).toBe(1);
+  expect((await track("client", "add", "Linked", "--code", "LK", "--prop", "crm=4711")).code).toBe(0);
+  expect((await track("client", "edit", "Linked", "--unprop", "crm")).code).toBe(0);
+});

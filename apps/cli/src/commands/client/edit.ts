@@ -12,6 +12,7 @@ import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickColor } from "../../lib/color";
 import { pickClient } from "../../lib/pickers";
+import { changeProperties, flagValues, PROP_HELP, propsFromFlags, UNPROP_HELP } from "../../lib/properties";
 import { fail, guard, orFail } from "../../lib/ui";
 
 export default defineCommand({
@@ -24,13 +25,22 @@ export default defineCommand({
     notes: { type: "string", description: "Notes" },
     currency: { type: "string", description: "Currency of the client's rates, e.g. EUR; '' clears it" },
     rate: { type: "string", description: "Default hourly rate, e.g. 85 or 85.50 (needs a currency); '' clears it" },
+    prop: { type: "string", description: PROP_HELP },
+    unprop: { type: "string", description: UNPROP_HELP },
   },
-  async run({ args }) {
+  async run({ args, rawArgs }) {
     intro(pc.inverse(" track client edit "));
     const client = await pickClient(args.name);
-    const flagged = [args.rename, args.code, args.color, args.notes, args.currency, args.rate].some(
-      (v) => v !== undefined,
-    );
+    const flagged = [
+      args.rename,
+      args.code,
+      args.color,
+      args.notes,
+      args.currency,
+      args.rate,
+      args.prop,
+      args.unprop,
+    ].some((v) => v !== undefined);
     const ask = async (message: string, value: string | null) =>
       guard(await text({ message, initialValue: value ?? "" }));
     const name = args.rename ?? (flagged ? client.name : await ask("Name", client.name));
@@ -53,6 +63,10 @@ export default defineCommand({
       if (cents === undefined) fail(`Can't read the rate '${args.rate}'. Try 85 or 85.50.`);
       money.rateCents = cents;
     }
+    const setProps = propsFromFlags(flagValues(rawArgs, "prop"));
+    const unsetProps = flagValues(rawArgs, "unprop");
+    if (setProps.length || unsetProps.length)
+      money.properties = changeProperties(client.properties, setProps, unsetProps);
     orFail(() =>
       updateClient(client.id, { name, code, color: color?.toLowerCase() ?? null, notes: notes || null, ...money }),
     );

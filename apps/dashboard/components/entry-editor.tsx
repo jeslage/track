@@ -17,15 +17,16 @@ import { toast } from "sonner";
 import { DateTimePicker } from "@/components/date-time-picker";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useZone } from "@/components/zone-context";
 import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
@@ -70,7 +71,6 @@ function defaults(target: Target, zone: Zone): EntryForm {
     return {
       project: e.key,
       description: e.description ?? "",
-      tags: e.tags.join(", "),
       start: toZonedInput(zone, e.startedAt),
       end: e.endedAt ? toZonedInput(zone, e.endedAt) : "",
     };
@@ -79,7 +79,6 @@ function defaults(target: Target, zone: Zone): EntryForm {
   return {
     project: target.project ?? "",
     description: "",
-    tags: "",
     start: toZonedInput(zone, new Date(now.getTime() - 3_600_000)),
     end: toZonedInput(zone, now),
   };
@@ -135,106 +134,98 @@ function EntryDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{edit ? "Edit entry" : "Add entry"}</DialogTitle>
-          <DialogDescription>
-            {edit ? "Fix the project, times, description or tags." : "Add finished time you didn't track."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <Controller
-            control={form.control}
-            name="project"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="entry-project">Project</FieldLabel>
-                <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
-                  <SelectTrigger id="entry-project" className="w-full" aria-invalid={fieldState.invalid}>
-                    <SelectValue placeholder="Choose a project" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {items.map((i) => (
-                      <SelectItem key={i.value} value={i.value}>
-                        {i.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <Controller
-            control={form.control}
-            name="description"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="entry-description">Description</FieldLabel>
-                <Input id="entry-description" placeholder="Optional" aria-invalid={fieldState.invalid} {...field} />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Controller
-              control={form.control}
-              name="start"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="entry-start">Start</FieldLabel>
-                  <DateTimePicker
-                    id="entry-start"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
-            {!running && (
+    <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
+      <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
+        <DrawerHeader className="border-b pb-4">
+          <DrawerTitle>{edit ? "Edit entry" : "Add entry"}</DrawerTitle>
+          <DrawerDescription>
+            {edit ? "Fix the project, times, or description." : "Add finished time you didn't track."}
+          </DrawerDescription>
+        </DrawerHeader>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-4 p-4">
               <Controller
                 control={form.control}
-                name="end"
+                name="project"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="entry-end">End</FieldLabel>
-                    <DateTimePicker
-                      id="entry-end"
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      invalid={fieldState.invalid}
-                    />
+                    <FieldLabel htmlFor="entry-project">Project</FieldLabel>
+                    <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                      <SelectTrigger id="entry-project" className="w-full" aria-invalid={fieldState.invalid}>
+                        <SelectValue placeholder="Choose a project" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {items.map((i) => (
+                          <SelectItem key={i.value} value={i.value}>
+                            {i.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
               />
-            )}
-          </div>
-          <Controller
-            control={form.control}
-            name="tags"
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="entry-tags">Tags</FieldLabel>
-                <Input id="entry-tags" placeholder="design, review" aria-invalid={fieldState.invalid} {...field} />
-                <FieldDescription>Comma separated.</FieldDescription>
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
-          {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
-          <DialogFooter>
+              <Controller
+                control={form.control}
+                name="description"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="entry-description">Description</FieldLabel>
+                    <Input id="entry-description" placeholder="Optional" aria-invalid={fieldState.invalid} {...field} />
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Controller
+                  control={form.control}
+                  name="start"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="entry-start">Start</FieldLabel>
+                      <DateTimePicker
+                        id="entry-start"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                    </Field>
+                  )}
+                />
+                {!running && (
+                  <Controller
+                    control={form.control}
+                    name="end"
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="entry-end">End</FieldLabel>
+                        <DateTimePicker
+                          id="entry-end"
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          invalid={fieldState.invalid}
+                        />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </Field>
+                    )}
+                  />
+                )}
+              </div>
+              {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
+            </div>
+          </ScrollArea>
+          <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
               {edit ? "Save" : "Add"}
             </Button>
-          </DialogFooter>
+          </DrawerFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }

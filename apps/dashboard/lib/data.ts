@@ -13,6 +13,7 @@ import {
   isScoped,
   listClients,
   listProjects,
+  type Property,
   plannedUsage,
   projectKey,
   runningEntry,
@@ -178,7 +179,6 @@ export type TimerEntry = {
   /** Hex of the client's color. */
   clientColor: string | null;
   description: string | null;
-  tags: string[];
   startedAt: string;
   endedAt: string | null;
   durationMs: number;
@@ -208,7 +208,6 @@ const toTimerEntry = (
   clientSlug: e.project.client ? clientSlug(e.project.client) : null,
   clientColor: clientColorHex(e.project.client?.color) ?? null,
   description: e.description,
-  tags: e.tags ?? [],
   startedAt: e.startedAt,
   endedAt: e.endedAt,
   durationMs: durationMs(e, now),
@@ -244,7 +243,6 @@ export type ProjectNode = {
   name: string;
   /** Hex of the client's color. */
   color: string | null;
-  tags: string[];
   archived: boolean;
   /** Planned budget in minutes, null when none. */
   plannedMinutes: number | null;
@@ -253,6 +251,8 @@ export type ProjectNode = {
   /** The project's own hourly rate in cents (null: the client's applies), only for those who see the team's time. */
   rateCents: number | null;
   billable: boolean;
+  /** Free key/value pairs (ticket numbers, links, ...). */
+  properties: Property[];
   entries: number;
   totalMs: number;
   lastStartedAt: string | null;
@@ -278,6 +278,7 @@ export type ClientNode = {
   /** ISO code and default hourly rate (cents); the rate only for those who may see it. */
   currency: string | null;
   rateCents: number | null;
+  properties: Property[];
   projects: ProjectNode[];
   canManage: boolean;
   /** May create a project under this client (the organization-wide right, or leading it). */
@@ -307,13 +308,13 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       key: projectKey(p),
       name: p.name,
       color,
-      tags: p.tags ?? [],
       archived: Boolean(p.archived),
       // Budgets are the team's business: only who may read everyone's time on the project sees them.
       plannedMinutes: seesTeam(p.id) ? p.plannedMinutes : null,
       usedShare: seesTeam(p.id) ? plannedUsage(totalMs, p.plannedMinutes) : null,
       rateCents: seesTeam(p.id) ? p.rateCents : null,
       billable: p.billable,
+      properties: p.properties ?? [],
       entries: entries.length,
       totalMs,
       lastStartedAt: entries[0]?.startedAt ?? null,
@@ -337,6 +338,7 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       notes: c.notes,
       currency: c.currency,
       rateCents: can(actor, "entry:read-all", { clientId: c.id }) ? c.rateCents : null,
+      properties: c.properties ?? [],
       projects: projects.filter((p) => p.clientId === c.id).map((p) => toNode(p, color)),
       canManage: can(actor, "client:manage"),
       canCreateProject: canCreateProject(actor, c.id),
@@ -354,6 +356,7 @@ export function getClientTree(actor: Actor, now = new Date()): ClientNode[] {
       notes: null,
       currency: null,
       rateCents: null,
+      properties: [],
       projects: orphans,
       canManage: false,
       canCreateProject: canCreateProject(actor, null),

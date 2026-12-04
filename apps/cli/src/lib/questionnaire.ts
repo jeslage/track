@@ -25,9 +25,9 @@ const CUSTOM = "__custom__";
 const NEW_CLIENT = "__new__";
 const NO_CLIENT = "__none__";
 
-export type SetupFlags = { name?: string; client?: string; tag?: string[]; yes?: boolean; noLink?: boolean };
+export type SetupFlags = { name?: string; client?: string; yes?: boolean; noLink?: boolean };
 
-/** First-run flow for a directory we don't know yet: name, client, tags, then link the directory. */
+/** First-run flow for a directory we don't know yet: name, client, then link the directory. */
 export async function setupProject(found: Detected, flags: SetupFlags = {}): Promise<ProjectWithClient> {
   const interactive = !flags.yes && process.stdin.isTTY;
   const first = found.candidates[0]!;
@@ -93,18 +93,8 @@ export async function setupProject(found: Detected, flags: SetupFlags = {}): Pro
     } else if (picked !== NO_CLIENT) clientId = picked;
   }
 
-  // 4. tags
-  let tags = flags.tag ?? [];
-  if (!flags.tag && interactive) {
-    const raw = guard(await text({ message: "Default tags (comma separated, optional)", placeholder: "dev, meeting" }));
-    tags = raw
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-  }
-
-  // 5. create and link the directory
-  const project = orFail(() => createProject({ name, slug: found.slug, clientId, tags }));
+  // 4. create and link the directory
+  const project = orFail(() => createProject({ name, slug: found.slug, clientId }));
   const created = getProject(project.id)!;
   if (!flags.noLink) {
     linkPath(project.id, found.root);

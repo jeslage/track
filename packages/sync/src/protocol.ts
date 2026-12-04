@@ -13,7 +13,8 @@ const id = z.string().min(1);
 const iso = z.iso.datetime();
 const nullableIso = iso.nullable();
 const text = z.string().nullable();
-const tags = z.array(z.string());
+// Free key/value pairs on a client or project. Additive (protocol 1): an older device sends none.
+const properties = z.array(z.object({ key: z.string(), value: z.string() })).default([]);
 
 /** Stamps every synced row has (see `syncStamps` and `stamps` in @track/db). */
 const stamps = {
@@ -35,6 +36,7 @@ export const clientRow = z.object({
   // Additive (protocol 1): a device from before rates sends neither field.
   currency: text.default(null),
   rateCents: z.number().int().nullable().default(null),
+  properties,
   ...stamps,
 });
 
@@ -45,11 +47,11 @@ export const projectRow = z.object({
   number: z.number().int(),
   slug: text,
   color: text,
-  tags,
   archived: text,
   plannedMinutes: z.number().int().nullable(),
   rateCents: z.number().int().nullable().default(null),
   billable: z.boolean().default(true),
+  properties,
   ...stamps,
 });
 
@@ -60,7 +62,6 @@ export const entryRow = z.object({
   startedAt: iso,
   endedAt: nullableIso,
   branch: text,
-  tags,
   source: z.enum(["cli", "manual", "import"]),
   userId: text,
   ...stamps,

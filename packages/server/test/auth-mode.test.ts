@@ -206,7 +206,6 @@ test("a member joins by invitation and their device sees only what they are assi
                 startedAt: hoursAgo(3).toISOString(),
                 endedAt: hoursAgo(2).toISOString(),
                 branch: null,
-                tags: [],
                 source: "cli",
                 userId: null,
                 orgId: null,
