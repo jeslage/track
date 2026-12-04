@@ -6,14 +6,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 
 FROM base AS build
 COPY . .
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked bun install --frozen-lockfile
 RUN bun run --cwd apps/dashboard build \
  && rm -rf apps/dashboard/.next/cache
 
 # Runtime dependencies only: no tailwind, typescript, biome, turbo, drizzle-kit, ...
 FROM base AS deps
 COPY . .
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --production
+RUN --mount=type=cache,target=/root/.bun/install/cache,sharing=locked bun install --frozen-lockfile --production
 
 FROM base
 ARG VERSION=dev
