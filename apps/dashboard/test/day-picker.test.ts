@@ -3,6 +3,7 @@ import { dayKey } from "@track/core/pure";
 import {
   clampInput,
   dateToDay,
+  dayGap,
   dayToDate,
   hourLimit,
   joinInput,
@@ -11,10 +12,14 @@ import {
   labelMonth,
   minuteLimit,
   minuteOptions,
+  parseTime,
   shiftMonth,
   splitInput,
   splitMonth,
+  stepTime,
+  withDay,
   withinMax,
+  withTime,
 } from "@/lib/day-picker";
 
 // Every test names its zone (the suite also runs under two process zones).
@@ -73,4 +78,37 @@ test("month helpers", () => {
   expect(labelMonth("")).toBe("");
   expect(labelInput("2026-11-30T09:05")).toBe("30 Nov 2026, 09:05");
   expect(labelInput("")).toBe("");
+});
+
+test("withDay keeps the time, withTime keeps the day (zone-free)", () => {
+  expect(withDay("2026-03-05T14:30", "2026-03-06")).toBe("2026-03-06T14:30");
+  expect(withDay("", "2026-03-06")).toBe("2026-03-06T00:00");
+  expect(withTime("2026-03-05T14:30", 9, 5, "2026-01-01")).toBe("2026-03-05T09:05");
+  expect(withTime("", 9, 5, "2026-01-01")).toBe("2026-01-01T09:05");
+});
+
+test("dayGap counts whole days between two values, across a DST change", () => {
+  expect(dayGap("2026-03-28T10:00", "2026-03-28T12:00")).toBe(0);
+  expect(dayGap("2026-03-28T23:00", "2026-03-29T01:00")).toBe(1);
+  expect(dayGap("2026-03-28T10:00", "2026-03-30T10:00")).toBe(2);
+  expect(dayGap("", "2026-03-30T10:00")).toBe(0);
+});
+
+test("parseTime reads typed times", () => {
+  expect(parseTime("930")).toEqual({ hour: 9, minute: 30 });
+  expect(parseTime("09:30")).toEqual({ hour: 9, minute: 30 });
+  expect(parseTime("9.30")).toEqual({ hour: 9, minute: 30 });
+  expect(parseTime("1430")).toEqual({ hour: 14, minute: 30 });
+  expect(parseTime("14")).toEqual({ hour: 14, minute: 0 });
+  expect(parseTime(" 9 ")).toEqual({ hour: 9, minute: 0 });
+  for (const bad of ["", "24:00", "12:60", "abc", "9:5", "12345"]) expect(parseTime(bad)).toBeUndefined();
+});
+
+test("stepTime moves to the next or previous five minutes and wraps", () => {
+  expect(stepTime({ hour: 14, minute: 30 }, 1)).toEqual({ hour: 14, minute: 35 });
+  expect(stepTime({ hour: 14, minute: 32 }, 1)).toEqual({ hour: 14, minute: 35 });
+  expect(stepTime({ hour: 14, minute: 32 }, -1)).toEqual({ hour: 14, minute: 30 });
+  expect(stepTime({ hour: 14, minute: 30 }, -1)).toEqual({ hour: 14, minute: 25 });
+  expect(stepTime({ hour: 23, minute: 55 }, 1)).toEqual({ hour: 0, minute: 0 });
+  expect(stepTime({ hour: 0, minute: 0 }, -1)).toEqual({ hour: 23, minute: 55 });
 });

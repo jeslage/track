@@ -635,12 +635,17 @@ export function getReport(
   };
 }
 
-export type TrackableProject = { key: string; name: string; client: string | null };
+export type TrackableProject = { key: string; name: string; client: string | null; color: string | null };
 
 /** Projects a timer can be started on (not archived), for the start/switch dialogs. */
 export function getTrackableProjects(actor: Actor): TrackableProject[] {
   if (!can(actor, "entry:track")) return [];
-  return listProjects(false, actor).map((p) => ({ key: projectKey(p), name: p.name, client: p.client?.name ?? null }));
+  return listProjects(false, actor).map((p) => ({
+    key: projectKey(p),
+    name: p.name,
+    client: p.client?.name ?? null,
+    color: clientColorHex(p.client?.color) ?? null,
+  }));
 }
 
 export type RecentProject = { key: string; name: string; client: string | null; color: string | null };

@@ -76,3 +76,43 @@ export function labelMonth(value: string): string {
   const p = splitMonth(value);
   return p ? new Date(p[0], p[1] - 1, 1, 12).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "";
 }
+
+/** `value` moved to another day, keeping its time of day. An empty or malformed value gets 00:00. */
+export function withDay(value: string, day: string): string {
+  const p = splitInput(value);
+  return joinInput(day, p?.hour ?? 0, p?.minute ?? 0);
+}
+
+/** `value` with a new time of day on its own day (`fallbackDay` when it is empty). */
+export function withTime(value: string, hour: number, minute: number, fallbackDay: string): string {
+  return joinInput(splitInput(value)?.day ?? fallbackDay, hour, minute);
+}
+
+/** Whole days from one value's day to another's (0 when both are on the same day, or either is empty). */
+export function dayGap(from: string, to: string): number {
+  const a = splitInput(from);
+  const b = splitInput(to);
+  if (!a || !b) return 0;
+  return Math.round((dayToDate(b.day).getTime() - dayToDate(a.day).getTime()) / 86_400_000);
+}
+
+export type TimeOfDay = { hour: number; minute: number };
+
+/** A typed time: `9`, `14`, `930`, `1430`, `9:30`, `9.30`, `09:30`. undefined when it isn't a time of day. */
+export function parseTime(text: string): TimeOfDay | undefined {
+  const m = text.trim().match(/^(\d{1,2})(?:[:.]?(\d{2}))?$/);
+  if (!m) return undefined;
+  const hour = Number(m[1]);
+  const minute = Number(m[2] ?? 0);
+  return hour > 23 || minute > 59 ? undefined : { hour, minute };
+}
+
+export const formatTime = (t: TimeOfDay) => `${pad(t.hour)}:${pad(t.minute)}`;
+
+/** The next (dir 1) or previous (-1) multiple of `step` minutes, wrapping around midnight. */
+export function stepTime(t: TimeOfDay, dir: 1 | -1, step = 5): TimeOfDay {
+  const total = t.hour * 60 + t.minute;
+  const next = dir === 1 ? (Math.floor(total / step) + 1) * step : (Math.ceil(total / step) - 1) * step;
+  const wrapped = ((next % 1440) + 1440) % 1440;
+  return { hour: Math.floor(wrapped / 60), minute: wrapped % 60 };
+}

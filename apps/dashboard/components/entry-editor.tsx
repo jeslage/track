@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toZonedInput, type Zone } from "@track/core/pure";
+import { addDays, dayKey, formatDuration, parseZonedInput, toZonedInput, type Zone } from "@track/core/pure";
 import {
   createContext,
   type ReactNode,
@@ -14,7 +14,9 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { DateTimePicker } from "@/components/date-time-picker";
+import { DatePicker } from "@/components/date-picker";
+import { ProjectKey } from "@/components/project-key";
+import { TimePicker } from "@/components/time-picker";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -31,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useZone } from "@/components/zone-context";
 import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
 import type { TimerEntry, TrackableProject } from "@/lib/data";
+import { dayGap, dayToDate, splitInput, withDay, withTime } from "@/lib/day-picker";
 import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
 
 type Target = { mode: "add"; project?: string } | { mode: "edit"; entry: TimerEntry };
@@ -103,6 +106,16 @@ function EntryDialog({
     defaultValues: defaults(target, zone),
   });
 
+  const start = form.watch("start");
+  const end = form.watch("end");
+  const today = dayKey(zone, new Date());
+  const multiDay = dayGap(start, end) > 0;
+  const duration = useMemo(() => {
+    const a = parseZonedInput(zone, start);
+    const b = parseZonedInput(zone, end);
+    return a && b && b >= a ? formatDuration(b.getTime() - a.getTime()) : null;
+  }, [zone, start, end]);
+
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
   useEffect(() => {
     const sub = form.watch(() => form.clearErrors("root"));
@@ -110,12 +123,17 @@ function EntryDialog({
   }, [form]);
   // The entry's own project may be archived (not in the list), keep it selectable.
   const items = useMemo(() => {
-    const list = projects.map((p) => ({
-      value: p.key,
-      label: `${p.key} ${p.name}${p.client ? ` · ${p.client}` : ""}`,
-    }));
+    // The key chip, then the name: [MA-1] Website · Client
+    const label = (key: string, name: string, client?: string | null, color?: string | null) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <ProjectKey value={key} color={color ?? null} className="shrink-0" />
+        <span className="truncate">{name}</span>
+        {client && <span className="truncate text-muted-foreground">· {client}</span>}
+      </span>
+    );
+    const list = projects.map((p) => ({ value: p.key, label: label(p.key, p.name, p.client, p.color) }));
     if (edit && !list.some((i) => i.value === target.entry.key))
-      list.push({ value: target.entry.key, label: `${target.entry.key} ${target.entry.project}` });
+      list.push({ value: target.entry.key, label: label(target.entry.key, target.entry.project) });
     return list;
   }, [projects, edit, target]);
 
@@ -178,19 +196,40 @@ function EntryDialog({
                   </Field>
                 )}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <Controller
+                control={form.control}
+                name="start"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="entry-day">Day</FieldLabel>
+                    <DatePicker
+                      id="entry-day"
+                      value={splitInput(field.value)?.day ?? ""}
+                      onBlur={field.onBlur}
+                      invalid={fieldState.invalid}
+                      onChange={(day) => {
+                        // Moving the day moves both times; a multi-day entry keeps its length in days.
+                        const gap = dayGap(field.value, end);
+                        field.onChange(withDay(field.value, day));
+                        if (end) form.setValue("end", withDay(end, addDays(day, gap)), { shouldDirty: true });
+                      }}
+                    />
+                  </Field>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
                 <Controller
                   control={form.control}
                   name="start"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="entry-start">Start</FieldLabel>
-                      <DateTimePicker
+                      <TimePicker
                         id="entry-start"
-                        value={field.value}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
+                        label="Start"
+                        value={splitInput(field.value)}
                         invalid={fieldState.invalid}
+                        onChange={(h, m) => field.onChange(withTime(field.value, h, m, today))}
                       />
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
@@ -203,12 +242,14 @@ function EntryDialog({
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
                         <FieldLabel htmlFor="entry-end">End</FieldLabel>
-                        <DateTimePicker
+                        <TimePicker
                           id="entry-end"
-                          value={field.value}
-                          onChange={field.onChange}
-                          onBlur={field.onBlur}
+                          label="End"
+                          value={splitInput(field.value)}
                           invalid={fieldState.invalid}
+                          onChange={(h, m) =>
+                            field.onChange(withTime(field.value, h, m, splitInput(start)?.day ?? today))
+                          }
                         />
                         {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                       </Field>
@@ -216,6 +257,23 @@ function EntryDialog({
                   />
                 )}
               </div>
+              {multiDay && (
+                <p className="text-muted-foreground text-sm">
+                  Ends on{" "}
+                  {dayToDate(splitInput(end)!.day).toLocaleDateString("en-GB", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })}
+                  .
+                </p>
+              )}
+              {!running && (
+                <p className="text-sm" aria-live="polite">
+                  <span className="text-muted-foreground">Duration </span>
+                  <span className="font-medium">{duration ?? "–"}</span>
+                </p>
+              )}
               {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
             </div>
           </ScrollArea>
