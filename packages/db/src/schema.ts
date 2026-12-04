@@ -171,6 +171,8 @@ export const user = sqliteTable("user", {
   image: text("image"),
   /** The zone this person's times are shown in (IANA name); null follows their browser. Ours, not Better Auth's. */
   timezone: text("timezone"),
+  /** The dashboard color theme this person chose (an id from the dashboard's list); null is the default. Ours. */
+  theme: text("theme"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .$onUpdate(() => new Date())

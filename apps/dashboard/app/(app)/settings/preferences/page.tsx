@@ -2,6 +2,7 @@ import { organizationZone, userZone } from "@track/auth";
 import { can, getMeta, ZONE_META_KEY } from "@track/core";
 import { isZone } from "@track/core/pure";
 import type { Metadata } from "next";
+import { ThemeForm } from "@/components/theme-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ZoneForm } from "@/components/zone-form";
 import { accountsEnabled } from "@/lib/auth-mode";
@@ -26,6 +27,19 @@ export default async function Page() {
       })();
   return (
     <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Theme</CardTitle>
+          <CardDescription>
+            The colors of the dashboard. Each theme has a light and a dark version; the sun and moon button in the
+            header picks between them.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ThemeForm current={session.theme} />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Time zone</CardTitle>

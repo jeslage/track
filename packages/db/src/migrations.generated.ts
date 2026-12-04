@@ -135,4 +135,8 @@ export const migrations: { name: string; statements: string[] }[] = [
       "ALTER TABLE `projects` ADD `properties` text DEFAULT '[]' NOT NULL;",
     ],
   },
+  {
+    name: "0013_absent_bloodaxe",
+    statements: ["ALTER TABLE `user` ADD `theme` text;"],
+  },
 ];

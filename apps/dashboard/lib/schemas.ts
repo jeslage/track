@@ -10,6 +10,7 @@ import {
   propertiesError,
 } from "@track/core/pure";
 import { z } from "zod";
+import { isTheme } from "@/lib/themes";
 
 // Shared by the forms (client) and the pages / route handlers (server).
 // Empty string means "not set" for form fields, so every field is a plain string.
@@ -310,6 +311,10 @@ export const zoneInput = z.object({
   zone: z.union([z.literal(""), z.string().refine(isZone, "Choose a time zone from the list")]),
 });
 export type ZoneInput = z.infer<typeof zoneInput>;
+
+// Color theme (Settings > Preferences).
+export const themeInput = z.object({ theme: z.string().refine(isTheme, "Choose a theme from the list") });
+export type ThemeInput = z.infer<typeof themeInput>;
 
 // Forgot and reset password (mail).
 

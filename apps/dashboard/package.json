@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --bun next dev",
+    "themes": "bun scripts/gen-themes.ts",
     "build": "bun --bun next build",
     "start": "bun --bun next start",
     "typecheck": "tsc -p . --noUnusedLocals",

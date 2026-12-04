@@ -1,10 +1,13 @@
 "use server";
 
-import { setOrganizationZone, setUserZone } from "@track/auth";
+import { setOrganizationZone, setUserTheme, setUserZone } from "@track/auth";
 import { deleteMeta, setMeta, TrackError, ZONE_META_KEY } from "@track/core";
+import { cookies } from "next/headers";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
-import { type ZoneInput, zoneInput } from "@/lib/schemas";
+import { type ThemeInput, themeInput, type ZoneInput, zoneInput } from "@/lib/schemas";
+import { THEME_COOKIE, THEME_META_KEY } from "@/lib/theme-cookie";
+import { DEFAULT_THEME, themeById } from "@/lib/themes";
 
 type Done = { message: string };
 
@@ -31,4 +34,21 @@ export async function setOrganizationZoneAction(input: ZoneInput): Promise<Actio
     setOrganizationZone(v.zone, actor);
     return { message: `Reports are cut in ${v.zone}` };
   });
+}
+
+/**
+ * The color theme this person sees. With accounts it is theirs; without, the machine's (`meta`). The cookie keeps
+ * pages with no signed-in account (and a browser the account hasn't chosen in yet) in step.
+ */
+export async function setThemeAction(input: ThemeInput): Promise<ActionResult<Done>> {
+  const result = await runAction(themeInput, input, (v, actor) => {
+    if (actor.userId) setUserTheme(actor.userId, v.theme === DEFAULT_THEME ? null : v.theme);
+    else if (v.theme === DEFAULT_THEME) deleteMeta(THEME_META_KEY);
+    else setMeta(THEME_META_KEY, v.theme);
+    return { message: `Theme: ${themeById(v.theme).name}` };
+  });
+  if (result.ok) {
+    (await cookies()).set(THEME_COOKIE, input.theme, { path: "/", maxAge: 31536000, sameSite: "lax" });
+  }
+  return result;
 }

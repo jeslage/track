@@ -395,3 +395,13 @@ export function setUserZone(userId: string, zone: string | null, db: Db = getDb(
     throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`);
   db.update(user).set({ timezone: zone }).where(eq(user.id, userId)).run();
 }
+
+/** The dashboard theme a person chose (an opaque id; the dashboard validates it), or undefined for the default. */
+export function userTheme(userId: string, db: Db = getDb()): string | undefined {
+  return db.select({ theme: user.theme }).from(user).where(eq(user.id, userId)).get()?.theme ?? undefined;
+}
+
+/** A person's own theme; null goes back to the default. Nobody else's. */
+export function setUserTheme(userId: string, theme: string | null, db: Db = getDb()) {
+  db.update(user).set({ theme }).where(eq(user.id, userId)).run();
+}
