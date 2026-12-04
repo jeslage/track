@@ -17,7 +17,7 @@ import {
 } from "@track/core";
 import type { Client } from "@track/db";
 import { clientDot } from "./color";
-import { fail, guard } from "./ui";
+import { fail, guard, orFail } from "./ui";
 
 export const projectHint = (p: ProjectWithClient) => [p.client?.name, p.slug].filter(Boolean).join(" · ") || undefined;
 
@@ -25,7 +25,7 @@ export const projectHint = (p: ProjectWithClient) => [p.client?.name, p.slug].fi
 export async function pickProject(name?: string, message = "Which project?"): Promise<ProjectWithClient> {
   if (name)
     return (
-      findProjectByName(name) ??
+      orFail(() => findProjectByName(name)) ??
       fail(
         `Unknown project '${name}'. Known: ${
           listProjects()

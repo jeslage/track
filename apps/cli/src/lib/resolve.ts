@@ -10,7 +10,7 @@ import {
 } from "@track/core";
 import { projectHint } from "./pickers";
 import { setupProject } from "./questionnaire";
-import { fail, guard } from "./ui";
+import { fail, guard, orFail } from "./ui";
 
 const NEW = "__new__";
 
@@ -23,7 +23,7 @@ export type ResolveFlags = { project?: string; client?: string; tag?: string[]; 
  */
 export async function resolveProject(found: Detected, flags: ResolveFlags = {}): Promise<ProjectWithClient> {
   if (flags.project) {
-    const project = findProjectByName(flags.project);
+    const project = orFail(() => findProjectByName(flags.project as string));
     if (!project) fail(`Unknown project '${flags.project}'. Add it with: track project add`);
     return project;
   }

@@ -1,13 +1,5 @@
 import { confirm, intro, outro, select, text } from "@clack/prompts";
-import {
-  addClient,
-  findProjectByName,
-  formatHours,
-  listClients,
-  parseHours,
-  parseRate,
-  updateProject,
-} from "@track/core";
+import { addClient, formatHours, listClients, parseHours, parseRate, updateProject } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { pickProject } from "../../lib/pickers";
@@ -121,10 +113,6 @@ export default defineCommand({
         set.archived = new Date().toISOString();
     }
 
-    if (set.name) {
-      const clash = findProjectByName(set.name);
-      if (clash && clash.id !== project.id) fail(`Project '${set.name}' already exists.`);
-    }
     if (!Object.keys(set).length) return outro("Nothing changed.");
     orFail(() => updateProject(project.id, set));
     outro(`Updated ${set.name ?? project.name}`);

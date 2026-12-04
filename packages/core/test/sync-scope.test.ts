@@ -343,9 +343,9 @@ test("a lead's catalog edit can't pin a far-future time, bring back a deleted pr
 
   const rename = pushCatalog(pat, {
     clients: [],
-    projects: [{ ...mine, name: "App", updatedAt: new Date(Date.now() + 1000).toISOString() }],
+    projects: [{ ...mine, name: `INT-${app.number}`, updatedAt: new Date(Date.now() + 1000).toISOString() }],
   });
-  expect(rename.rejected?.map((r) => r.table)).toEqual(["project"]); // "App" belongs to another project
+  expect(rename.rejected?.map((r) => r.table)).toEqual(["project"]); // that is another project's key
 
   removeProject_(mine.id);
   const restore = pushCatalog(pat, {

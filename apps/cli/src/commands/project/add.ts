@@ -1,5 +1,5 @@
 import { intro, outro } from "@clack/prompts";
-import { detect, findProjectByName, parseHours, parseRate, projectLabel, updateProject } from "@track/core";
+import { detect, parseHours, parseRate, projectLabel, updateProject } from "@track/core";
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { setupProject } from "../../lib/questionnaire";
@@ -22,7 +22,6 @@ export default defineCommand({
   },
   async run({ args }) {
     intro(pc.inverse(" track project add "));
-    if (args.name && findProjectByName(args.name)) fail(`Project '${args.name}' already exists.`);
     const planned = args.planned ? parseHours(args.planned) : undefined;
     if (args.planned && planned === undefined)
       fail(`Can't read planned hours '${args.planned}'. Try 40, 7:30, 5d or 2d 4h.`);

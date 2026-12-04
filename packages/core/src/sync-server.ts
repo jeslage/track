@@ -21,7 +21,7 @@ import { type Actor, can, canCreateProject, PERMISSIONS, type Permission } from 
 import { suggestClientCode } from "./clients";
 import { TrackError } from "./errors";
 import { getMeta, setMeta } from "./meta";
-import { keepTimeOfClientPeople, nextProjectNumber, workersOn } from "./projects";
+import { keepTimeOfClientPeople, nextProjectNumber, projectKey, workersOn } from "./projects";
 import { projectScope, visibleProjectIds } from "./scope";
 import { claimLocalRows, putRow, renumber, syncRole } from "./store";
 
@@ -302,6 +302,8 @@ export function pushCatalog(
     const plan = planCatalog({ ...rows, serverClients, serverProjects });
     const names = new Set(serverClients.map((c) => c.name));
     const rejected: CatalogRejection[] = [];
+    const key = (p: (typeof serverProjects)[number]) =>
+      projectKey({ number: p.number, client: serverClients.find((c) => c.id === p.clientId) ?? null }).toLowerCase();
     const seesClient = (id: string) =>
       visible === "all" ||
       who.assignedClients.has(id) ||
@@ -343,12 +345,15 @@ export function pushCatalog(
           (clientId === stored.clientId || canCreateProject(who, clientId)) && // moving under a client is creating there
           (!deleting || can(who, "project:delete")) &&
           (!restoring || can(who, "project:delete")) && // bringing back a deleted project is as big as deleting it
-          // names are unique across the organization, as in `updateProject`
+          // names are unique per client, as in `updateProject`
           !(
             renaming &&
             serverProjects.some(
               (p) =>
-                p.id !== stored.id && p.deletedAt === null && p.name.toLowerCase() === local.name.trim().toLowerCase(),
+                p.id !== stored.id &&
+                p.deletedAt === null &&
+                (key(p) === local.name.trim().toLowerCase() || // another project's key
+                  (p.clientId === clientId && p.name.toLowerCase() === local.name.trim().toLowerCase())),
             )
           );
       }

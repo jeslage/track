@@ -161,7 +161,7 @@ test("names, codes and numbers are per organization", () => {
   expect(theirProject.number).toBe(1);
   expect(theirProject.orgId).toBe("o2");
   expect(site.orgId).toBe("o1");
-  expect(() => createProject({ name: "Site" }, admin)).toThrow(/already exists/);
+  expect(() => createProject({ name: "Site", clientId: acme.id }, admin)).toThrow(/already exists/);
   expect(validateClientCode("AC", undefined, admin)).toMatch(/already used/);
   expect(findClient("Acme", admin)?.id).toBe(acme.id);
   expect(findClient("Acme", other)?.id).toBe(theirs.id);

@@ -6,9 +6,8 @@ import { join } from "node:path";
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } = await import("../src/pure");
 const { addClient, createClient, listClients, removeClient, updateClient } = await import("../src/clients");
-const { createProject, getProject, mergeProjects, projectKey, removeProject, updateProject } = await import(
-  "../src/projects"
-);
+const { createProject, findProjectByName, getProject, mergeProjects, projectKey, removeProject, updateProject } =
+  await import("../src/projects");
 const { addEntry, deleteEntry, getEntry, runningEntry, startEntry, stopEntry } = await import("../src/entries");
 const { entryCount, linkPath, projectsForPath } = await import("../src/projects");
 const { TrackError } = await import("../src/errors");
@@ -50,12 +49,15 @@ test("projects: names and clients are checked, removing needs no entries", () =>
   const a = createProject({ name: "Alpha", clientId: c.id, tags: [" x", "x", "y "] });
   expect(a.tags).toEqual(["x", "y"]);
 
-  expect(() => createProject({ name: "alpha" })).toThrow("already exists");
+  expect(() => createProject({ name: "alpha", clientId: c.id })).toThrow("already exists");
+  expect(() => createProject({ name: "PC-1" })).toThrow("already exists"); // another project's key
   expect(() => createProject({ name: " " })).toThrow("Enter a name");
   expect(() => createProject({ name: "Beta", clientId: "missing" })).toThrow("client doesn't exist");
 
   const b = createProject({ name: "Beta" });
-  expect(() => updateProject(b.id, { name: "ALPHA" })).toThrow("already exists");
+  expect(updateProject(b.id, { name: "ALPHA" }).name).toBe("ALPHA"); // same name, no client: fine
+  expect(() => updateProject(b.id, { clientId: c.id })).toThrow("already exists"); // moving there would clash
+  expect(updateProject(b.id, { name: "Beta" }).name).toBe("Beta");
   expect(updateProject(b.id, { name: "Beta" }).name).toBe("Beta"); // its own name is fine
   expect(() => updateProject(b.id, { clientId: "missing" })).toThrow("client doesn't exist");
   expect(() => updateProject("missing", { name: "Q" })).toThrow("doesn't exist");
@@ -65,6 +67,18 @@ test("projects: names and clients are checked, removing needs no entries", () =>
   expect(() => mergeProjects(a.id, "missing")).toThrow("doesn't exist");
   removeProject(b.id);
   expect(() => removeProject(b.id)).toThrow("doesn't exist"); // already gone
+});
+
+test("the same project name under different clients is fine; a plain-name lookup then needs the key", () => {
+  const one = createClient({ name: "Same One", code: "S1" });
+  const two = createClient({ name: "Same Two", code: "S2" });
+  const a = createProject({ name: "Website", clientId: one.id });
+  const b = createProject({ name: "Website", clientId: two.id });
+  expect(() => createProject({ name: "website", clientId: one.id })).toThrow("already exists"); // same client
+  expect(() => findProjectByName("Website")).toThrow(/S1-1, S2-1/);
+  expect(findProjectByName("S2-1")?.id).toBe(b.id);
+  expect(findProjectByName("s1-1")?.id).toBe(a.id);
+  expect(() => updateProject(b.id, { clientId: one.id })).toThrow("already exists");
 });
 
 test("removing a client keeps its projects, now without a client", () => {

@@ -67,12 +67,21 @@ export function listProjects(includeArchived = false, actor?: Actor): ProjectWit
     .sync();
 }
 
-/** By key (MA-1), name or origin slug, case-insensitive. */
+/**
+ * By key (MA-1), name or origin slug, case-insensitive. A key or slug wins; a name that several projects share (the
+ * same name under different clients) is ambiguous and throws, naming the keys to use instead.
+ */
 export function findProjectByName(name: string, actor?: Actor): ProjectWithClient | undefined {
   const lower = name.toLowerCase();
-  return listProjects(true, actor).find(
-    (p) => projectKey(p).toLowerCase() === lower || p.name.toLowerCase() === lower || p.slug?.toLowerCase() === lower,
-  );
+  const all = listProjects(true, actor);
+  const exact = all.find((p) => projectKey(p).toLowerCase() === lower || p.slug?.toLowerCase() === lower);
+  if (exact) return exact;
+  const named = all.filter((p) => p.name.toLowerCase() === lower);
+  if (named.length > 1)
+    throw new TrackError(
+      `Several projects are called '${name}': ${named.map((p) => projectKey(p)).join(", ")}. Use the key (e.g. -p ${projectKey(named[0])}).`,
+    );
+  return named[0];
 }
 
 /** Last time something was tracked on each project (ISO), for ordering and preselecting pickers. */
@@ -123,12 +132,23 @@ export function pathsOf(projectId: string): string[] {
     .map((r) => r.path);
 }
 
-/** A trimmed, non-empty project name no other project has (also not as a key or slug). */
-function checkedProjectName(name: string, actor: Actor, exceptProjectId?: string): string {
+/**
+ * A trimmed, non-empty project name that is free under that client (names are unique per client, and among projects
+ * without one), and is no other project's key or slug, whichever client it is under.
+ */
+function checkedProjectName(name: string, clientId: string | null, actor: Actor, exceptProjectId?: string): string {
   const trimmed = name.trim();
   if (!trimmed) throw new TrackError("Enter a name.");
-  const clash = findProjectByName(trimmed, orgWide(actor)); // names are unique across the organization
-  if (clash && clash.id !== exceptProjectId) throw new TrackError(`A project called '${trimmed}' already exists.`); // never the stored name: it may be one this person can't see
+  const lower = trimmed.toLowerCase();
+  // never the stored name in the message: it may be one this person can't see
+  const clash = listProjects(true, orgWide(actor)).find(
+    (p) =>
+      p.id !== exceptProjectId &&
+      (projectKey(p).toLowerCase() === lower ||
+        p.slug?.toLowerCase() === lower ||
+        (p.clientId === clientId && p.name.toLowerCase() === lower)),
+  );
+  if (clash) throw new TrackError(`A project called '${trimmed}' already exists.`);
   return trimmed;
 }
 
@@ -190,7 +210,7 @@ export function createProject(
   actor?: Actor,
 ): Project {
   const who = assertCanCreateProject(actor, input.clientId);
-  const name = checkedProjectName(input.name, who);
+  const name = checkedProjectName(input.name, input.clientId ?? null, who);
   const plannedMinutes = checkedPlannedMinutes(input.plannedMinutes);
   const rateCents = checkedRateCents(input.rateCents);
   if (input.clientId) assertClientExists(input.clientId, who);
@@ -231,7 +251,13 @@ export function updateProject(
 ): Project {
   const who = assertCan(actor, "project:update", { projectId: id });
   if (!activeProject(id, who)) throw new TrackError("That project doesn't exist.");
-  if (set.name !== undefined) set = { ...set, name: checkedProjectName(set.name, who, id) };
+  // The name must be free under the client the project ends up under (a move alone can make it clash).
+  const current = activeProject(id, who);
+  if (set.name !== undefined || set.clientId !== undefined) {
+    const client = set.clientId !== undefined ? set.clientId : (current?.clientId ?? null);
+    const checked = checkedProjectName(set.name ?? current?.name ?? "", client, who, id);
+    if (set.name !== undefined) set = { ...set, name: checked };
+  }
   if (set.clientId) assertClientExists(set.clientId, who);
   if (set.tags) set = { ...set, tags: normalizeTags(set.tags) };
   if (set.plannedMinutes !== undefined) set = { ...set, plannedMinutes: checkedPlannedMinutes(set.plannedMinutes) };
