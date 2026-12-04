@@ -109,11 +109,14 @@ export function AppSidebar({
   children,
   account,
   showMembers = false,
+  title = "track",
 }: {
   children?: ReactNode;
   account?: { email: string; name: string | null };
   /** The signed-in person may invite people, so the Members page is theirs. */
   showMembers?: boolean;
+  /** The name next to the logo (`TRACK_SIDEBAR_TITLE`). */
+  title?: string;
 }) {
   const pathname = usePathname();
   const nav = [...items, ...(showMembers ? [{ href: "/members", label: "Members", icon: UsersThreeIcon }] : [])];
@@ -122,7 +125,7 @@ export function AppSidebar({
       <SidebarHeader className="px-5 py-3 font-bold text-lg border-b h-14 flex justify-center">
         <div className="flex items-center gap-2">
           <Logo className="size-5 shrink-0 text-primary" />
-          track
+          {title}
         </div>
       </SidebarHeader>
       <SidebarContent>

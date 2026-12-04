@@ -1,5 +1,6 @@
 import { formatDuration } from "@track/core";
 import { formatDay } from "@track/core/pure";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
@@ -19,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart } from "@/components/week-charts";
 import { accountsEnabled } from "@/lib/auth-mode";
-import { getCapabilities, getProjectDetail, getRunningTimers } from "@/lib/data";
+import { getCapabilities, getProjectDetail, getProjects, getRunningTimers } from "@/lib/data";
 import { getProjectTeamView } from "@/lib/members";
 import { decodeParam } from "@/lib/params";
 import { requireSession } from "@/lib/session";
@@ -27,6 +28,13 @@ import { parsePeriodPage, parseProjectTab } from "@/lib/view-params";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
+  const { actor } = await requireSession();
+  const key = decodeParam((await params).key);
+  const project = key === null ? undefined : getProjects(actor).find((p) => p.key.toLowerCase() === key.toLowerCase());
+  return { title: project ? `${project.key} ${project.name}` : "Project" };
+}
 
 const DATE: Intl.DateTimeFormatOptions = {
   weekday: "short",

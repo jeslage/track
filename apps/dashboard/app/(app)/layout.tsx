@@ -1,4 +1,5 @@
 import { can, workdayHours } from "@track/core";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -13,9 +14,16 @@ import { ZoneCookie } from "@/components/zone-cookie";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { getClientChoices, getClientPalette, getMergeTargets, getTrackableProjects } from "@/lib/data";
 import { currentSession } from "@/lib/session";
+import { sidebarTitle } from "@/lib/sidebar-title";
 
 // The status bar reads the database, so never prerender the layout.
 export const dynamic = "force-dynamic";
+
+// The tab titles of the app's pages: "{page} | {sidebar title}". The bare pages (/login, ...) keep the root layout's static "track", so they stay prerenderable.
+export function generateMetadata(): Metadata {
+  const name = sidebarTitle();
+  return { title: { default: name, template: `%s | ${name}` } };
+}
 
 /** The app: sidebar, status bar and the editors every page shares. Not around /login and /device (see the root layout). */
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -34,6 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           >
             <SidebarProvider>
               <AppSidebar
+                title={sidebarTitle()}
                 account={session.email ? { email: session.email, name: session.name ?? null } : undefined}
                 showMembers={accountsEnabled() && can(session.actor, "member:invite")}
               >

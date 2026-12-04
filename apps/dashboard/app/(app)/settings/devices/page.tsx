@@ -1,5 +1,6 @@
 import { GlobeIcon, LaptopIcon } from "@phosphor-icons/react/dist/ssr";
 import { cookieOnlyHeaders } from "@track/auth";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
@@ -14,6 +15,8 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Devices" };
 
 /** A moment on the viewer's clock, e.g. "27 Nov 2026, 16:41". */
 const when = (zone: string, d: Date) =>

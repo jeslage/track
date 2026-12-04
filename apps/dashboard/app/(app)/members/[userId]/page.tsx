@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MemberAccess } from "@/components/member-access";
 import { PageHeader } from "@/components/page-header";
@@ -8,6 +9,13 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export async function generateMetadata({ params }: { params: Promise<{ userId: string }> }): Promise<Metadata> {
+  const { actor } = await requireSession();
+  const id = decodeParam((await params).userId);
+  const view = accountsEnabled() && id !== null ? getMemberAccessView(actor, id) : undefined;
+  return { title: view?.name ?? "Member" };
+}
 
 /** One person's access: their role on every client and project, edited together. For owners and admins. */
 export default async function Page({ params }: { params: Promise<{ userId: string }> }) {

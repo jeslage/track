@@ -1,5 +1,6 @@
 import { can } from "@track/core";
 import { mailEnabled } from "@track/mail";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MembersPanel } from "@/components/members-panel";
 import { PageHeader } from "@/components/page-header";
@@ -9,6 +10,8 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Members" };
 
 /** The team: who is in, invitations, roles. Only for those who may invite (admins and the owner). */
 export default async function Page() {

@@ -1,4 +1,5 @@
 import { ChartBarHorizontalIcon, FolderIcon, HashIcon, TagIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
@@ -18,6 +19,8 @@ import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Projects" };
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 

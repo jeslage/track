@@ -1,6 +1,7 @@
 import { CalendarBlankIcon, ChartBarHorizontalIcon, ClockIcon, FolderIcon } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
 import { formatDay } from "@track/core/pure";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrackedOfPlanned } from "@/components/budget-usage";
@@ -24,7 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DayChart, ProjectChart } from "@/components/week-charts";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { readColumnVisibility } from "@/lib/column-visibility";
-import { getCapabilities, getClientDetail, getReport, getRunningTimers } from "@/lib/data";
+import { getCapabilities, getClientDetail, getClientTree, getReport, getRunningTimers } from "@/lib/data";
 import { getClientTeamView } from "@/lib/members";
 import { decodeParam } from "@/lib/params";
 import { resolvePeriod } from "@/lib/period";
@@ -35,6 +36,18 @@ import { parseClientTab, parsePeriodPage, parseReportMonth } from "@/lib/view-pa
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { actor } = await requireSession();
+  const slug = decodeParam((await params).slug);
+  const client =
+    slug === null
+      ? undefined
+      : getClientTree(actor).find(
+          (c) => c.id !== null && (c.code?.toLowerCase() === slug.toLowerCase() || c.id === slug),
+        );
+  return { title: client?.name ?? "Client" };
+}
 
 const PROJECT_DEFAULT_SORT: Sort = { id: "project", dir: "asc" };
 

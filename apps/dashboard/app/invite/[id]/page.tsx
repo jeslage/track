@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { JoinFormCard } from "@/components/join-form";
 import { accountsEnabled } from "@/lib/auth-mode";
@@ -6,6 +7,8 @@ import { currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Join" };
 
 /** An invitation link. Bare, like /login: no sidebar. Anyone with the link may see which email it is for, nothing more. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {

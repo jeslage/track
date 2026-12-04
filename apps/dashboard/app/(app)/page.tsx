@@ -1,4 +1,5 @@
 import { formatDuration } from "@track/core";
+import type { Metadata } from "next";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { PeriodNav } from "@/components/period-nav";
@@ -12,6 +13,8 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const session = await requireSession();

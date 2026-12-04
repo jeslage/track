@@ -1,6 +1,7 @@
 import { organizationZone, userZone } from "@track/auth";
 import { can, getMeta, ZONE_META_KEY } from "@track/core";
 import { isZone } from "@track/core/pure";
+import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ZoneForm } from "@/components/zone-form";
 import { accountsEnabled } from "@/lib/auth-mode";
@@ -8,6 +9,8 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Preferences" };
 
 /** How times are shown: your own zone, and (for those who may) the zone the organization's reports are cut in. */
 export default async function Page() {

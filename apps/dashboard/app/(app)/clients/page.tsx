@@ -1,4 +1,5 @@
 import { FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AddClientButton, ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -14,6 +15,8 @@ import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Clients" };
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 

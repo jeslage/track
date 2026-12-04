@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 // Self-hosted by Next at build time; the preset's `--font-sans` in globals.css reads this variable.
 const instrumentSans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
-export const metadata: Metadata = { title: "track" };
+export const metadata: Metadata = { title: { default: "track", template: "%s | track" } };
 
 /**
  * Only the document, the theme and the toaster. The app's own chrome (sidebar, status bar, the editors) is the layout

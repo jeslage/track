@@ -1,4 +1,5 @@
 import { dayKey } from "@track/core/pure";
+import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ReportForm } from "@/components/report-form";
 import { parseReportSort, ReportView } from "@/components/report-view";
@@ -9,6 +10,8 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Reports" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const { actor, reportZone } = await requireSession();

@@ -1,5 +1,6 @@
 import { userCount } from "@track/auth";
 import { mailEnabled } from "@track/mail";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { accountsEnabled, authMode } from "@/lib/auth-mode";
@@ -8,6 +9,8 @@ import { currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   if (!accountsEnabled()) redirect("/"); // no accounts, no login page

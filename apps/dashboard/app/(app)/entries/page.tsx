@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { EntriesTimeline } from "@/components/entries-timeline";
 import { AddEntryButton } from "@/components/entry-actions";
 import { FilterForm } from "@/components/filter-form";
@@ -10,6 +11,8 @@ import { requireSession } from "@/lib/session";
 // Entries change at any time and the database must not be opened at build time.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+export const metadata: Metadata = { title: "Time entries" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const { actor, zone } = await requireSession();
