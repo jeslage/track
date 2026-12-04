@@ -38,12 +38,12 @@ export const findClient = (name: string, actor?: Actor): Client | undefined =>
     (c) => c.name.toLowerCase() === name.toLowerCase() || c.code?.toLowerCase() === name.toLowerCase(),
   );
 
-const CODE_PATTERN = /^[A-Z][A-Z0-9]{1,7}$/;
+const CODE_PATTERN = /^\p{L}[\p{L}\p{N}]{1,7}$/u;
 
 /** Normalizes a client code to upper case and checks it; returns an error message or undefined. */
 export function validateClientCode(code: string, exceptClientId?: string, actor?: Actor): string | undefined {
   const upper = code.trim().toUpperCase();
-  if (!CODE_PATTERN.test(upper)) return "Use 2-8 letters or digits, starting with a letter (e.g. MA).";
+  if (!CODE_PATTERN.test(upper)) return "Use 2-8 letters or digits, starting with a letter (e.g. MA or ÄB).";
   if (upper === internalPrefix()) return `'${upper}' is reserved for projects without a client.`;
   const clash = listClients(actor && orgWide(actor)).find((c) => c.code === upper && c.id !== exceptClientId);
   if (clash) return `'${upper}' is already used by ${clash.name}.`;
@@ -51,13 +51,13 @@ export function validateClientCode(code: string, exceptClientId?: string, actor?
 
 /** A free code derived from the name: the first two letters (MA for "Mayer"), longer or numbered on clashes. */
 export function suggestClientCode(name: string, actor?: Actor): string {
-  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "") || "CL";
+  const letters = name.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "") || "CL";
   const taken = new Set([internalPrefix(), ...listClients(actor && orgWide(actor)).map((c) => c.code)]);
   for (let len = 2; len <= Math.min(letters.length, 4); len++) {
     const candidate = letters.slice(0, len);
     if (CODE_PATTERN.test(candidate) && !taken.has(candidate)) return candidate;
   }
-  const base = /^[A-Z]/.test(letters) ? letters.slice(0, 2).padEnd(2, "X") : "C";
+  const base = /^\p{L}/u.test(letters) ? letters.slice(0, 2).padEnd(2, "X") : "C";
   for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
 }
 

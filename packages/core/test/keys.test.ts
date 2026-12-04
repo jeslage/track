@@ -19,6 +19,8 @@ test("projects get Jira-style keys that count per client", async () => {
   expect(validateClientCode("ma")).toContain("already used");
   expect(validateClientCode("x")).toContain("2-8");
   expect(validateClientCode("INT")).toContain("reserved");
+  expect(validateClientCode("tüv")).toBeUndefined(); // umlauts are letters
+  expect(suggestClientCode("Über Uns")).toBe("ÜB");
 
   const a = createProject({ name: "Site", clientId: mayer.id });
   const b = createProject({ name: "Shop", clientId: mayer.id });
