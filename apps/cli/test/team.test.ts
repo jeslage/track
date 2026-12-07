@@ -178,7 +178,7 @@ test("an owner and two invited people sign up, and each gets a device", async ()
   expect(await names(A)).toEqual([]); // nothing until they are assigned
   expect((await A("whoami", "--json")).json).toMatchObject({ loggedIn: true, role: "member" });
   expect((await A("whoami")).out).toContain("role: Member");
-});
+}, 30_000); // three sign-ups (password hashing) and three device logins: more than bun's 5 s on a slow CI runner
 
 test("a member can't create clients or projects from the terminal", async () => {
   const project = await A("project", "add", "Mine", "--no-link", "-y");
