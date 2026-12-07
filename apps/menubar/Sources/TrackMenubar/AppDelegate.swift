@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var tick: Timer?
   private let reminders = Reminders()
   private(set) var hotkey: Hotkey?
+  private var settingsWindow: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -47,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       MainActor.assumeIsolated { self?.updateLabel() }
     }
     updateLabel()
+    form.openSettings = { [weak self] in self?.showSettings() }
     hotkey = Hotkey { [weak self] in self?.togglePopover() }
     hotkey?.register()
     form.hotkeyLabel = hotkey?.registered == true ? Hotkey.label : nil
@@ -84,5 +86,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       NSApp.activate(ignoringOtherApps: true)  // so the text fields can take focus
       Task { await store.refresh() }
     }
+  }
+
+  /// The settings window, created on first use. The app has no dock icon, so it has to be activated to come forward.
+  func showSettings() {
+    popover.performClose(nil)
+    if settingsWindow == nil {
+      let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(login: form.login, hotkeyLabel: form.hotkeyLabel)))
+      window.title = "Track Settings"
+      window.styleMask = [.titled, .closable]
+      window.isReleasedWhenClosed = false
+      window.center()
+      settingsWindow = window
+    }
+    settingsWindow?.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
   }
 }

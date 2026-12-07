@@ -9,6 +9,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class MenuForm {
+  let login = LoginItem()
+  /// Opens the settings window (set by the app delegate).
+  var openSettings: (() -> Void)?
   /// The global shortcut, once it is registered (nil when another app owns it).
   var hotkeyLabel: String?
   var description = ""

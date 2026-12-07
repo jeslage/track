@@ -164,6 +164,7 @@ struct MenuView: View {
         Button("Open dashboard") { NSWorkspace.shared.open(url) }
       }
       Spacer()
+      Button("Settings…") { form.openSettings?() }.keyboardShortcut(",")
       Button("Quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
     }
     .buttonStyle(.link)
