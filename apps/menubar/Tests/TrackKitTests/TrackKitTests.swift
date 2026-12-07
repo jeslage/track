@@ -332,3 +332,29 @@ private func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60)
   nap.noteSleep(now: at(1), idleSeconds: 0)
   #expect(nap.observe(now: at(4), idleSeconds: 2, running: running) == nil)
 }
+
+// Translations (Resources/<lang>.lproj/Localizable.strings): the English text is the key, so a value must keep its
+// placeholders, and a missing language never breaks a string.
+private func placeholders(_ text: String) -> [String] {
+  let pattern = try! NSRegularExpression(pattern: "%(?:\\d+\\$)?0?\\d*(?:@|lld|d)")
+  let range = NSRange(text.startIndex..., in: text)
+  return pattern.matches(in: text, range: range).map { String(text[Range($0.range, in: text)!]) }.sorted()
+}
+
+@Test func germanStringsKeepTheirPlaceholders() throws {
+  let url = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("Resources/de.lproj/Localizable.strings")
+  let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
+  #expect(table.count > 40)
+  for (key, value) in table {
+    #expect(!value.isEmpty, "empty translation for \(key)")
+    #expect(placeholders(key) == placeholders(value), "placeholders differ in \(key)")
+  }
+}
+
+@Test func untranslatedStringsReadAsEnglish() {
+  // Under `swift test` the main bundle has no tables, which is the same as a language without a file.
+  #expect(tr("Synced %@", "5m ago") == "Synced 5m ago")
+  #expect(tr("%lldh %02lldm", 1, 5) == "1h 05m")
+}

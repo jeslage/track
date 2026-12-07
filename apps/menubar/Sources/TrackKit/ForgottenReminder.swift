@@ -19,11 +19,11 @@ public struct ForgottenReminder: Equatable, Sendable {
 
   /// "MA-1 Feedback" / "MA-1 Feedback: writing tests", the way the popover names a timer.
   public static func title(for running: RunningTimer) -> String {
-    "\(running.key) \(running.project) is still running"
+    tr("%@ %@ is still running", running.key, running.project)
   }
 
   public static func body(for running: RunningTimer, now: Date = Date()) -> String {
     let elapsed = Format.long(ms: Format.elapsedMs(since: running.startedAt, now: now))
-    return "Running for \(elapsed). Stop it and say when work really ended."
+    return tr("Running for %@. Stop it and say when work really ended.", elapsed)
   }
 }

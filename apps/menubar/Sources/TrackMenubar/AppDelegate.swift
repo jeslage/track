@@ -7,7 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let store = Store()
   let form = MenuForm()
   private(set) var statusItem: NSStatusItem!
-  private(set) var popover = NSPopover()
+  private(set) var panel: GlassPanel!
   private var tick: Timer?
   private let reminders = Reminders()
   private(set) var hotkey: Hotkey?
@@ -24,21 +24,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)  // no jitter while counting
     }
 
-    let content = NSHostingController(rootView: MenuView(store: store, form: form))
-    content.sizingOptions = [.preferredContentSize]
-    popover.contentViewController = content
-    popover.behavior = .transient  // closes when you click elsewhere
+    panel = GlassPanel(content: MenuView(store: store, form: form))
 
     reminders.onOpen = { [weak self] in
-      guard let self, !self.popover.isShown else { return }
+      guard let self, !self.panel.isVisible else { return }
       self.togglePopover()
     }
     reminders.onStop = { [weak self] at in
-      guard let self else { return "Track isn't running." }
-      let name = self.store.snapshot.running.map { "\($0.key) \($0.project)" } ?? "The timer"
+      guard let self else { return tr("Track isn't running.") }
+      let name = self.store.snapshot.running.map { "\($0.key) \($0.project)" } ?? tr("The timer")
       await self.store.stopTimer(at: at)
       if let message = self.store.message, message.isError { return message.text }
-      return "\(name) stopped" + (at.isEmpty ? "." : " at \(at).")
+      return at.isEmpty ? tr("%@ stopped.", name) : tr("%@ stopped at %@.", name, at)
     }
     // After a long break with a timer running, the popover opens by itself (without taking focus) and asks.
     idle = IdleWatcher(running: { [weak self] in self?.store.snapshot.running }) { [weak self] prompt in
@@ -87,8 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @objc func togglePopover() {
-    if popover.isShown {
-      popover.performClose(nil)
+    if panel.isVisible {
+      panel.close()
     } else {
       showPopover(activate: true)
     }
@@ -96,20 +93,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// `activate: false` shows it without taking the keyboard focus from the app you are working in.
   func showPopover(activate: Bool) {
-    guard !popover.isShown, let button = statusItem.button else { return }
+    guard !panel.isVisible, let button = statusItem.button else { return }
     form.search = ""
     form.focusTick += 1
-    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-    if activate { NSApp.activate(ignoringOtherApps: true) }  // so the text fields can take focus
+    panel.show(below: button, activate: activate)
     Task { await store.refresh() }
   }
 
   /// The settings window, created on first use. The app has no dock icon, so it has to be activated to come forward.
   func showSettings() {
-    popover.performClose(nil)
+    panel.close()
     if settingsWindow == nil {
       let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(login: form.login, hotkeyLabel: form.hotkeyLabel)))
-      window.title = "Track Settings"
+      window.title = tr("Track Settings")
       window.styleMask = [.titled, .closable]
       window.isReleasedWhenClosed = false
       window.center()

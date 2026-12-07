@@ -33,10 +33,10 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
       UNNotificationCategory(
         identifier: Self.category,
         actions: [
-          UNNotificationAction(identifier: Self.stopNow, title: "Stop now", options: []),
+          UNNotificationAction(identifier: Self.stopNow, title: tr("Stop now"), options: []),
           UNTextInputNotificationAction(
-            identifier: Self.stopAt, title: "Stop at…", options: [], textInputButtonTitle: "Stop",
-            textInputPlaceholder: "When did you stop? e.g. 17:30"),
+            identifier: Self.stopAt, title: tr("Stop at…"), options: [], textInputButtonTitle: tr("Stop"),
+            textInputPlaceholder: tr("When did you stop? e.g. 17:30")),
         ], intentIdentifiers: [], options: [])
     ])
   }

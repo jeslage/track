@@ -101,7 +101,7 @@ final class Store {
       _ = try await client.stop(at: Self.iso(prompt.awaySince))
       return try await client.start(project: running.key, description: running.description)
     }
-    if message == nil { message = Message(text: "Removed \(Format.long(ms: Int(prompt.duration * 1000))) of idle time.", isError: false) }
+    if message == nil { message = Message(text: tr("Removed %@ of idle time.", Format.long(ms: Int(prompt.duration * 1000))), isError: false) }
   }
 
   /// The CLI reads an ISO time exactly, unlike "HH:mm", which means a time on the day the timer started.
@@ -128,7 +128,7 @@ final class Store {
       let fresh = result.snapshot
       snapshot = StatusSnapshot(running: fresh.running, todayMs: fresh.todayMs, sync: fresh.sync, profile: snapshot.profile)
       message = result.stopped.flatMap { stopped in
-        stopped.discarded ? Message(text: "\(stopped.key) was too short to keep, discarded.", isError: false) : nil
+        stopped.discarded ? Message(text: tr("%@ was too short to keep, discarded.", stopped.key), isError: false) : nil
       }
       projects = (try? await client.projects().filter { !$0.archived }) ?? projects
     } catch {

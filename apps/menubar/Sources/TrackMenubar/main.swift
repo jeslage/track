@@ -1,6 +1,6 @@
 import AppKit
 
-// Plain AppKit entry point: an NSStatusItem with a popover. SwiftUI's MenuBarExtra didn't update its label or
+// Plain AppKit entry point: an NSStatusItem with a glass panel. SwiftUI's MenuBarExtra didn't update its label or
 // react to clicks reliably, and AppKit lets the item be checked from inside the process (see SelfTest.swift).
 MainActor.assumeIsolated {
   let app = NSApplication.shared

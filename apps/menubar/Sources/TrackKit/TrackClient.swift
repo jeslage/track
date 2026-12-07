@@ -9,10 +9,10 @@ public enum TrackClientError: LocalizedError, Equatable {
 
   public var errorDescription: String? {
     switch self {
-    case .notFound: return "track not found. Install it with `bun run install-bin` or set TRACK_BIN."
+    case .notFound: return tr("track not found. Install it with `bun run install-bin` or set TRACK_BIN.")
     case .cli(let message): return message
-    case .badOutput(let detail): return "Unexpected output from track: \(detail)"
-    case .timeout: return "track did not answer in time."
+    case .badOutput(let detail): return tr("Unexpected output from track: %@", detail)
+    case .timeout: return tr("track did not answer in time.")
     }
   }
 }

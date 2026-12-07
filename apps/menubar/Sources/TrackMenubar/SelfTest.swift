@@ -21,15 +21,15 @@ enum SelfTest {
         delegate.statusItem.button?.performClick(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
           MainActor.assumeIsolated {
-            lines.append("popoverShownAfterClick: \(delegate.popover.isShown)")
-            lines.append("popoverSize: \(delegate.popover.contentViewController?.view.fittingSize ?? .zero)")
+            lines.append("popoverShownAfterClick: \(delegate.panel.isVisible)")
+            lines.append("popoverSize: \(delegate.panel.contentSize)")
             // The global shortcut toggles it: the handler is exercised with the event the system would send.
             delegate.hotkey?.simulatePress()
           }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
           MainActor.assumeIsolated {
-            lines.append("popoverShownAfterHotkey (expect false, it toggles): \(delegate.popover.isShown)")
+            lines.append("popoverShownAfterHotkey (expect false, it toggles): \(delegate.panel.isVisible)")
             try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
             NSApp.terminate(nil)
           }

@@ -45,9 +45,9 @@ struct MenuView: View {
       Divider()
       profileLine
       HStack(alignment: .firstTextBaseline) {
-        syncLine
+        Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
         Spacer(minLength: 8)
-        hotkeyHint
+        syncLine
       }
       footer
     }
@@ -59,37 +59,69 @@ struct MenuView: View {
   @ViewBuilder private var header: some View {
     if let running = store.snapshot.running {
       VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 8) {
-          KeyChip(key: running.key, hex: running.client?.color, width: KeyChip.width(for: [running.key]))
-          VStack(alignment: .leading, spacing: 1) {
-            Text(running.project).font(.headline).lineLimit(1)
+        HStack(alignment: .center, spacing: 8) {
+          VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+              KeyChip(key: running.key, hex: running.client?.color, width: KeyChip.width(for: [running.key]))
+              Text(running.project).font(.headline).lineLimit(1)
+            }
             if let client = running.client {
               Text(client.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
           }
-          Spacer()
+          Spacer(minLength: 8)
           TimelineView(.periodic(from: .now, by: 1)) { context in
             Text(Format.clock(ms: Format.elapsedMs(since: running.startedAt, now: context.date)))
-              .font(.system(.title3, design: .rounded).monospacedDigit())
+              .font(.system(.title, design: .rounded).monospacedDigit())
           }
+          if !(running.forgotten || form.askingStopTime) { stopButton }
         }
         if let text = running.description, !text.isEmpty {
           Text(text).font(.callout).foregroundStyle(.secondary)
         }
         let needsStopTime = running.forgotten || form.askingStopTime
-        HStack {
-          Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
-          Spacer()
-          if !needsStopTime { Button("Stop") { stop() }.disabled(store.busy) }
-        }
         if needsStopTime { stopTimeControls(running) }
       }
     } else {
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 3) {
         Label("Not tracking", systemImage: "circle").font(.headline)
-        Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
+        Text("Pick a project to start").font(.caption).foregroundStyle(.secondary)
       }
     }
+  }
+
+  /// A search-field look on a plain TextField (magnifier, clear button, capsule), so the key handling stays in SwiftUI.
+  private var searchField: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+      TextField("Search projects (key, name or client)", text: form.binding(\.search))
+        .textFieldStyle(.plain)
+        .focused($searchFocused)
+      if !form.search.isEmpty {
+        Button { form.search = "" } label: {
+          Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Clear search")
+      }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .background(.quaternary.opacity(0.6), in: Capsule())
+    .overlay(Capsule().strokeBorder(searchFocused ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1.5))
+  }
+
+  /// A round, icon-only stop button (glass on macOS 26+).
+  private var stopButton: some View {
+    Button { stop() } label: {
+      Image(systemName: "stop.fill").font(.system(size: 16)).frame(width: 20, height: 20)
+    }
+    .buttonBorderShape(.circle)
+    .modifier(GlassButtonStyle())
+    .controlSize(.large)
+    .help("Stop")
+    .accessibilityLabel("Stop timer")
+    .disabled(store.busy)
   }
 
   /// After a long break with the timer running: keep it, end it where the break began, or cut the break out.
@@ -138,9 +170,9 @@ struct MenuView: View {
 
   private var projectList: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text(store.snapshot.running == nil ? "Start" : "Switch to").font(.caption).foregroundStyle(.secondary)
+      Text(store.snapshot.running == nil ? LocalizedStringKey("Start") : LocalizedStringKey("Switch to")).font(.caption).foregroundStyle(.secondary)
       if available.isEmpty {
-        Text(store.projects.isEmpty ? "No projects yet. Create one with `track project add`." : "No other projects.")
+        Text(store.projects.isEmpty ? LocalizedStringKey("No projects yet. Create one with `track project add`.") : LocalizedStringKey("No other projects."))
           .font(.callout).foregroundStyle(.secondary)
       } else {
         let searchable = available.count > Self.searchThreshold
@@ -148,9 +180,7 @@ struct MenuView: View {
         // While searching, the first match is the one Return picks, unless the arrow keys or the pointer chose another.
         let highlighted = form.hoveredKey ?? (form.search.isEmpty ? nil : matches.first?.key)
         if searchable {
-          TextField("Search projects (key, name or client)", text: form.binding(\.search))
-            .textFieldStyle(.roundedBorder)
-            .focused($searchFocused)
+          searchField
             .onSubmit { if let project = target(in: matches) { begin(project) } }
             .onKeyPress(.downArrow) { move(in: matches, by: 1) }
             .onKeyPress(.upArrow) { move(in: matches, by: -1) }
@@ -190,6 +220,9 @@ struct MenuView: View {
               }
             }
             .frame(maxHeight: 220)
+            // The rows pad their content by 6 so the hover fill has room; widening the list by the same amount
+            // puts the keys and client names back in line with the search field and the dividers.
+            .padding(.horizontal, -ProjectRow.inset)
             .onChange(of: highlighted) { if let key = highlighted { proxy.scrollTo(key) } }
           }
         }
@@ -224,12 +257,6 @@ struct MenuView: View {
   }
 
   /// The global shortcut, on the right of the sync line.
-  @ViewBuilder private var hotkeyHint: some View {
-    if let label = form.hotkeyLabel {
-      Text("Open with \(label)").font(.caption).foregroundStyle(.tertiary).lineLimit(1)
-    }
-  }
-
   /// Changes waiting, or when it last synced. Quiet when sync isn't set up; a revoked login has its own warning above.
   @ViewBuilder private var syncLine: some View {
     let state = store.syncState
@@ -244,17 +271,33 @@ struct MenuView: View {
   }
 
   private var footer: some View {
-    HStack {
+    HStack(spacing: 0) {
       if let address = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? store.snapshot.server,
         let url = URL(string: address)
       {
-        Button("Open dashboard") { NSWorkspace.shared.open(url) }
+        footerButton("Open dashboard", id: "dashboard") { NSWorkspace.shared.open(url) }
       }
       Spacer()
-      Button("Settings…") { form.openSettings?() }.keyboardShortcut(",")
-      Button("Quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+      footerButton("Settings…", id: "settings") { form.openSettings?() }.keyboardShortcut(",")
+      footerButton("Quit", id: "quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
     }
-    .buttonStyle(.link)
+    // Same trick as the project list: the hover fill needs room, so widen by it to keep the text on the margin.
+    .padding(.horizontal, -ProjectRow.inset)
+  }
+
+  /// A quiet text button with the project list's grey hover.
+  private func footerButton(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .font(.callout)
+        .foregroundStyle(.primary)
+        .padding(.vertical, 3)
+        .padding(.horizontal, ProjectRow.inset)
+        .background(form.hoveredAction == id ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { form.hoverAction(id, $0) }
   }
 
   private func begin(_ project: ProjectInfo) {
@@ -287,6 +330,9 @@ private struct ProjectRow: View {
   let hovering: Bool
   let onHover: (Bool) -> Void
 
+  /// Space between the hover fill's edge and the row's content.
+  static let inset: CGFloat = 6
+
   var body: some View {
     HStack(spacing: 8) {
       KeyChip(key: project.key, hex: project.client?.color, width: keyWidth)
@@ -306,7 +352,7 @@ private struct ProjectRow: View {
         .frame(width: 90, alignment: .trailing)
     }
     .padding(.vertical, 4)
-    .padding(.horizontal, 6)
+    .padding(.horizontal, Self.inset)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5))
     .contentShape(Rectangle())
@@ -340,5 +386,16 @@ private struct KeyChip: View {
       .frame(width: width)
       .padding(.vertical, 3)
       .background(Color(nsColor: base).opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+  }
+}
+
+/// The system's glass button on macOS 26 and later, the bordered one before.
+private struct GlassButtonStyle: ViewModifier {
+  func body(content: Content) -> some View {
+    if #available(macOS 26, *) {
+      content.buttonStyle(.glass)
+    } else {
+      content.buttonStyle(.bordered)
+    }
   }
 }
