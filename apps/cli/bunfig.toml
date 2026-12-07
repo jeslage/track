@@ -1,0 +1,3 @@
+[test]
+# Most CLI tests spawn the binary and some start a server or hash passwords: more than bun's 5 s on a slow CI runner.
+timeout = 30000
