@@ -44,6 +44,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
+      pull-requests: read # the secret scan in ci.yml asks for it, and a called workflow can't have more than its caller
 
   image:
     name: Build and publish the image
