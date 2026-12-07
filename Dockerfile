@@ -1,6 +1,6 @@
 # The track server image: the dashboard (Next.js on Bun, so it can use bun:sqlite) which also serves the sync API.
 # `bun /app/packages/server/src/serve.ts` as the command runs the API alone (used by docker-compose.token.yml).
-FROM oven/bun:1.3 AS base
+FROM oven/bun:1.4 AS base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 
