@@ -195,3 +195,34 @@ let statusSynced = """
   #expect(Format.ago(since: t, now: t.addingTimeInterval(2 * 86_400)) == "2d ago")
   #expect(Format.ago(since: t, now: t.addingTimeInterval(-60)) == "just now")  // a clock a bit off never says "-1m ago"
 }
+
+private func timer(startedAt: Date, forgotten: Bool) -> RunningTimer {
+  RunningTimer(key: "MA-1", project: "Feedback", description: nil, startedAt: startedAt, elapsedMs: 0, forgotten: forgotten, client: nil)
+}
+
+@Test func remindsOncePerForgottenTimer() {
+  var reminder = ForgottenReminder()
+  let first = Date(timeIntervalSince1970: 1_000)
+  let second = Date(timeIntervalSince1970: 2_000)
+  let results = [
+    reminder.shouldRemind(for: nil),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: false)),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: true)),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: true)),
+    // a different timer that is forgotten too is a new reminder
+    reminder.shouldRemind(for: timer(startedAt: second, forgotten: true)),
+  ]
+  #expect(results == [false, false, true, false, true])
+  // a restored state (app relaunch) doesn't repeat it
+  var restored = ForgottenReminder(lastNotified: reminder.lastNotified)
+  let again = restored.shouldRemind(for: timer(startedAt: second, forgotten: true))
+  #expect(!again)
+}
+
+@Test func reminderTextNamesTheTimer() {
+  let start = Date(timeIntervalSince1970: 0)
+  let running = timer(startedAt: start, forgotten: true)
+  #expect(ForgottenReminder.title(for: running) == "MA-1 Feedback is still running")
+  #expect(ForgottenReminder.body(for: running, now: Date(timeIntervalSince1970: 12 * 3600 + 300)).contains("12h 05m"))
+}
+

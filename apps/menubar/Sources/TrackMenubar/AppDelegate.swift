@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private(set) var statusItem: NSStatusItem!
   private(set) var popover = NSPopover()
   private var tick: Timer?
+  private let reminders = Reminders()
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -25,7 +26,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     popover.contentViewController = content
     popover.behavior = .transient  // closes when you click elsewhere
 
-    store.onUpdate = { [weak self] in self?.updateLabel() }
+    reminders.onOpen = { [weak self] in
+      guard let self, !self.popover.isShown else { return }
+      self.togglePopover()
+    }
+    reminders.onStop = { [weak self] at in
+      guard let self else { return "Track isn't running." }
+      let name = self.store.snapshot.running.map { "\($0.key) \($0.project)" } ?? "The timer"
+      await self.store.stopTimer(at: at)
+      if let message = self.store.message, message.isError { return message.text }
+      return "\(name) stopped" + (at.isEmpty ? "." : " at \(at).")
+    }
+    store.onUpdate = { [weak self] in
+      self?.updateLabel()
+      self?.reminders.check(self?.store.snapshot.running)
+    }
     // The label counts seconds; ticking is local (no process is spawned for it).
     tick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.updateLabel() }
