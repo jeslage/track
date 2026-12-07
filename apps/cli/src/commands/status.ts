@@ -12,7 +12,17 @@ import { defineCommand } from "citty";
 import pc from "picocolors";
 import { clientDot, paintClient } from "../lib/color";
 import { activeProfile } from "../lib/profiles";
+import { readLink } from "../lib/server-link";
 import { ago } from "../lib/sync";
+
+/** The dashboard this device is logged into (the server's address), null when only local. */
+function serverUrl(): string | null {
+  try {
+    return readLink()?.url ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export default defineCommand({
   meta: { name: "status", description: "What is being tracked right now, plus today's total" },
@@ -27,7 +37,7 @@ export default defineCommand({
     const total = snapshot.todayMs;
 
     if (args.json) {
-      console.log(JSON.stringify({ ...snapshot, profile: activeProfile() }));
+      console.log(JSON.stringify({ ...snapshot, profile: activeProfile(), server: serverUrl() }));
     } else if (args.short) {
       if (running)
         console.log(

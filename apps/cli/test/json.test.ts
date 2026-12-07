@@ -56,6 +56,7 @@ test("status --json always has running (null when idle) and todayMs", async () =
     todayMs: 0,
     sync: { linked: false, lastSyncedAt: null, pending: 0, authFailed: false, mode: "online" },
     profile: null,
+    server: null,
   });
 });
 

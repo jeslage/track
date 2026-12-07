@@ -71,8 +71,11 @@ public struct StatusSnapshot: Codable, Equatable, Sendable {
   public let sync: SyncInfo?
   /// The CLI profile in use (`track profile`); nil for the default one and for CLIs that predate profiles.
   public let profile: String?
+  /// The server (and its dashboard) this device is logged into; nil when only local and for older CLIs.
+  public let server: String?
 
-  public init(running: RunningTimer?, todayMs: Int, sync: SyncInfo? = nil, profile: String? = nil) {
+  public init(running: RunningTimer?, todayMs: Int, sync: SyncInfo? = nil, profile: String? = nil, server: String? = nil) {
+    self.server = server
     self.running = running
     self.todayMs = todayMs
     self.sync = sync

@@ -147,9 +147,10 @@ struct MenuView: View {
 
   private var footer: some View {
     HStack {
-      Button("Open dashboard") {
-        let url = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? "http://localhost:3000"
-        if let url = URL(string: url) { NSWorkspace.shared.open(url) }
+      if let address = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? store.snapshot.server,
+        let url = URL(string: address)
+      {
+        Button("Open dashboard") { NSWorkspace.shared.open(url) }
       }
       Spacer()
       Button("Quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
