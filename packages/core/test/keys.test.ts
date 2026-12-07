@@ -17,7 +17,7 @@ test("projects get Jira-style keys that count per client", async () => {
   expect([mayer.code, acme.code]).toEqual(["MA", "AC"]);
   expect(suggestClientCode("Mayer Brothers")).toBe("MAY"); // MA is taken
   expect(validateClientCode("ma")).toContain("already used");
-  expect(validateClientCode("x")).toContain("2-8");
+  expect(validateClientCode("x")).toContain("2-3");
   expect(validateClientCode("INT")).toContain("reserved");
   expect(validateClientCode("tüv")).toBeUndefined(); // umlauts are letters
   expect(suggestClientCode("Über Uns")).toBe("ÜB");

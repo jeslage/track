@@ -136,7 +136,7 @@ export const idInput = entryIdInput;
 const clientCode = z
   .string()
   .trim()
-  .regex(/^$|^\p{L}[\p{L}\p{N}]{1,7}$/u, "Use 2-8 letters or digits, starting with a letter");
+  .regex(/^$|^\p{L}[\p{L}\p{N}]{1,2}$/u, "Use 2-3 letters or digits, starting with a letter");
 
 /** An hourly rate as typed; the shape is core's grammar. Empty = none. */
 const rateField = z
@@ -321,7 +321,9 @@ export const zoneInput = z.object({
 export type ZoneInput = z.infer<typeof zoneInput>;
 
 // Color theme (Settings > Preferences).
-export const themeInput = z.object({ theme: z.string().refine(isTheme, "Choose a theme from the list") });
+export const themeInput = z.object({
+  theme: z.string().refine(isTheme, "Choose a theme from the list"),
+});
 export type ThemeInput = z.infer<typeof themeInput>;
 
 // Forgot and reset password (mail).
