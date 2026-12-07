@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,8 @@ const core = await import("@track/core");
 // the local user. Running every action test that way proves each action, and every core call nested inside one,
 // passes the actor on.
 core.requireExplicitActors();
+// Strict mode is process-wide and bun runs every test file in one process, so give it back for the files after this one.
+afterAll(() => core.requireExplicitActors(false));
 
 // Who is signed in is decided by lib/session.ts (cookies, the auth database); here a test says who it is. It starts as
 // the local user, which is what a dashboard without accounts always is.

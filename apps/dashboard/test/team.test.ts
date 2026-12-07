@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,8 @@ mock.module("@/lib/auth-mode", () => ({ accountsEnabled: () => true }));
 
 const core = await import("@track/core");
 core.requireExplicitActors();
+// Strict mode is process-wide and bun runs every test file in one process, so give it back for the files after this one.
+afterAll(() => core.requireExplicitActors(false));
 type Actor = import("@track/core").Actor;
 const signedIn: { session: { actor: Actor; email: string | null; token: string | null } | null } = { session: null };
 mock.module("@/lib/session", () => ({

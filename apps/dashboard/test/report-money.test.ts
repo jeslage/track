@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { beforeAll, expect, mock, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 mock.module("server-only", () => ({}));
 
 const core = await import("@track/core");
+beforeAll(() => core.requireExplicitActors(false)); // another test file may have switched strict mode on
 const { getReport } = await import("@/lib/data");
 const ZONE = "Europe/Berlin"; // every date below is mid-month, so the zone can't move an entry between months
 
