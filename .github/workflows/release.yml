@@ -58,7 +58,7 @@ jobs:
       attestations: write # build provenance
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: docker/setup-qemu-action@v3
@@ -106,7 +106,7 @@ jobs:
     permissions:
       contents: write # upload to the release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
       - uses: oven-sh/setup-bun@v2
