@@ -16,6 +16,7 @@ struct MenuView: View {
           .font(.callout).foregroundStyle(.secondary)
       } else {
         header
+        if let prompt = store.idlePrompt { idleQuestion(prompt) }
         if store.syncState == .loginRevoked {
           // Syncing has stopped and nothing else will say so: the CLI's background sync is silent.
           Label(Format.sync(.loginRevoked) ?? "", systemImage: "exclamationmark.triangle.fill")
@@ -77,6 +78,28 @@ struct MenuView: View {
         Text("Today \(Format.long(ms: store.snapshot.todayMs))").font(.caption).foregroundStyle(.secondary)
       }
     }
+  }
+
+  /// After a long break with the timer running: keep it, end it where the break began, or cut the break out.
+  private func idleQuestion(_ prompt: IdlePrompt) -> some View {
+    let since = prompt.awaySince.formatted(date: .omitted, time: .shortened)
+    let away = Format.long(ms: Int(prompt.duration * 1000))
+    return VStack(alignment: .leading, spacing: 6) {
+      Label("You were away for \(away)", systemImage: "moon.zzz.fill").font(.callout.weight(.medium))
+      Text("No activity since \(since), and the timer kept running.")
+        .font(.caption).foregroundStyle(.secondary)
+      HStack {
+        Button("Keep") { store.keepIdleTime() }
+        Spacer()
+        Button("Stop at \(since)") { Task { await store.stopAtIdleStart(prompt) } }
+        Button("Remove \(away)") { Task { await store.discardIdleTime(prompt) } }
+          .keyboardShortcut(.defaultAction)
+      }
+      .controlSize(.small)
+      .disabled(store.busy)
+    }
+    .padding(8)
+    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
   }
 
   /// A forgotten timer asks when work really ended before stopping.

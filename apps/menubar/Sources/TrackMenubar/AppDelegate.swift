@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var tick: Timer?
   private let reminders = Reminders()
   private(set) var hotkey: Hotkey?
+  private var idle: IdleWatcher?
   private var settingsWindow: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -39,6 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if let message = self.store.message, message.isError { return message.text }
       return "\(name) stopped" + (at.isEmpty ? "." : " at \(at).")
     }
+    // After a long break with a timer running, the popover opens by itself (without taking focus) and asks.
+    idle = IdleWatcher(running: { [weak self] in self?.store.snapshot.running }) { [weak self] prompt in
+      guard let self else { return }
+      self.store.askAboutIdle(prompt)
+      self.showPopover(activate: false)
+    }
+    idle?.start()
     store.onUpdate = { [weak self] in
       self?.updateLabel()
       self?.reminders.check(self?.store.snapshot.running)
@@ -81,11 +89,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   @objc func togglePopover() {
     if popover.isShown {
       popover.performClose(nil)
-    } else if let button = statusItem.button {
-      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-      NSApp.activate(ignoringOtherApps: true)  // so the text fields can take focus
-      Task { await store.refresh() }
+    } else {
+      showPopover(activate: true)
     }
+  }
+
+  /// `activate: false` shows it without taking the keyboard focus from the app you are working in.
+  func showPopover(activate: Bool) {
+    guard !popover.isShown, let button = statusItem.button else { return }
+    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    if activate { NSApp.activate(ignoringOtherApps: true) }  // so the text fields can take focus
+    Task { await store.refresh() }
   }
 
   /// The settings window, created on first use. The app has no dock icon, so it has to be activated to come forward.

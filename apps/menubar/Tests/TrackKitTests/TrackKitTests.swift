@@ -226,3 +226,75 @@ private func timer(startedAt: Date, forgotten: Bool) -> RunningTimer {
   #expect(ForgottenReminder.body(for: running, now: Date(timeIntervalSince1970: 12 * 3600 + 300)).contains("12h 05m"))
 }
 
+// Idle detection ----------------------------------------------------------------------------------------------
+
+private let t0 = Date(timeIntervalSince1970: 1_000_000)
+private func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
+
+@Test func idleThresholdComesFromTheEnvironment() {
+  #expect(IdleMonitor.threshold(environment: [:]) == 600)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "5"]) == 300)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "0"]) == 0)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "soon"]) == 600)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "-3"]) == 600)
+}
+
+@Test func asksAboutALongBreakOnceTheyAreBack() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // working, then no input from minute 0 on
+  let polls = [
+    monitor.observe(now: at(0), idleSeconds: 2, running: running),
+    monitor.observe(now: at(11), idleSeconds: 11 * 60, running: running),  // away since minute 0
+    monitor.observe(now: at(25), idleSeconds: 25 * 60, running: running),
+  ]
+  #expect(polls.allSatisfy { $0 == nil })
+  // back at minute 30, a second after the first input
+  let prompt = monitor.observe(now: at(30), idleSeconds: 1, running: running)
+  #expect(prompt?.awaySince == at(0).addingTimeInterval(0))
+  #expect(prompt?.returnedAt == at(30).addingTimeInterval(-1))
+  #expect(prompt?.timerStartedAt == running.startedAt)
+  // asked once only
+  #expect(monitor.observe(now: at(31), idleSeconds: 1, running: running) == nil)
+}
+
+@Test func shortBreaksAndOtherTimersAreLeftAlone() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // 5 minutes without input never reaches the threshold
+  #expect(monitor.observe(now: at(5), idleSeconds: 300, running: running) == nil)
+  #expect(monitor.observe(now: at(6), idleSeconds: 1, running: running) == nil)
+  // away while no timer runs, then one is started: nothing to ask
+  #expect(monitor.observe(now: at(20), idleSeconds: 1200, running: nil) == nil)
+  #expect(monitor.observe(now: at(21), idleSeconds: 1, running: running) == nil)
+  // a timer that started during the break (CLI, another device) has no idle time in it
+  #expect(monitor.observe(now: at(50), idleSeconds: 1200, running: running) == nil)
+  #expect(monitor.observe(now: at(60), idleSeconds: 1, running: timer(startedAt: at(55), forgotten: false)) == nil)
+}
+
+@Test func aForgottenTimerAsksItsOwnQuestionAndIdleDetectionCanBeOff() {
+  var monitor = IdleMonitor(threshold: 600)
+  let forgotten = timer(startedAt: at(-900), forgotten: true)
+  #expect(monitor.observe(now: at(20), idleSeconds: 1200, running: forgotten) == nil)
+  #expect(monitor.observe(now: at(21), idleSeconds: 1, running: forgotten) == nil)
+
+  var off = IdleMonitor(threshold: 0)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  #expect(off.observe(now: at(20), idleSeconds: 1200, running: running) == nil)
+  #expect(off.observe(now: at(21), idleSeconds: 1, running: running) == nil)
+}
+
+@Test func sleepCountsAsABreakFromTheLastInput() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // typing until minute 0, lid closed at minute 1; the poll timer doesn't run while asleep
+  monitor.noteSleep(now: at(1), idleSeconds: 60)
+  // awake again at minute 90, input resets the counter
+  let prompt = monitor.observe(now: at(90), idleSeconds: 3, running: running)
+  #expect(prompt?.awaySince == at(0))
+  #expect((prompt?.duration ?? 0) > 80 * 60)
+  // a short nap isn't asked about
+  var nap = IdleMonitor(threshold: 600)
+  nap.noteSleep(now: at(1), idleSeconds: 0)
+  #expect(nap.observe(now: at(4), idleSeconds: 2, running: running) == nil)
+}
