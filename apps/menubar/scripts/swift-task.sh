@@ -1,8 +1,9 @@
 #!/bin/sh
-# Runs `swift <args>` in apps/menubar, or skips quietly where Swift isn't installed (so `bun run test` works anywhere).
+# Runs `swift <args>` in apps/menubar, or skips quietly where Swift isn't installed or this isn't macOS (so `bun run test`
+# works anywhere: the app uses AppKit and Apple's Dispatch file-system sources, which a Linux toolchain doesn't have).
 cd "$(dirname "$0")/.." || exit 1
-if ! command -v swift >/dev/null 2>&1; then
-  echo "swift not found, skipping menubar: swift $*"
+if [ "$(uname -s)" != "Darwin" ] || ! command -v swift >/dev/null 2>&1; then
+  echo "not macOS or swift not found, skipping menubar: swift $*"
   exit 0
 fi
 
