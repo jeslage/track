@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private(set) var popover = NSPopover()
   private var tick: Timer?
   private let reminders = Reminders()
+  private(set) var hotkey: Hotkey?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -46,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       MainActor.assumeIsolated { self?.updateLabel() }
     }
     updateLabel()
+    hotkey = Hotkey { [weak self] in self?.togglePopover() }
+    hotkey?.register()
+    form.hotkeyLabel = hotkey?.registered == true ? Hotkey.label : nil
     store.start()
     SelfTest.runIfRequested(self)
   }

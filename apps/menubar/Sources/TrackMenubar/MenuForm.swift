@@ -9,6 +9,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class MenuForm {
+  /// The global shortcut, once it is registered (nil when another app owns it).
+  var hotkeyLabel: String?
   var description = ""
   /// Set while the person is asked when work really ended (a forgotten timer).
   var askingStopTime = false

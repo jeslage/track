@@ -33,7 +33,11 @@ struct MenuView: View {
       }
       Divider()
       profileLine
-      syncLine
+      HStack(alignment: .firstTextBaseline) {
+        syncLine
+        Spacer(minLength: 8)
+        hotkeyHint
+      }
       footer
     }
     .padding(14)
@@ -129,6 +133,13 @@ struct MenuView: View {
   @ViewBuilder private var profileLine: some View {
     if let profile = store.profile {
       Label("Profile \(profile)", systemImage: "person.2").font(.caption).foregroundStyle(.secondary)
+    }
+  }
+
+  /// The global shortcut, on the right of the sync line.
+  @ViewBuilder private var hotkeyHint: some View {
+    if let label = form.hotkeyLabel {
+      Text("Open with \(label)").font(.caption).foregroundStyle(.tertiary).lineLimit(1)
     }
   }
 
