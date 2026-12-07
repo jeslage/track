@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { CommandMenuTrigger } from "@/components/command-menu";
 import { PingDot } from "@/components/ping-dot";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -46,8 +46,8 @@ export function PageHeader({
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto">
-        <ThemeToggle />
+      <div className="ml-auto flex items-center gap-2">
+        <CommandMenuTrigger />
       </div>
     </header>
   );

@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
 import { Notes } from "@/components/notes";
+import { PageCommands } from "@/components/page-commands";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -160,6 +161,7 @@ export default async function Page({
 
   return (
     <>
+      {c.id && <PageCommands page={{ kind: "client", client: { ...c, id: c.id } }} />}
       <PageHeader title={c.name} parents={[{ label: "Clients", href: "/clients" }]} />
 
       <div className="space-y-6 p-6">

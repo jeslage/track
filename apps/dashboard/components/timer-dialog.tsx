@@ -33,14 +33,21 @@ export function TimerDialog({
   fixed,
   trigger,
   forgotten,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   mode: "start" | "switch";
   projects?: TrackableProject[];
   fixed?: { key: string; label: string };
-  trigger: ReactElement;
+  /** Left out when `open` is controlled (the command menu opens it). */
+  trigger?: ReactElement;
   forgotten?: { label: string };
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [inner, setInner] = useState(false);
+  const open = controlledOpen ?? inner;
+  const setOpen = onOpenChange ?? setInner;
   const [pending, startTransition] = useTransition();
   const form = useForm<SwitchTimerInput>({
     resolver: zodResolver(switchTimerInput),
@@ -68,7 +75,7 @@ export function TimerDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{mode === "start" ? "Start timer" : "Switch timer"}</DialogTitle>

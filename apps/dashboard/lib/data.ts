@@ -689,3 +689,27 @@ export type MergeTarget = { id: string; key: string; name: string };
 /** Every project (archived too) a project can be merged into. */
 export const getMergeTargets = (actor: Actor): MergeTarget[] =>
   listProjects(true, actor).map((p) => ({ id: p.id, key: projectKey(p), name: p.name }));
+
+export type SearchIndex = {
+  clients: { slug: string; name: string; code: string | null; color: string | null }[];
+  projects: { key: string; name: string; client: string | null; color: string | null; archived: boolean }[];
+};
+
+/** Everything the command menu can jump to: the clients and projects (archived too) the person may see. */
+export function getSearchIndex(actor: Actor): SearchIndex {
+  return {
+    clients: listClients(actor).map((c) => ({
+      slug: clientSlug(c) ?? c.id,
+      name: c.name,
+      code: c.code,
+      color: clientColorHex(c.color) ?? null,
+    })),
+    projects: listProjects(true, actor).map((p) => ({
+      key: projectKey(p),
+      name: p.name,
+      client: p.client?.name ?? null,
+      color: clientColorHex(p.client?.color) ?? null,
+      archived: Boolean(p.archived),
+    })),
+  };
+}
