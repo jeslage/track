@@ -97,6 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// `activate: false` shows it without taking the keyboard focus from the app you are working in.
   func showPopover(activate: Bool) {
     guard !popover.isShown, let button = statusItem.button else { return }
+    form.search = ""
+    form.focusTick += 1
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     if activate { NSApp.activate(ignoringOtherApps: true) }  // so the text fields can take focus
     Task { await store.refresh() }

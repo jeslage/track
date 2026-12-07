@@ -6,6 +6,16 @@ struct MenuView: View {
   let store: Store
   /// The form's text and flags (see MenuForm: `@State` can't be used without Xcode).
   let form: MenuForm
+  @FocusState private var searchFocused: Bool
+  /// Below this many projects the list is short enough to scan, so there is no search field.
+  private static let searchThreshold = 6
+  /// ⌘1 to ⌘9 pick the first nine rows and ⌘0 the tenth; while nothing is typed those are the most recently tracked.
+  private static let shortcuts = 10
+
+  /// The digit for a row: 1 to 9, then 0 for the tenth; nil beyond that.
+  private static func shortcutDigit(at index: Int) -> Int? {
+    index < shortcuts ? (index + 1) % 10 : nil
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -50,10 +60,12 @@ struct MenuView: View {
     if let running = store.snapshot.running {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
-          Image(nsImage: dotImage(hex: running.client?.color, size: 12))
+          KeyChip(key: running.key, hex: running.client?.color, width: KeyChip.width(for: [running.key]))
           VStack(alignment: .leading, spacing: 1) {
-            Text("\(running.key) \(running.project)").font(.headline)
-            if let client = running.client { Text(client.name).font(.caption).foregroundStyle(.secondary) }
+            Text(running.project).font(.headline).lineLimit(1)
+            if let client = running.client {
+              Text(client.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
           }
           Spacer()
           TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -119,37 +131,89 @@ struct MenuView: View {
     .disabled(store.busy)
   }
 
+  /// Projects to pick from: the one already running is the header, so it isn't offered again.
+  private var available: [ProjectInfo] {
+    store.projects.filter { $0.key != store.snapshot.running?.key }
+  }
+
   private var projectList: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(store.snapshot.running == nil ? "Start" : "Switch to").font(.caption).foregroundStyle(.secondary)
-      TextField("What are you working on? (optional)", text: form.binding(\.description))
-        .textFieldStyle(.roundedBorder)
-      if store.projects.isEmpty {
-        Text("No projects yet. Create one with `track project add`.").font(.callout).foregroundStyle(.secondary)
+      if available.isEmpty {
+        Text(store.projects.isEmpty ? "No projects yet. Create one with `track project add`." : "No other projects.")
+          .font(.callout).foregroundStyle(.secondary)
       } else {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 2) {
-            ForEach(store.projects) { project in
-              Button {
-                begin(project)
-              } label: {
-                ProjectRow(
-                  project: project, keyWidth: keyWidth, current: project.key == store.snapshot.running?.key,
-                  hovering: form.hoveredKey == project.key, onHover: { form.hover(project.key, $0) })
-              }
-                .buttonStyle(.plain)
+        let searchable = available.count > Self.searchThreshold
+        let matches = ProjectSearch.filter(available, query: searchable ? form.search : "")
+        // While searching, the first match is the one Return picks, unless the arrow keys or the pointer chose another.
+        let highlighted = form.hoveredKey ?? (form.search.isEmpty ? nil : matches.first?.key)
+        if searchable {
+          TextField("Search projects (key, name or client)", text: form.binding(\.search))
+            .textFieldStyle(.roundedBorder)
+            .focused($searchFocused)
+            .onSubmit { if let project = target(in: matches) { begin(project) } }
+            .onKeyPress(.downArrow) { move(in: matches, by: 1) }
+            .onKeyPress(.upArrow) { move(in: matches, by: -1) }
+            .onKeyPress(.escape) {
+              guard !form.search.isEmpty else { return .ignored }
+              form.search = ""
+              return .handled
             }
+            .onChange(of: form.search) { form.hoveredKey = nil }
+            .onChange(of: form.focusTick) { searchFocused = true }
+            .onAppear { searchFocused = true }
+        }
+        if matches.isEmpty {
+          Text("No project matches \u{201C}\(form.search)\u{201D}.").font(.callout).foregroundStyle(.secondary)
+        } else {
+          ScrollViewReader { proxy in
+            ScrollView {
+              VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(matches.enumerated()), id: \.element.id) { index, project in
+                  Button {
+                    begin(project)
+                  } label: {
+                    ProjectRow(
+                      project: project, keyWidth: keyWidth, shortcut: Self.shortcutDigit(at: index),
+                      hovering: highlighted == project.key, onHover: { form.hover(project.key, $0) })
+                  }
+                  .buttonStyle(.plain)
+                  .background {
+                    if let digit = Self.shortcutDigit(at: index) {
+                      Button("") { begin(project) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(digit)")), modifiers: .command)
+                        .opacity(0).allowsHitTesting(false)
+                    }
+                  }
+                  .id(project.key)
+                }
+              }
+            }
+            .frame(maxHeight: 220)
+            .onChange(of: highlighted) { if let key = highlighted { proxy.scrollTo(key) } }
           }
         }
-        .frame(maxHeight: 220)
       }
     }
     .disabled(store.busy)
   }
 
-  /// Width of the key column: the longest key, so every title starts at the same x (callout monospaced ≈ 8 pt a character).
+  /// What Return picks: the row the arrow keys or pointer chose, else the first match.
+  private func target(in matches: [ProjectInfo]) -> ProjectInfo? {
+    matches.first { $0.key == form.hoveredKey } ?? matches.first
+  }
+
+  /// Arrow keys step through the matches (starting from the first one when nothing is chosen yet).
+  private func move(in matches: [ProjectInfo], by step: Int) -> KeyPress.Result {
+    guard !matches.isEmpty else { return .ignored }
+    let current = matches.firstIndex { $0.key == (form.hoveredKey ?? matches.first?.key) } ?? 0
+    form.hoveredKey = matches[min(max(current + step, 0), matches.count - 1)].key
+    return .handled
+  }
+
+  /// Width of every key chip: the longest key, measured, so `MA-1` and `ACME-12` chips are the same size.
   private var keyWidth: CGFloat {
-    CGFloat(store.projects.map(\.key.count).max() ?? 5) * 8
+    KeyChip.width(for: available.map(\.key))
   }
 
   /// Which profile the CLI is using; nothing for the default one.
@@ -194,10 +258,12 @@ struct MenuView: View {
   }
 
   private func begin(_ project: ProjectInfo) {
-    let text = form.description.trimmingCharacters(in: .whitespacesAndNewlines)
     Task {
-      await store.startTimer(project: project.key, description: text)
-      if store.message?.isError != true { form.description = "" }
+      await store.startTimer(project: project.key)
+      if store.message?.isError != true {
+        form.search = ""
+        form.hoveredKey = nil
+      }
     }
   }
 
@@ -213,35 +279,31 @@ struct MenuView: View {
   }
 }
 
-/// Columns: dot | key (fixed width) | title (takes the rest) | client (fixed width, right aligned) | check.
+/// Columns: key chip (fixed width) | title (takes the rest) | client (fixed width, right aligned).
 private struct ProjectRow: View {
   let project: ProjectInfo
   let keyWidth: CGFloat
-  let current: Bool
+  let shortcut: Int?
   let hovering: Bool
   let onHover: (Bool) -> Void
 
   var body: some View {
     HStack(spacing: 8) {
-      Image(nsImage: dotImage(hex: project.client?.color, size: 9))
-        .frame(width: 9)
-      Text(project.key)
-        .font(.callout.monospaced())
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .frame(width: keyWidth, alignment: .leading)
-      Text(project.name)
-        .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
+      KeyChip(key: project.key, hex: project.client?.color, width: keyWidth)
+      // The ⌘ hint shows after the title while the row is under the pointer or highlighted, so the layout never moves.
+      HStack(spacing: 6) {
+        Text(project.name).lineLimit(1)
+        if hovering, let shortcut {
+          Text("⌘\(shortcut)").font(.caption).foregroundStyle(.tertiary).fixedSize()
+        }
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
       Text(project.client?.name ?? "")
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .frame(width: 90, alignment: .trailing)
-      Image(systemName: "checkmark")
-        .foregroundStyle(.secondary)
-        .opacity(current ? 1 : 0)
-        .frame(width: 12)
     }
     .padding(.vertical, 4)
     .padding(.horizontal, 6)
@@ -249,5 +311,34 @@ private struct ProjectRow: View {
     .background(hovering ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 5))
     .contentShape(Rectangle())
     .onHover(perform: onHover)
+  }
+}
+
+/// The project key as a chip tinted with the client's color (grey without one), like the dashboard's `ProjectKey`:
+/// background at 15%, text mixed toward the foreground so it reads on light and dark backgrounds.
+private struct KeyChip: View {
+  static let font = NSFont.systemFont(ofSize: 11, weight: .medium)
+  static let padding: CGFloat = 6
+
+  let key: String
+  let hex: String?
+  let width: CGFloat
+
+  static func width(for keys: [String]) -> CGFloat {
+    let widest = keys.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 40
+    return ceil(widest) + 2 * padding
+  }
+
+  var body: some View {
+    let base = hex.flatMap(Format.rgb(hex:)).map { NSColor(red: $0.r, green: $0.g, blue: $0.b, alpha: 1) } ?? .secondaryLabelColor
+    // Resolved per appearance, so the mix follows light and dark mode.
+    let text = NSColor(name: nil) { _ in base.blended(withFraction: 0.3, of: .labelColor) ?? base }
+    Text(key)
+      .font(Font(Self.font))
+      .lineLimit(1)
+      .foregroundStyle(Color(nsColor: text))
+      .frame(width: width)
+      .padding(.vertical, 3)
+      .background(Color(nsColor: base).opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
   }
 }

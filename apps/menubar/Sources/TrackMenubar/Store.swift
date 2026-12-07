@@ -74,12 +74,12 @@ final class Store {
     watcher = next
   }
 
-  func startTimer(project: String, description: String) async {
+  func startTimer(project: String) async {
     let switching = snapshot.running != nil
     await act { client in
       switching
-        ? try await client.switchTo(project: project, description: description)
-        : try await client.start(project: project, description: description)
+        ? try await client.switchTo(project: project)
+        : try await client.start(project: project)
     }
   }
 

@@ -14,7 +14,10 @@ final class MenuForm {
   var openSettings: (() -> Void)?
   /// The global shortcut, once it is registered (nil when another app owns it).
   var hotkeyLabel: String?
-  var description = ""
+  /// The project search field.
+  var search = ""
+  /// Bumped each time the popover opens, so the search field can take focus.
+  var focusTick = 0
   /// Set while the person is asked when work really ended (a forgotten timer).
   var askingStopTime = false
   var stopTime = ""

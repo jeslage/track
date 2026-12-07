@@ -226,6 +226,40 @@ private func timer(startedAt: Date, forgotten: Bool) -> RunningTimer {
   #expect(ForgottenReminder.body(for: running, now: Date(timeIntervalSince1970: 12 * 3600 + 300)).contains("12h 05m"))
 }
 
+private func project(_ key: String, _ name: String, client: String? = nil) -> ProjectInfo {
+  ProjectInfo(key: key, name: name, client: client.map { ClientInfo(name: $0, color: nil) }, archived: false)
+}
+
+private let searchable = [
+  project("MA-1", "Feedback", client: "MA for animals"),
+  project("MA-12", "Café redesign", client: "MA for animals"),
+  project("INT-3", "Admin"),
+  project("ACME-2", "Maintenance", client: "Acme"),
+]
+
+private func keys(_ query: String) -> [String] { ProjectSearch.filter(searchable, query: query).map(\.key) }
+
+@Test func searchMatchesTheShortcode() {
+  #expect(keys("ma-1") == ["MA-1", "MA-12"])  // exact key first, then the longer one
+  #expect(keys("ma1") == ["MA-1", "MA-12"])  // the dash is optional
+  #expect(keys("ma12") == ["MA-12"])
+  #expect(keys("12") == ["MA-12"])  // a bare number matches the key's number
+  #expect(keys("INT") == ["INT-3", "ACME-2"])  // the key first, then "Maintenance" which merely contains it
+}
+
+@Test func searchMatchesNameAndClientIgnoringCaseAndAccents() {
+  #expect(keys("CAFE") == ["MA-12"])
+  #expect(keys("animals") == ["MA-1", "MA-12"])
+  #expect(keys("feed ma") == ["MA-1"])  // every word has to match
+  #expect(keys("nothing").isEmpty)
+}
+
+@Test func searchRanksKeyPrefixBeforeNameMatches() {
+  // "ma": the keys MA-1 and MA-12 start with it, "Maintenance" starts with it, ACME-2 only contains it in the client
+  #expect(keys("ma") == ["MA-1", "MA-12", "ACME-2"])
+  #expect(keys("  ") == searchable.map(\.key))  // blank query: unchanged
+}
+
 // Idle detection ----------------------------------------------------------------------------------------------
 
 private let t0 = Date(timeIntervalSince1970: 1_000_000)
