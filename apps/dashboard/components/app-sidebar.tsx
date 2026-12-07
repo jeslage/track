@@ -19,6 +19,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { useSignOut } from "@/components/sign-out-button";
+import { ThemeMenu } from "@/components/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -93,6 +94,7 @@ function AccountMenu({ account }: { account: { email: string; name: string | nul
             <DropdownMenuItem onClick={() => router.push("/settings/devices")}>
               <DevicesIcon /> Devices
             </DropdownMenuItem>
+            <ThemeMenu />
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={run}>
               <SignOutIcon /> Sign out
@@ -122,6 +124,7 @@ export function AppSidebar({
   version?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const nav = [...items, ...(showMembers ? [{ href: "/members", label: "Members", icon: UsersThreeIcon }] : [])];
   return (
     <Sidebar>
@@ -159,14 +162,21 @@ export function AppSidebar({
           // Without accounts there is no person to show, only the machine's preferences.
           <SidebarMenu className="border-t pt-2">
             <SidebarMenuItem>
-              <SidebarMenuButton
-                render={<Link href="/settings/preferences" />}
-                isActive={pathname.startsWith("/settings")}
-                className={ITEM}
-              >
-                <GearSixIcon />
-                <span>Settings</span>
-              </SidebarMenuButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<SidebarMenuButton isActive={pathname.startsWith("/settings")} className={ITEM} />}
+                >
+                  <GearSixIcon />
+                  <span>Settings</span>
+                  <CaretUpDownIcon className="ml-auto shrink-0" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start" className="min-w-56">
+                  <DropdownMenuItem onClick={() => router.push("/settings/preferences")}>
+                    <SlidersIcon /> Preferences
+                  </DropdownMenuItem>
+                  <ThemeMenu />
+                </DropdownMenuContent>
+              </DropdownMenu>
             </SidebarMenuItem>
           </SidebarMenu>
         )}

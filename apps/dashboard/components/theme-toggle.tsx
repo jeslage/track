@@ -1,26 +1,24 @@
 "use client";
 
-import { DesktopIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
+import { DesktopIcon, MoonIcon, PaletteIcon, SunIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 
-/** Light / Dark / System. The trigger icon follows the resolved theme through CSS, so there is no hydration flicker. */
-export function ThemeToggle() {
+/** Light / Dark / System as a submenu, for the account menu. */
+export function ThemeMenu() {
   const { theme, setTheme } = useTheme();
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Change theme" />}>
-        <SunIcon className="dark:hidden" />
-        <MoonIcon className="hidden dark:block" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <PaletteIcon /> Theme
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(v)}>
           <DropdownMenuRadioItem value="light" closeOnClick>
             <SunIcon /> Light
@@ -32,7 +30,7 @@ export function ThemeToggle() {
             <DesktopIcon /> System
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
