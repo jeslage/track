@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { type ReactElement, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -23,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { startTimer, switchTimer } from "@/lib/actions/timer";
 import type { TrackableProject } from "@/lib/data";
 import { type SwitchTimerInput, switchTimerInput } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /**
  * Dialog to start a timer (`mode="start"`, nothing is running) or to replace the running one (`mode="switch"`).
@@ -54,7 +54,7 @@ export function TimerDialog({
   const setOpen = onOpenChange ?? setInner;
   const [pending, startTransition] = useTransition();
   const form = useForm<SwitchTimerInput>({
-    resolver: zodResolver(switchTimerInput),
+    resolver: useZodResolver(switchTimerInput),
     defaultValues: { project: fixed?.key ?? "", description: "", at: "" },
   });
 

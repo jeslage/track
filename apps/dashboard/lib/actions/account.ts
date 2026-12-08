@@ -23,18 +23,18 @@ import { getMailer } from "@/lib/mailer";
  * the person's own address, so it says what happened: sent, held back (one mail every two minutes), or why it failed.
  */
 export async function emailPasswordLinkAction(): Promise<ActionResult<{ message: string }>> {
-  return runAction(z.object({}), {}, async (_input, actor, zone) => {
+  return runAction(z.object({}), {}, async (_input, actor, zone, t) => {
     const clock = (d: Date) => formatClock(zone, d);
-    if (!mailEnabled() || !getMailer()) throw new TrackError("This server can't send mail.");
+    if (!mailEnabled() || !getMailer()) throw new TrackError(t("account.noMail"));
     const userId = actor.userId;
     const email = userId ? emailOf(userId) : undefined;
     const base = process.env.BETTER_AUTH_URL?.trim();
-    if (!userId || !email || !base) throw new TrackError("There is no account to send a link to.");
+    if (!userId || !email || !base) throw new TrackError(t("account.noAccount"));
 
     const gate = reserveResetMail(userId);
     if (!gate.ok)
       throw new TrackError(
-        `A link was already sent at ${clock(gate.since)}. Check your inbox and spam folder; you can ask for another at ${clock(resetMailRetryAt(gate.since))}.`,
+        t("account.alreadySent", { since: clock(gate.since), retry: clock(resetMailRetryAt(gate.since)) }),
       );
     try {
       const link = createResetLink({ email, baseUrl: base });
@@ -44,8 +44,8 @@ export async function emailPasswordLinkAction(): Promise<ActionResult<{ message:
       );
     } catch (e) {
       releaseResetMail(userId); // a mail that didn't go out must not hold them back
-      throw new TrackError(e instanceof MailError ? e.message : "The mail couldn't be sent.");
+      throw new TrackError(e instanceof MailError ? e.message : t("account.mailFailed"));
     }
-    return { message: `A link is on its way to ${email}` };
+    return { message: t("account.linkSent", { email }) };
   });
 }

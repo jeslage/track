@@ -1,0 +1,90 @@
+{
+  "signIn": "Please sign in.",
+  "devices": {
+    "alreadyLoggedOut": "That device is already logged out.",
+    "loggedOut": "Logged out {name}",
+    "loggedOutOthers": "{count, plural, one {Logged out 1 other device} other {Logged out # other devices}}"
+  },
+  "clients": {
+    "added": "Added {name}",
+    "updated": "Updated {name}",
+    "removed": "Removed client",
+    "removedWithProjects": "{count, plural, one {Removed client, 1 project now without client} other {Removed client, # projects now without client}}"
+  },
+  "entries": {
+    "noProject": "No project ''{ref}''.",
+    "gone": "That entry doesn't exist.",
+    "needEnd": "Enter an end time.",
+    "added": "Added {duration} to {project}",
+    "unchanged": "Nothing changed",
+    "updated": "Updated {project}",
+    "deleted": "Deleted {project} ({duration})",
+    "restored": "Restored {duration}"
+  },
+  "account": {
+    "noMail": "This server can't send mail.",
+    "noAccount": "There is no account to send a link to.",
+    "alreadySent": "A link was already sent at {since}. Check your inbox and spam folder; you can ask for another at {retry}.",
+    "mailFailed": "The mail couldn't be sent.",
+    "linkSent": "A link is on its way to {email}"
+  },
+  "preferences": {
+    "zoneSet": "Times are shown in {zone}",
+    "zoneAuto": "Times follow your browser",
+    "orgZoneSet": "Reports are cut in {zone}",
+    "orgNoAccounts": "Reports follow your own zone when there are no accounts.",
+    "orgChoose": "Choose a time zone from the list.",
+    "theme": "Theme: {name}",
+    "language": "Language: {name}",
+    "languageAuto": "Language follows your browser"
+  },
+  "projects": {
+    "hoursHelp": "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h.",
+    "gone": "That project doesn't exist.",
+    "added": "Added {key} {name}",
+    "updated": "Updated {key} {name}",
+    "archived": "Archived {name}",
+    "restored": "Restored {name}",
+    "entries": "{count, plural, one {# entry} other {# entries}}",
+    "moved": "Moved {entries} to {key} and deleted {name}",
+    "typePhrase": "Type \"{phrase}\" to confirm.",
+    "deleted": "Deleted {name} and its {entries}",
+    "removed": "Removed {name}"
+  },
+  "members": {
+    "needAccounts": "Members need accounts: set BETTER_AUTH_SECRET and BETTER_AUTH_URL.",
+    "thatPerson": "that person",
+    "role": {
+      "owner": "owner",
+      "admin": "admin",
+      "member": "member"
+    },
+    "invited": "Invited {email}",
+    "resent": "Sent again to {email}",
+    "notSent": "Not sent",
+    "canceled": "Invitation canceled",
+    "roleNow": "{name} is now {role}",
+    "removed": "Removed {name}",
+    "projectLead": "{name} is leading the project",
+    "projectMember": "{name} is on the project",
+    "offProject": "{name} is off the project",
+    "offProjectLead": "{name} is off the project (they were its lead)",
+    "clientLead": "{name} leads the client",
+    "clientMember": "{name} works for the client",
+    "offClient": "{name} is off the client",
+    "offClientLead": "{name} is off the client (they were its lead)",
+    "assignmentsDone": "{name}: {summary}",
+    "added": "{count} added",
+    "changed": "{count} changed",
+    "removedCount": "{count} removed",
+    "nothing": "nothing to change"
+  },
+  "timer": {
+    "noProject": "No project ''{ref}''.",
+    "notRunning": "That timer is no longer running.",
+    "tracking": "Tracking {project}",
+    "stopped": "Stopped {label} after {length}",
+    "discarded": "Discarded {label}: only {length}, too short to keep",
+    "switched": "{was}. Tracking {project}"
+  }
+}

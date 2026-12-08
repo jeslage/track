@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -13,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { signIn, signUp } from "@/lib/auth-client";
 import { type SetupForm, type SignInForm, setupForm, signInForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /**
  * The login page's form. `setup` is the very first visit: it makes the owner account (nobody else can register
@@ -36,7 +36,7 @@ export function LoginForm({
   const setup = mode === "setup";
   const [error, setError] = useState<string | null>(null);
   const form = useForm<SetupForm>({
-    resolver: zodResolver(setup ? setupForm : signInForm) as never,
+    resolver: useZodResolver(setup ? setupForm : signInForm),
     defaultValues: { name: "", email: "", password: "", setupCode: "" },
   });
 

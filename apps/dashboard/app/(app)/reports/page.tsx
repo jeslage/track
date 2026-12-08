@@ -8,6 +8,7 @@ import { getFilterOptions, getReport } from "@/lib/data";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, reportParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
+import { validationText } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const t = await getTranslations("reports");
   const { actor, reportZone } = await requireSession();
+  const tv = await getTranslations("validation");
   const raw = firstValues(await searchParams);
   const defaults = { client: "all", month: dayKey(reportZone, new Date()).slice(0, 7) };
 
@@ -27,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const parsed = reportParams.safeParse(raw);
   const supplied = Object.keys(raw).length > 0;
   const query = parsed.success ? parsed.data : defaults;
-  const errors = !parsed.success && supplied ? parsed.error.issues.map((i) => i.message) : [];
+  const errors = !parsed.success && supplied ? parsed.error.issues.map((i) => validationText(tv, i.message)) : [];
 
   const options = getFilterOptions(actor);
   const report = getReport(actor, query, reportZone);

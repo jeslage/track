@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import type { Role } from "@track/core/pure";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -13,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { signUpInvited } from "@/lib/auth-client";
 import { type JoinForm, joinForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /** The page behind an invitation link: pick a name and a password, and you are in. The email is the invited one. */
 export function JoinFormCard({ invitationId, email, role }: { invitationId: string; email: string; role: Role }) {
@@ -20,7 +20,7 @@ export function JoinFormCard({ invitationId, email, role }: { invitationId: stri
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<JoinForm>({
-    resolver: zodResolver(joinForm) as never,
+    resolver: useZodResolver(joinForm),
     defaultValues: { name: "", password: "" },
   });
 

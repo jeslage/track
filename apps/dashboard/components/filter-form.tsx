@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect } from "react";
@@ -12,6 +11,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FilterOptions } from "@/lib/data";
 import { type HistoryFilters, type HistoryFiltersInput, historyFilters } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 const ALL = "all"; // a select item needs a non-empty value; "" in the form means "no filter"
 
@@ -29,7 +29,7 @@ export function FilterForm({
   const router = useRouter();
   const search = useSearchParams();
   const form = useForm<HistoryFiltersInput, unknown, HistoryFilters>({
-    resolver: zodResolver(historyFilters),
+    resolver: useZodResolver(historyFilters),
     defaultValues: defaults,
   });
 

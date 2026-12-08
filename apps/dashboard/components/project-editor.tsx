@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { CurrencyCircleDollarIcon, ListBulletsIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
@@ -41,6 +40,7 @@ import type { ClientChoice, MergeTarget } from "@/lib/data";
 import { firstTabWithError, tabsWithErrors } from "@/lib/form-tabs";
 import { hoursInput, plannedHint } from "@/lib/hours";
 import { type ProjectForm, projectForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /** What the edit form needs from a project (`ProjectRow` fits). */
 export type EditableProject = {
@@ -152,7 +152,7 @@ function ProjectDialog({
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const form = useForm<ProjectForm>({
-    resolver: zodResolver(projectForm),
+    resolver: useZodResolver(projectForm),
     defaultValues: {
       name: project?.name ?? "",
       client: project

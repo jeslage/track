@@ -1,7 +1,9 @@
 import { entriesCsv } from "@/lib/csv";
 import { getReport } from "@/lib/data";
+import { translatorFor } from "@/lib/messages";
 import { reportParams } from "@/lib/schemas";
 import { currentSession } from "@/lib/session";
+import { validationText } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,7 +17,13 @@ export async function GET(request: Request) {
   if (!session) return text("Sign in first.", 401);
   const query = Object.fromEntries(new URL(request.url).searchParams);
   const parsed = reportParams.safeParse(query);
-  if (!parsed.success) return text(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"), 400);
+  if (!parsed.success) {
+    const tv = (await translatorFor(session.locale))("validation");
+    return text(
+      parsed.error.issues.map((i) => `${i.path.join(".")}: ${validationText(tv, i.message)}`).join("\n"),
+      400,
+    );
+  }
 
   const report = getReport(session.actor, parsed.data, session.reportZone);
   if (!report) return text(`Unknown client "${parsed.data.client}"`, 404);

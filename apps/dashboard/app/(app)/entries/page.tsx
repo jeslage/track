@@ -8,6 +8,7 @@ import { Pagination } from "@/components/pagination";
 import { getCapabilities, getFilterOptions, getHistory } from "@/lib/data";
 import { firstValues, historyParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
+import { validationText } from "@/lib/validation";
 
 // Entries change at any time and the database must not be opened at build time.
 export const dynamic = "force-dynamic";
@@ -20,12 +21,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const t = await getTranslations("entries.page");
+  const tv = await getTranslations("validation");
   const locale = await getLocale();
   const { actor, zone } = await requireSession();
   // Invalid params fall back to "no filters, page 1" and the reason is shown above the table.
   const parsed = historyParams.safeParse(firstValues(await searchParams));
   const query = parsed.success ? parsed.data : historyParams.parse({});
-  const formError = parsed.success ? null : parsed.error.issues.map((i) => i.message).join(". ");
+  const formError = parsed.success ? null : parsed.error.issues.map((i) => validationText(tv, i.message)).join(". ");
   const { page: _page, ...filters } = query;
   const history = getHistory(actor, query, zone);
 

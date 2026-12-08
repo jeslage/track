@@ -19,22 +19,22 @@ type Done = { message: string };
  * `track config timezone` writes.
  */
 export async function setDisplayZoneAction(input: ZoneInput): Promise<ActionResult<Done>> {
-  return runAction(zoneInput, input, (v, actor) => {
+  return runAction(zoneInput, input, (v, actor, _zone, t) => {
     // An account (it has a user id) keeps its own zone; the local user of a machine without accounts keeps the machine's.
     if (actor.userId) setUserZone(actor.userId, v.zone || null);
     else if (v.zone) setMeta(ZONE_META_KEY, v.zone);
     else deleteMeta(ZONE_META_KEY);
-    return { message: v.zone ? `Times are shown in ${v.zone}` : "Times follow your browser" };
+    return { message: v.zone ? t("preferences.zoneSet", { zone: v.zone }) : t("preferences.zoneAuto") };
   });
 }
 
 /** The zone team reports and exports cut days and months in. Needs `org:update` (core checks it). */
 export async function setOrganizationZoneAction(input: ZoneInput): Promise<ActionResult<Done>> {
-  return runAction(zoneInput, input, (v, actor) => {
-    if (!actor.userId) throw new TrackError("Reports follow your own zone when there are no accounts.");
-    if (!v.zone) throw new TrackError("Choose a time zone from the list.");
+  return runAction(zoneInput, input, (v, actor, _zone, t) => {
+    if (!actor.userId) throw new TrackError(t("preferences.orgNoAccounts"));
+    if (!v.zone) throw new TrackError(t("preferences.orgChoose"));
     setOrganizationZone(v.zone, actor);
-    return { message: `Reports are cut in ${v.zone}` };
+    return { message: t("preferences.orgZoneSet", { zone: v.zone }) };
   });
 }
 
@@ -43,11 +43,11 @@ export async function setOrganizationZoneAction(input: ZoneInput): Promise<Actio
  * pages with no signed-in account (and a browser the account hasn't chosen in yet) in step.
  */
 export async function setThemeAction(input: ThemeInput): Promise<ActionResult<Done>> {
-  const result = await runAction(themeInput, input, (v, actor) => {
+  const result = await runAction(themeInput, input, (v, actor, _zone, t) => {
     if (actor.userId) setUserTheme(actor.userId, v.theme === DEFAULT_THEME ? null : v.theme);
     else if (v.theme === DEFAULT_THEME) deleteMeta(THEME_META_KEY);
     else setMeta(THEME_META_KEY, v.theme);
-    return { message: `Theme: ${themeById(v.theme).name}` };
+    return { message: t("preferences.theme", { name: themeById(v.theme).name }) };
   });
   if (result.ok) {
     (await cookies()).set(THEME_COOKIE, input.theme, { path: "/", maxAge: 31536000, sameSite: "lax" });
@@ -60,12 +60,12 @@ export async function setThemeAction(input: ThemeInput): Promise<ActionResult<Do
  * machine's (`meta`). The cookie keeps pages with no signed-in account in step.
  */
 export async function setLocaleAction(input: LocaleInput): Promise<ActionResult<Done>> {
-  const result = await runAction(localeInput, input, (v, actor) => {
+  const result = await runAction(localeInput, input, (v, actor, _zone, t) => {
     if (actor.userId) setUserLocale(actor.userId, v.locale || null);
     else if (v.locale) setMeta(LOCALE_META_KEY, v.locale);
     else deleteMeta(LOCALE_META_KEY);
     const name = LOCALES.find((l) => l.code === v.locale)?.name;
-    return { message: name ? `Language: ${name}` : "Language follows your browser" };
+    return { message: name ? t("preferences.language", { name }) : t("preferences.languageAuto") };
   });
   if (result.ok) {
     const jar = await cookies();

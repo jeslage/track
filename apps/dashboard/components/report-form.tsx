@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
@@ -12,12 +11,13 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FilterOptions } from "@/lib/data";
 import { type ReportParams, reportParams } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /** Client and month picker for /reports. Submitting navigates with `?client=&month=` in the URL. */
 export function ReportForm({ defaults, clients }: { defaults: ReportParams; clients: FilterOptions["clients"] }) {
   const t = useTranslations("reports.form");
   const router = useRouter();
-  const form = useForm<ReportParams>({ resolver: zodResolver(reportParams), defaultValues: defaults });
+  const form = useForm<ReportParams>({ resolver: useZodResolver(reportParams), defaultValues: defaults });
 
   useEffect(() => form.reset(defaults), [defaults, form]);
 

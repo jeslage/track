@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { translatorFor } from "../lib/messages";
 import {
   firstValues,
   historyFilters,
@@ -9,6 +10,7 @@ import {
   projectTabParam,
   reportParams,
 } from "../lib/schemas";
+import { validationText } from "../lib/validation";
 
 describe("periodParams", () => {
   test("defaults to week without a date", () => {
@@ -77,9 +79,22 @@ describe("reportParams", () => {
     expect(r.success).toBe(false);
     expect(r.error?.issues[0].path).toEqual(["client"]);
   });
-  test("missing params give readable messages", () => {
+  test("missing params give message keys, readable in each language", async () => {
     const r = reportParams.safeParse({});
-    expect(r.error?.issues.map((i) => i.message)).toEqual(["Choose a client", "Use a month like 2026-11"]);
+    const messages = r.error?.issues.map((i) => i.message);
+    expect(messages).toEqual(["validation.chooseClient", "validation.month"]);
+    const en = (await translatorFor("en"))("validation");
+    const de = (await translatorFor("de"))("validation");
+    expect(messages?.map((m) => validationText(en, m))).toEqual(["Choose a client", "Use a month like 2026-11"]);
+    expect(messages?.map((m) => validationText(de, m))).toEqual([
+      "Wähle einen Kunden",
+      "Gib einen Monat wie 2026-11 an",
+    ]);
+  });
+  test("a message that is not a key is shown as it is, and the notes limit fills its number", async () => {
+    const de = (await translatorFor("de"))("validation");
+    expect(validationText(de, "Something from core")).toBe("Something from core");
+    expect(validationText(de, "validation.notesTooLong")).toBe("Die Notizen dürfen höchstens 10.000 Zeichen lang sein");
   });
   test("rejects malformed months", () => {
     for (const month of ["2026-13", "2026-00", "2026-1", "202611", "nov", ""]) {

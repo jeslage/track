@@ -19,23 +19,21 @@ import { isTheme } from "@/lib/themes";
 
 /** `YYYY-MM-DD`, a real calendar date. */
 // `isDayKey` too: zod accepts years 0001-0099, which the zone helpers (like `Date.UTC`) would read as 19xx.
-const isoDate = z.iso.date("Use a valid date, YYYY-MM-DD").refine(isDayKey, "Use a valid date, YYYY-MM-DD");
+const isoDate = z.iso.date("validation.date").refine(isDayKey, "validation.date");
 const optionalDate = z.union([z.literal(""), isoDate]);
 
 /** A `datetime-local` value, on the viewer's clock (the action reads it in their zone): `YYYY-MM-DDTHH:mm`. */
 const localDateTime = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Use a date and time")
-  .refine((v) => parseZonedInput("UTC", v) !== undefined, "Use a real date and time");
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "validation.dateTime")
+  .refine((v) => parseZonedInput("UTC", v) !== undefined, "validation.realDateTime");
 const optionalDateTime = z.union([z.literal(""), localDateTime]);
 
 /** `YYYY-MM`. */
-export const month = z
-  .string({ error: "Use a month like 2026-11" })
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use a month like 2026-11");
+export const month = z.string({ error: "validation.month" }).regex(/^\d{4}-(0[1-9]|1[0-2])$/, "validation.month");
 
 const fromBeforeTo = (v: { from: string; to: string }) => !v.from || !v.to || v.from <= v.to;
-const fromBeforeToIssue = { message: "Must not be before the start date", path: ["to"] };
+const fromBeforeToIssue = { message: "validation.notBeforeStartDate", path: ["to"] };
 
 export const periodParams = z.object({
   range: z.enum(["week", "month"]).default("week"),
@@ -76,7 +74,7 @@ export const NO_CLIENT = "none";
 
 /** The /reports form, URL and export query. `client` is a client code (or id), or `all`. */
 export const reportParams = z.object({
-  client: z.string({ error: "Choose a client" }).trim().min(1, "Choose a client"),
+  client: z.string({ error: "validation.chooseClient" }).trim().min(1, "validation.chooseClient"),
   month,
 });
 export type ReportParams = z.infer<typeof reportParams>;
@@ -93,8 +91,8 @@ export function firstValues(params: Record<string, string | string[] | undefined
 
 /** Start a timer. `project` is a key (MA-1) or name. */
 export const startTimerInput = z.object({
-  project: z.string().trim().min(1, "Choose a project"),
-  description: z.string().trim().max(500, "Keep it under 500 characters"),
+  project: z.string().trim().min(1, "validation.chooseProject"),
+  description: z.string().trim().max(500, "validation.under500"),
 });
 export type StartTimerInput = z.infer<typeof startTimerInput>;
 
@@ -108,13 +106,13 @@ export type SwitchTimerInput = z.infer<typeof switchTimerInput>;
 
 const requiredDateTime = (message: string) => z.string().min(1, message).pipe(localDateTime);
 const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || v.end >= v.start; // wall times in one zone sort as text
-const endIssue = { message: "Must not be before the start", path: ["end"] };
+const endIssue = { message: "validation.notBeforeStart", path: ["end"] };
 
 const entryBase = z.object({
   /** A project key (MA-1) or name. */
-  project: z.string().trim().min(1, "Choose a project"),
-  description: z.string().trim().max(500, "Keep it under 500 characters"),
-  start: requiredDateTime("Enter a start time"),
+  project: z.string().trim().min(1, "validation.chooseProject"),
+  description: z.string().trim().max(500, "validation.under500"),
+  start: requiredDateTime("validation.enterStart"),
   /** Empty for a running timer. */
   end: optionalDateTime,
 });
@@ -125,7 +123,7 @@ export type EntryForm = z.infer<typeof entryForm>;
 
 /** A finished entry added by hand. */
 export const addEntryInput = entryBase
-  .extend({ end: requiredDateTime("Enter an end time") })
+  .extend({ end: requiredDateTime("validation.enterEnd") })
   .refine(endNotBeforeStart, endIssue);
 export type AddEntryInput = z.infer<typeof addEntryInput>;
 
@@ -141,14 +139,14 @@ export const idInput = entryIdInput;
 const clientCode = z
   .string()
   .trim()
-  .regex(/^$|^\p{L}[\p{L}\p{N}]{1,2}$/u, "Use 2-3 letters or digits, starting with a letter");
+  .regex(/^$|^\p{L}[\p{L}\p{N}]{1,2}$/u, "validation.code");
 
 /** An hourly rate as typed; the shape is core's grammar. Empty = none. */
 const rateField = z
   .string()
   .trim()
-  .max(12, "Too long")
-  .refine((v) => !v || parseRate(v) !== undefined, "Enter a rate like 85 or 85.50");
+  .max(12, "validation.tooLong")
+  .refine((v) => !v || parseRate(v) !== undefined, "validation.rate");
 
 /** Free key/value pairs. Empty rows are dropped by the action; the rules are core's (`propertiesError`). */
 const propertiesField = z.array(z.object({ key: z.string(), value: z.string() })).superRefine((list, ctx) => {
@@ -158,13 +156,10 @@ const propertiesField = z.array(z.object({ key: z.string(), value: z.string() })
 
 /** Client form. An empty code (or color) is suggested when creating. */
 /** Notes are Markdown from the editor; empty = none. The cap is core's. */
-const notesField = z
-  .string()
-  .trim()
-  .max(MAX_NOTES_LENGTH, `Keep the notes under ${MAX_NOTES_LENGTH.toLocaleString("en-US")} characters`);
+const notesField = z.string().trim().max(MAX_NOTES_LENGTH, "validation.notesTooLong");
 
 const clientFields = z.object({
-  name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
+  name: z.string().trim().min(1, "validation.enterName").max(100, "validation.under100"),
   code: clientCode,
   /** A palette name, or empty. */
   color: z.string().trim(),
@@ -174,13 +169,13 @@ const clientFields = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .refine((v) => !v || isCurrency(v), "Use a currency code like EUR or USD"),
+    .refine((v) => !v || isCurrency(v), "validation.currency"),
   /** Default hourly rate ("85", "85.50"), or empty. */
   rate: rateField,
   properties: propertiesField,
 });
 const rateNeedsCurrency = (v: { rate: string; currency: string }) => !v.rate || !!v.currency;
-const rateNeedsCurrencyIssue = { message: "Choose a currency for the rate", path: ["currency"] };
+const rateNeedsCurrencyIssue = { message: "validation.chooseCurrency", path: ["currency"] };
 export const clientForm = clientFields.refine(rateNeedsCurrency, rateNeedsCurrencyIssue);
 export type ClientForm = z.infer<typeof clientForm>;
 export const updateClientInput = clientFields
@@ -190,14 +185,14 @@ export type UpdateClientInput = z.infer<typeof updateClientInput>;
 
 /** Project form. `client` is a client id, or empty for none. */
 export const projectForm = z.object({
-  name: z.string().trim().min(1, "Enter a name").max(100, "Keep it under 100 characters"),
+  name: z.string().trim().min(1, "validation.enterName").max(100, "validation.under100"),
   client: z.string(),
   /** Planned time ("40", "7.5", "7:30", "5d", "2d 4h"); empty = no budget. The shape is core's grammar. */
   planned: z
     .string()
     .trim()
-    .max(16, "Too long")
-    .refine((v) => !v || parsePlanned(v, 8) !== undefined, "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h"),
+    .max(16, "validation.tooLong")
+    .refine((v) => !v || parsePlanned(v, 8) !== undefined, "validation.hoursOrDays"),
   /** Hourly rate overriding the client's; empty = the client's. */
   rate: rateField,
   /** Whether time on the project is billed. */
@@ -221,8 +216,8 @@ export type DeleteProjectInput = z.infer<typeof deleteProjectInput>;
 
 /** Sign in with the owner's account. */
 export const signInForm = z.object({
-  email: z.string().trim().pipe(z.email("Enter your email address")),
-  password: z.string().min(1, "Enter your password"),
+  email: z.string().trim().pipe(z.email("validation.enterEmail")),
+  password: z.string().min(1, "validation.enterPassword"),
 });
 export type SignInForm = z.infer<typeof signInForm>;
 
@@ -230,8 +225,8 @@ export type SignInForm = z.infer<typeof signInForm>;
 export const setupForm = signInForm.extend({
   /** From the server's log; only asked for on a server other people can reach. */
   setupCode: z.string().trim().max(200).optional(),
-  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
-  password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+  name: z.string().trim().min(1, "validation.enterYourName").max(100, "validation.under100"),
+  password: z.string().min(8, "validation.atLeast8").max(128, "validation.atMost128"),
 });
 export type SetupForm = z.infer<typeof setupForm>;
 
@@ -241,7 +236,7 @@ export const deviceCodeForm = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
-    .pipe(z.string().regex(/^[A-Z0-9]{6,12}$/, "Enter the code shown in your terminal")),
+    .pipe(z.string().regex(/^[A-Z0-9]{6,12}$/, "validation.setupCode")),
 });
 export type DeviceCodeForm = z.input<typeof deviceCodeForm>;
 
@@ -254,15 +249,15 @@ export const revokeOthersInput = z.object({});
 
 /** An invitation: who, and the role they get. */
 export const inviteForm = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  email: z.string().trim().toLowerCase().email("validation.validEmail"),
   role: z.enum(INVITABLE_ROLES),
 });
 export type InviteForm = z.infer<typeof inviteForm>;
 
 /** Joining through an invitation link (the email comes from the invitation). */
 export const joinForm = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(100, "Keep it under 100 characters"),
-  password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+  name: z.string().trim().min(1, "validation.enterYourName").max(100, "validation.under100"),
+  password: z.string().min(8, "validation.atLeast8").max(128, "validation.atMost128"),
 });
 export type JoinForm = z.infer<typeof joinForm>;
 
@@ -306,14 +301,11 @@ export const profileForm = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Enter your name")
-    .max(100, "Keep it under 100 characters")
+    .min(1, "validation.enterYourName")
+    .max(100, "validation.under100")
     // the server refuses these too: control and zero-width characters make a name that shows as nothing
-    .refine(
-      (v) => !/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u2060\ufeff]/u.test(v),
-      "Use letters, digits or symbols only",
-    )
-    .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "Use at least one letter or digit"),
+    .refine((v) => !/[\p{Cc}\p{Zl}\p{Zp}\u200b\u200c\u200e\u200f\u2060\ufeff]/u.test(v), "validation.lettersOnly")
+    .refine((v) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(v), "validation.letterOrDigit"),
 });
 export type ProfileForm = z.infer<typeof profileForm>;
 
@@ -321,31 +313,31 @@ export type ProfileForm = z.infer<typeof profileForm>;
 
 /** A zone name; empty means "automatic" (the browser's or the device's) where that is allowed. */
 export const zoneInput = z.object({
-  zone: z.union([z.literal(""), z.string().refine(isZone, "Choose a time zone from the list")]),
+  zone: z.union([z.literal(""), z.string().refine(isZone, "validation.chooseZone")]),
 });
 export type ZoneInput = z.infer<typeof zoneInput>;
 
 // Color theme (Settings > Preferences).
 export const themeInput = z.object({
-  theme: z.string().refine(isTheme, "Choose a theme from the list"),
+  theme: z.string().refine(isTheme, "validation.chooseTheme"),
 });
 export type ThemeInput = z.infer<typeof themeInput>;
 
 // Language (Settings > Preferences). Empty = automatic (the browser's).
 export const localeInput = z.object({
-  locale: z.string().refine((v) => v === "" || isLocale(v), "Choose a language from the list"),
+  locale: z.string().refine((v) => v === "" || isLocale(v), "validation.chooseLanguage"),
 });
 export type LocaleInput = z.infer<typeof localeInput>;
 
 // Forgot and reset password (mail).
 
-export const forgotForm = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email address") });
+export const forgotForm = z.object({ email: z.string().trim().toLowerCase().email("validation.validEmail") });
 export type ForgotForm = z.infer<typeof forgotForm>;
 
 export const resetPasswordForm = z
   .object({
-    password: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
+    password: z.string().min(8, "validation.atLeast8").max(128, "validation.atMost128"),
     confirm: z.string(),
   })
-  .refine((v) => v.password === v.confirm, { message: "The two passwords differ", path: ["confirm"] });
+  .refine((v) => v.password === v.confirm, { message: "validation.passwordsDiffer", path: ["confirm"] });
 export type ResetPasswordForm = z.infer<typeof resetPasswordForm>;

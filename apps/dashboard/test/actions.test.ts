@@ -476,3 +476,16 @@ test("project notes are saved as Markdown, cleared with an empty value, and capp
   const tooLong = failed(await projectsActions.updateProjectAction(form("a".repeat(10_001))));
   expect(tooLong.fieldErrors?.notes).toContain("10,000");
 });
+
+test("messages and errors come back in the person's language", async () => {
+  const before = signedIn.session;
+  signedIn.session = { ...localSession, locale: "de" } as never;
+  try {
+    const refused = failed(await timer.startTimer({ project: "Nope", description: "" }));
+    expect(refused.error).toBe("Kein Projekt „Nope“.");
+    const invalid = failed(await clientsActions.createClientAction({ name: "", code: "" } as never));
+    expect(invalid.fieldErrors?.name).toBe("Gib einen Namen ein");
+  } finally {
+    signedIn.session = before;
+  }
+});

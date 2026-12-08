@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -12,13 +11,14 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { requestPasswordReset } from "@/lib/auth-client";
 import { type ForgotForm, forgotForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /** Asks for a reset link. It says the same thing whether or not the address has an account. */
 export function ForgotPasswordCard() {
   const t = useTranslations("auth");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string>();
-  const form = useForm<ForgotForm>({ resolver: zodResolver(forgotForm) as never, defaultValues: { email: "" } });
+  const form = useForm<ForgotForm>({ resolver: useZodResolver(forgotForm), defaultValues: { email: "" } });
 
   async function submit(values: ForgotForm) {
     setError(null);

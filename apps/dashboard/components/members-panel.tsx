@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
 import { formatDay, type Role } from "@track/core/pure";
 import Link from "next/link";
@@ -36,6 +35,7 @@ import {
 import { intlTag } from "@/lib/locales";
 import type { InvitationView, MemberView } from "@/lib/members";
 import { type InviteForm, inviteForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 const INVITE_ROLES: readonly Role[] = ["member", "admin"];
 
@@ -82,7 +82,7 @@ export function MembersPanel({
   const [pending, start] = useTransition();
   const [link, setLink] = useState<string>();
   const form = useForm<InviteForm>({
-    resolver: zodResolver(inviteForm) as never,
+    resolver: useZodResolver(inviteForm),
     defaultValues: { email: "", role: "member" },
   });
   const inviteRoles = INVITE_ROLES.filter((r) => r !== "admin" || canInviteAdmins);

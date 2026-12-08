@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays, dayKey, formatDuration, parseZonedInput, toZonedInput, type Zone } from "@track/core/pure";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -37,6 +36,7 @@ import type { TimerEntry, TrackableProject } from "@/lib/data";
 import { dayGap, dayToDate, splitInput, withDay, withTime } from "@/lib/day-picker";
 import { intlTag } from "@/lib/locales";
 import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 type Target = { mode: "add"; project?: string } | { mode: "edit"; entry: TimerEntry };
 
@@ -106,7 +106,7 @@ function EntryDialog({
   const [pending, startTransition] = useTransition();
   const form = useForm<EntryForm>({
     // Adding needs an end; editing a running entry has none.
-    resolver: zodResolver(edit ? entryForm : addEntryInput),
+    resolver: useZodResolver(edit ? entryForm : addEntryInput),
     defaultValues: defaults(target, zone),
   });
 

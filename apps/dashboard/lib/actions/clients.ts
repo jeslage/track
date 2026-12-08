@@ -20,7 +20,7 @@ type Saved = { message: string /** URL segment of the client page, which changes
 const rateOf = (rate: string) => (rate ? (parseRate(rate) ?? null) : null);
 
 export async function createClientAction(input: ClientForm): Promise<ActionResult<Saved>> {
-  return runAction(clientForm, input, (v, actor) => {
+  return runAction(clientForm, input, (v, actor, _zone, t) => {
     const client = createClient(
       {
         name: v.name,
@@ -33,12 +33,12 @@ export async function createClientAction(input: ClientForm): Promise<ActionResul
       },
       actor,
     );
-    return { message: `Added ${client.name}`, slug: clientSlug(client) as string };
+    return { message: t("clients.added", { name: client.name }), slug: clientSlug(client) as string };
   });
 }
 
 export async function updateClientAction(input: UpdateClientInput): Promise<ActionResult<Saved>> {
-  return runAction(updateClientInput, input, (v, actor) => {
+  return runAction(updateClientInput, input, (v, actor, _zone, t) => {
     const client = updateClient(
       v.id,
       {
@@ -53,15 +53,15 @@ export async function updateClientAction(input: UpdateClientInput): Promise<Acti
       },
       actor,
     );
-    return { message: `Updated ${client.name}`, slug: clientSlug(client) as string };
+    return { message: t("clients.updated", { name: client.name }), slug: clientSlug(client) as string };
   });
 }
 
 /** Its projects stay, without a client (and with new INT-n keys). */
 export async function deleteClientAction(input: EntryIdInput): Promise<ActionResult<{ message: string }>> {
-  return runAction(idInput, input, (v, actor) => {
+  return runAction(idInput, input, (v, actor, _zone, t) => {
     const n = clientProjectCount(v.id);
     removeClient(v.id, actor);
-    return { message: n ? `Removed client, ${n} project${n === 1 ? "" : "s"} now without client` : "Removed client" };
+    return { message: n ? t("clients.removedWithProjects", { count: n }) : t("clients.removed") };
   });
 }

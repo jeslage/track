@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { resetPassword } from "@/lib/auth-client";
 import { type TokenMemo, takeResetToken } from "@/lib/reset-token";
 import { type ResetPasswordForm, resetPasswordForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 type Stage = "reading" | "form" | "invalid" | "done";
 
@@ -26,7 +26,7 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const form = useForm<ResetPasswordForm>({
-    resolver: zodResolver(resetPasswordForm) as never,
+    resolver: useZodResolver(resetPasswordForm),
     defaultValues: { password: "", confirm: "" },
   });
 

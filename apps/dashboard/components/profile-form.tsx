@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -11,6 +10,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { updateName } from "@/lib/auth-client";
 import { type ProfileForm, profileForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 /** Your display name: what other people see in the Members page, on entries and in invitation mails. */
 export function ProfileFormCard({ name }: { name: string }) {
@@ -18,7 +18,7 @@ export function ProfileFormCard({ name }: { name: string }) {
   const tc = useTranslations("common");
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const form = useForm<ProfileForm>({ resolver: zodResolver(profileForm) as never, defaultValues: { name } });
+  const form = useForm<ProfileForm>({ resolver: useZodResolver(profileForm), defaultValues: { name } });
 
   async function submit(values: ProfileForm) {
     setError(null);

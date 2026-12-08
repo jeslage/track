@@ -4,7 +4,9 @@ import type { Actor, Zone } from "@track/core";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { type ActionResult, toResult } from "@/lib/action-result";
+import { type Translate, translatorFor } from "@/lib/messages";
 import { currentSession } from "@/lib/session";
+import { validationText } from "@/lib/validation";
 
 /**
  * Body of every server action: check who is asking, validate with the shared zod schema, run the core mutation as
@@ -16,11 +18,20 @@ import { currentSession } from "@/lib/session";
 export async function runAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
-  fn: (value: z.output<S>, actor: Actor, zone: Zone) => T | Promise<T>,
+  fn: (value: z.output<S>, actor: Actor, zone: Zone, t: Translate) => T | Promise<T>,
 ): Promise<ActionResult<T>> {
   const session = await currentSession();
-  if (!session) return { ok: false, error: "Please sign in." };
-  const result = await toResult(schema, input, (value) => fn(value, session.actor, session.zone));
+  // Messages are written in the person's language; `t` reads the `actions` namespace, e.g. `t("timer.tracking", { project })`.
+  const tr = await translatorFor(session?.locale ?? "en");
+  if (!session) return { ok: false, error: tr("actions")("signIn") };
+  const t = tr("actions");
+  const tv = tr("validation");
+  const result = await toResult(
+    schema,
+    input,
+    (value) => fn(value, session.actor, session.zone, t),
+    (message) => validationText(tv, message),
+  );
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { CurrencyCircleDollarIcon, ListBulletsIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { CURRENCIES, rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
@@ -37,6 +36,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { createClientAction, updateClientAction } from "@/lib/actions/clients";
 import { firstTabWithError, tabsWithErrors } from "@/lib/form-tabs";
 import { type ClientForm, clientForm } from "@/lib/schemas";
+import { useZodResolver } from "@/lib/use-zod-resolver";
 
 const NO_CURRENCY = "__none__";
 
@@ -104,7 +104,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const form = useForm<ClientForm>({
-    resolver: zodResolver(clientForm),
+    resolver: useZodResolver(clientForm),
     defaultValues: {
       name: client?.name ?? "",
       code: client?.code ?? "",

@@ -16,15 +16,17 @@ export async function toResult<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   fn: (value: z.output<S>) => T | Promise<T>,
+  /** Turns a schema's message key into text in the person's language (see `lib/validation.ts`). */
+  text: (message: string) => string = (m) => m,
 ): Promise<ActionResult<T>> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
       const key = issue.path.join(".");
-      if (!(key in fieldErrors)) fieldErrors[key] = issue.message;
+      if (!(key in fieldErrors)) fieldErrors[key] = text(issue.message);
     }
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input.", fieldErrors };
+    return { ok: false, error: text(parsed.error.issues[0]?.message ?? "Invalid input."), fieldErrors };
   }
   try {
     return { ok: true, data: await fn(parsed.data) };

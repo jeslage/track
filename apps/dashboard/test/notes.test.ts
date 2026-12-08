@@ -10,6 +10,7 @@ const html = (markdown: string | null) =>
   renderToStaticMarkup(
     createElement(NextIntlClientProvider, {
       locale: "en",
+      timeZone: "UTC",
       messages: { entries },
       // biome-ignore lint/correctness/noChildrenProp: a .ts file, so the provider's children go in props
       children: createElement(Notes, { markdown }),

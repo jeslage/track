@@ -23,6 +23,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { type MailOutcome, mailInvitation } from "@/lib/invitation-mail";
+import type { Translate } from "@/lib/messages";
 import {
   type AssignClientInput,
   type AssignInput,
@@ -45,11 +46,12 @@ import {
 type Done = { message: string };
 
 /** Teams exist only on a server with accounts; without them these actions refuse instead of acting on nothing. */
-const needAccounts = () => {
-  if (!accountsEnabled()) throw new TrackError("Members need accounts: set BETTER_AUTH_SECRET and BETTER_AUTH_URL.");
+const needAccounts = (t: Translate) => {
+  if (!accountsEnabled()) throw new TrackError(t("members.needAccounts"));
 };
 
-const nameOf = (userId: string) => listMembers().find((m) => m.userId === userId)?.name ?? "that person";
+const nameOf = (userId: string, t: Translate) =>
+  listMembers().find((m) => m.userId === userId)?.name ?? t("members.thatPerson");
 
 /**
  * Makes an invitation and, when the server can send mail, mails it. The page turns the returned path into a link (it
@@ -58,11 +60,11 @@ const nameOf = (userId: string) => listMembers().find((m) => m.userId === userId
 export async function inviteAction(
   input: InviteForm,
 ): Promise<ActionResult<Done & { path: string; mail: MailOutcome }>> {
-  return runAction(inviteForm, input, async (v, actor) => {
-    needAccounts();
+  return runAction(inviteForm, input, async (v, actor, _zone, t) => {
+    needAccounts(t);
     const invitation = createInvitation({ email: v.email, role: v.role as Role }, actor);
     const mail = await mailInvitation(invitation, actor);
-    return { message: `Invited ${invitation.email}`, path: `/invite/${invitation.id}`, mail };
+    return { message: t("members.invited", { email: invitation.email }), path: `/invite/${invitation.id}`, mail };
   });
 }
 
@@ -70,83 +72,95 @@ export async function inviteAction(
 export async function resendInvitationAction(input: {
   id: string;
 }): Promise<ActionResult<Done & { mail: MailOutcome }>> {
-  return runAction(invitationIdInput, input, async (v, actor) => {
-    needAccounts();
+  return runAction(invitationIdInput, input, async (v, actor, _zone, t) => {
+    needAccounts(t);
     const invitation = invitationToResend(v.id, actor);
     const mail = await mailInvitation(invitation, actor);
-    return { message: mail.status === "sent" ? `Sent again to ${invitation.email}` : "Not sent", mail };
+    return {
+      message: mail.status === "sent" ? t("members.resent", { email: invitation.email }) : t("members.notSent"),
+      mail,
+    };
   });
 }
 
 export async function cancelInvitationAction(input: { id: string }): Promise<ActionResult<Done>> {
-  return runAction(invitationIdInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(invitationIdInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     cancelInvitation(v.id, actor);
-    return { message: "Invitation canceled" };
+    return { message: t("members.canceled") };
   });
 }
 
 export async function changeRoleAction(input: ChangeRoleInput): Promise<ActionResult<Done>> {
-  return runAction(changeRoleInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(changeRoleInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     changeRole(v.userId, v.role as Role, actor);
-    return { message: `${nameOf(v.userId)} is now ${v.role.replace("_", " ")}` };
+    return { message: t("members.roleNow", { name: nameOf(v.userId, t), role: t(`members.role.${v.role}`) }) };
   });
 }
 
 export async function removeMemberAction(input: { userId: string }): Promise<ActionResult<Done>> {
-  return runAction(memberIdInput, input, (v, actor) => {
-    needAccounts();
-    const name = nameOf(v.userId);
+  return runAction(memberIdInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
+    const name = nameOf(v.userId, t);
     removeMember(v.userId, actor);
-    return { message: `Removed ${name}` };
+    return { message: t("members.removed", { name }) };
   });
 }
 
 export async function assignProjectAction(input: AssignInput): Promise<ActionResult<Done>> {
-  return runAction(assignInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(assignInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     assignProject(v.projectId, v.userId, v.role, actor);
-    return { message: `${nameOf(v.userId)} is ${v.role === "lead" ? "leading" : "on"} the project` };
+    return {
+      message: t(v.role === "lead" ? "members.projectLead" : "members.projectMember", { name: nameOf(v.userId, t) }),
+    };
   });
 }
 
 export async function unassignProjectAction(input: UnassignInput): Promise<ActionResult<Done>> {
-  return runAction(unassignInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(unassignInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     const lead = projectTeam(v.projectId, actor).find((t) => t.userId === v.userId)?.role === "lead";
     unassignProject(v.projectId, v.userId, actor);
-    return { message: `${nameOf(v.userId)} is off the project${lead ? " (they were its lead)" : ""}` };
+    return { message: t(lead ? "members.offProjectLead" : "members.offProject", { name: nameOf(v.userId, t) }) };
   });
 }
 
 export async function assignClientAction(input: AssignClientInput): Promise<ActionResult<Done>> {
-  return runAction(assignClientInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(assignClientInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     assignClient(v.clientId, v.userId, v.role, actor);
-    return { message: `${nameOf(v.userId)} ${v.role === "lead" ? "leads" : "works for"} the client` };
+    return {
+      message: t(v.role === "lead" ? "members.clientLead" : "members.clientMember", { name: nameOf(v.userId, t) }),
+    };
   });
 }
 
 export async function unassignClientAction(input: UnassignClientInput): Promise<ActionResult<Done>> {
-  return runAction(unassignClientInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(unassignClientInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     const lead = clientTeam(v.clientId, actor).find((t) => t.userId === v.userId)?.role === "lead";
     unassignClient(v.clientId, v.userId, actor);
-    return { message: `${nameOf(v.userId)} is off the client${lead ? " (they were its lead)" : ""}` };
+    return { message: t(lead ? "members.offClientLead" : "members.offClient", { name: nameOf(v.userId, t) }) };
   });
 }
 
 /** Many assignments of one person in one go (the member page). */
 export async function setAssignmentsAction(input: AssignmentsInput): Promise<ActionResult<Done>> {
-  return runAction(assignmentsInput, input, (v, actor) => {
-    needAccounts();
+  return runAction(assignmentsInput, input, (v, actor, _zone, t) => {
+    needAccounts(t);
     const done = setAssignments(v.userId, { clients: v.clients, projects: v.projects }, actor);
     const parts = [
-      done.added && `${done.added} added`,
-      done.changed && `${done.changed} changed`,
-      done.removed && `${done.removed} removed`,
+      done.added && t("members.added", { count: done.added }),
+      done.changed && t("members.changed", { count: done.changed }),
+      done.removed && t("members.removedCount", { count: done.removed }),
     ].filter(Boolean);
-    return { message: `${nameOf(v.userId)}: ${parts.length ? parts.join(", ") : "nothing to change"}` };
+    return {
+      message: t("members.assignmentsDone", {
+        name: nameOf(v.userId, t),
+        summary: parts.length ? parts.join(", ") : t("members.nothing"),
+      }),
+    };
   });
 }
