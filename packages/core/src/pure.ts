@@ -11,9 +11,28 @@ export function parseDuration(input: string): number | undefined {
   return Math.round((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60_000);
 }
 
-/** `Intl` unit formatters for one language tag: hours, minutes and two-digit minutes (the "05" in "1h 05m"). */
+/**
+ * Compact unit symbols for the languages we ship. Fixed on purpose: `Intl`'s narrow units come from the platform's
+ * ICU data, which differs (macOS "1h 05min", the Linux image "1 Std. 05 Min."), so the same page would read
+ * differently in development and in production. Other tags fall back to `Intl`.
+ */
+const UNIT_SYMBOLS: Record<string, { h: string; m: string }> = {
+  en: { h: "h", m: "m" },
+  de: { h: "h", m: "min" },
+};
+
+/** Unit formatters for one language tag: hours, minutes and two-digit minutes (the "05" in "1h 05m"). */
 function unitFormats(tag: string) {
-  // Narrow in every language: compact, "1h 05m" in English, "1h 05min" in German.
+  const symbols = UNIT_SYMBOLS[tag.split("-")[0].toLowerCase()];
+  if (symbols) {
+    const digits = new Intl.NumberFormat(tag);
+    const two = new Intl.NumberFormat(tag, { minimumIntegerDigits: 2 });
+    return {
+      h: { format: (n: number) => `${digits.format(n)}${symbols.h}` },
+      m: { format: (n: number) => `${digits.format(n)}${symbols.m}` },
+      mm: { format: (n: number) => `${two.format(n)}${symbols.m}` },
+    };
+  }
   const unit = (u: "hour" | "minute", minimumIntegerDigits = 1) =>
     new Intl.NumberFormat(tag, { style: "unit", unit: u, unitDisplay: "narrow", minimumIntegerDigits });
   return { h: unit("hour"), m: unit("minute"), mm: unit("minute", 2) };
