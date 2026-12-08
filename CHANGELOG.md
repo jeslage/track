@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0](https://github.com/jeslage/track/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+
+### Features
+
+* **dashboard:** add a per-person language preference ([fc55116](https://github.com/jeslage/track/commit/fc551168a28b98d1bfc0c9cdef7ac8ca52b3c485))
+* **dashboard:** format dates and numbers in the chosen language ([33668e3](https://github.com/jeslage/track/commit/33668e3de545679ca0f2c4bff470e2dbcdd4f8eb))
+* **dashboard:** show client dots and project keys in selects ([82ed810](https://github.com/jeslage/track/commit/82ed8104b16e7343279667bb3f56f14a5ac7e481))
+* **dashboard:** translate action messages and form validation ([b69e2b9](https://github.com/jeslage/track/commit/b69e2b969969052a6ed2b41e4cd02655491f682e))
+* **dashboard:** translate duration units ([0e39861](https://github.com/jeslage/track/commit/0e398610fce650a5755cd295a69b144e5d2f292d))
+* **dashboard:** translate the interface into German ([83eec86](https://github.com/jeslage/track/commit/83eec86213dc3d3a4c00637872d475e965a77557))
+* translate core rule errors in the dashboard ([a5f95db](https://github.com/jeslage/track/commit/a5f95dbb19a4ea07d8e30dc20b2d01448ecb6a05))
+
+
+### Bug Fixes
+
+* **auth:** list a person's devices without the freshness check ([de3f926](https://github.com/jeslage/track/commit/de3f926092b095f7121c9f0c8e264bb65649efec))
+* **core:** fixed unit symbols for durations ([8dc8f56](https://github.com/jeslage/track/commit/8dc8f565851658c4a58ddc948739c69730b6ea26))
+* **dashboard:** add an icon to the Preferences settings tab ([6817398](https://github.com/jeslage/track/commit/6817398c9a37be31045ffd52c022a8819659b49c))
+* **dashboard:** translate the period labels on project and client pages ([c55b071](https://github.com/jeslage/track/commit/c55b0719acd7e8bb5b7b56ff14ede9eae7a6e978))
+
 ## [0.3.0](https://github.com/jeslage/track/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
