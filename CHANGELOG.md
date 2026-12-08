@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/jeslage/track/compare/v0.4.0...v0.4.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **dashboard:** let sidebar timer buttons wrap so German labels fit ([62e0495](https://github.com/jeslage/track/commit/62e049567d4ea69ec61e06b75d6c7646a2236908))
+
 ## [0.4.0](https://github.com/jeslage/track/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 
