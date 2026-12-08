@@ -1,5 +1,6 @@
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr";
 
+import { getTranslations } from "next-intl/server";
 import { Elapsed } from "@/components/elapsed";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
@@ -11,6 +12,7 @@ import { currentSession } from "@/lib/session";
 
 /** Bottom bar on every page while a timer is running; renders nothing when idle. */
 export async function StatusBar() {
+  const t = await getTranslations("timer");
   const session = await currentSession();
   if (!session) return null;
   const { actor } = session;
@@ -37,9 +39,9 @@ export async function StatusBar() {
             <Elapsed startedAt={timer.startedAt} />
           </span>
           <span className="text-muted-foreground text-xs">
-            {timer.forgotten && <span className="text-destructive">Forgotten?</span>}
+            {timer.forgotten && <span className="text-destructive">{t("forgotten")}</span>}
 
-            {others.length > 0 && ` · +${others.length} more`}
+            {others.length > 0 && ` · ${t("more", { count: others.length })}`}
           </span>
         </div>
       </div>
@@ -52,7 +54,7 @@ export async function StatusBar() {
           trigger={
             <Button variant="secondary" size="icon-lg">
               <ArrowsLeftRightIcon data-icon="inline-start" />
-              <span className="sr-only">Switch</span>
+              <span className="sr-only">{t("switch")}</span>
             </Button>
           }
         />

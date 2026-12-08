@@ -2,6 +2,7 @@
 
 import { SignOutIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth-client";
@@ -19,12 +20,13 @@ export function useSignOut() {
   return { pending, run };
 }
 
-export function SignOutButton({ className, label = "Sign out" }: { className?: string; label?: string }) {
+export function SignOutButton({ className, label }: { className?: string; label?: string }) {
+  const t = useTranslations("common");
   const { pending, run } = useSignOut();
   return (
     <Button variant="ghost" size="sm" className={className} disabled={pending} onClick={run}>
       <SignOutIcon />
-      {label}
+      {label ?? t("signOut")}
     </Button>
   );
 }

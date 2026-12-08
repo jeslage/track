@@ -1,1 +1,32 @@
-{}
+{
+  "title": "Dashboard",
+  "cards": {
+    "today": "Today",
+    "thisWeek": "This week",
+    "thisMonth": "This month",
+    "week": "Week",
+    "month": "Month",
+    "avgPerTrackedDay": "Avg per tracked day"
+  },
+  "charts": {
+    "trackedPerDay": "Tracked per day",
+    "byClient": "By client",
+    "byProject": "By project",
+    "tracked": "Tracked"
+  },
+  "empty": {
+    "title": "Nothing tracked",
+    "week": "No entries in this week.",
+    "month": "No entries in this month."
+  },
+  "periodNav": {
+    "range": "Range",
+    "week": "Week",
+    "month": "Month",
+    "previousWeek": "Previous week",
+    "previousMonth": "Previous month",
+    "nextWeek": "Next week",
+    "nextMonth": "Next month",
+    "today": "Today"
+  }
+}

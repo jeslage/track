@@ -1,5 +1,6 @@
 import { formatDuration } from "@track/core";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { PeriodNav } from "@/components/period-nav";
@@ -14,9 +15,13 @@ import { requireSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("dashboard");
+  return { title: t("title") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  const t = await getTranslations("dashboard");
   const session = await requireSession();
   // Bad params fall back to the current week instead of failing.
   const parsed = periodParams.safeParse(firstValues(await searchParams));
@@ -25,16 +30,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const stats = getPeriodStats(period, session.actor);
 
   const daysTracked = stats.days.filter((d) => d.ms > 0).length;
-  const scope = period.includesToday ? `This ${range}` : range === "week" ? "Week" : "Month";
+  const scope = period.includesToday
+    ? range === "week"
+      ? t("cards.thisWeek")
+      : t("cards.thisMonth")
+    : range === "week"
+      ? t("cards.week")
+      : t("cards.month");
+  const emptyDescription = t(range === "week" ? "empty.week" : "empty.month");
   const cards = [
-    ...(period.includesToday ? [{ label: "Today", value: formatDuration(stats.todayMs) }] : []),
+    ...(period.includesToday ? [{ label: t("cards.today"), value: formatDuration(stats.todayMs) }] : []),
     { label: scope, value: formatDuration(stats.totalMs) },
-    { label: "Avg per tracked day", value: daysTracked ? formatDuration(stats.totalMs / daysTracked) : "–" },
+    { label: t("cards.avgPerTrackedDay"), value: daysTracked ? formatDuration(stats.totalMs / daysTracked) : "–" },
   ];
 
   return (
     <>
-      <PageHeader title="Dashboard" />
+      <PageHeader title={t("title")} />
       <div className="space-y-6 p-6">
         <PeriodNav period={period} />
 
@@ -43,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Tracked per day</CardTitle>
+              <CardTitle>{t("charts.trackedPerDay")}</CardTitle>
               <CardDescription>{period.label}</CardDescription>
             </CardHeader>
             <CardContent>
@@ -52,12 +64,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>By client</CardTitle>
+              <CardTitle>{t("charts.byClient")}</CardTitle>
               <CardDescription>{period.label}</CardDescription>
             </CardHeader>
             <CardContent>
               {stats.clients.length === 0 ? (
-                <EmptyState title="Nothing tracked" description={`No entries in this ${range}.`} />
+                <EmptyState title={t("empty.title")} description={emptyDescription} />
               ) : (
                 <ClientChart clients={stats.clients} />
               )}
@@ -65,12 +77,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Card>
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>By project</CardTitle>
+              <CardTitle>{t("charts.byProject")}</CardTitle>
               <CardDescription>{period.label}</CardDescription>
             </CardHeader>
             <CardContent>
               {stats.projects.length === 0 ? (
-                <EmptyState title="Nothing tracked" description={`No entries in this ${range}.`} />
+                <EmptyState title={t("empty.title")} description={emptyDescription} />
               ) : (
                 <ProjectChart projects={stats.projects} />
               )}

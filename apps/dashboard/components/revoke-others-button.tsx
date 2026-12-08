@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -19,25 +20,24 @@ import { revokeOtherDevicesAction } from "@/lib/actions/devices";
 
 /** Ends every login but this browser's. Asks first, because it also ends the terminal logins. */
 export function RevokeOthersButton({ count }: { count: number }) {
+  const t = useTranslations("settings.devices");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
     <AlertDialog>
       <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={pending} />}>
-        Log out all other devices
+        {t("logOutOthers")}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Log out {count === 1 ? "the other device" : `the ${count} other devices`}?
-          </AlertDialogTitle>
+          <AlertDialogTitle>{t("logOutOthersTitle", { count })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Their sync stops at once, and each machine that ran <code>track login</code> has to log in again. This
-            browser stays signed in.
+            {t.rich("logOutOthersDescription", { code: (chunks) => <code>{chunks}</code> })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() =>
@@ -49,7 +49,7 @@ export function RevokeOthersButton({ count }: { count: number }) {
               })
             }
           >
-            Log out
+            {t("logOut")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

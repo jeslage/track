@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,8 @@ export function ZoneForm({
   /** What "automatic" means here, e.g. "Follow my browser". */
   automaticLabel?: string;
 }) {
+  const t = useTranslations("settings.timeZone");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [value, setValue] = useState(current === "" ? AUTO : current);
@@ -40,10 +43,10 @@ export function ZoneForm({
   const zones = useMemo(() => allZones(), []);
   const items = useMemo(
     () => [
-      ...(kind === "display" ? [{ value: AUTO, label: automaticLabel ?? "Automatic" }] : []),
+      ...(kind === "display" ? [{ value: AUTO, label: automaticLabel ?? t("automatic") }] : []),
       ...zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") })),
     ],
-    [kind, automaticLabel, zones],
+    [kind, automaticLabel, zones, t],
   );
   const dirty = (value === AUTO ? "" : value) !== current;
 
@@ -65,7 +68,7 @@ export function ZoneForm({
   return (
     <div className="flex flex-wrap items-start gap-3">
       <Field data-invalid={!!error} className="min-w-64 flex-1">
-        <FieldLabel htmlFor={`zone-${kind}`}>Time zone</FieldLabel>
+        <FieldLabel htmlFor={`zone-${kind}`}>{t("label")}</FieldLabel>
         <div className="flex items-center gap-3">
           <Select items={items} value={value} onValueChange={(v) => v && setValue(v)}>
             <SelectTrigger id={`zone-${kind}`} className="min-w-0 flex-1" aria-invalid={!!error}>
@@ -80,10 +83,10 @@ export function ZoneForm({
             </SelectContent>
           </Select>
           <Button type="button" onClick={save} disabled={pending || !dirty}>
-            {pending ? "Saving…" : "Save"}
+            {pending ? tc("saving") : tc("save")}
           </Button>
         </div>
-        <FieldDescription>Currently {effective}.</FieldDescription>
+        <FieldDescription>{t("current", { zone: effective })}</FieldDescription>
         {error && <FieldError>{error}</FieldError>}
       </Field>
     </div>

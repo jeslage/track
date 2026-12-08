@@ -1,1 +1,86 @@
-{}
+{
+  "metaTitle": "Projekte",
+  "metaTitleFallback": "Projekt",
+  "list": {
+    "title": "Projekte",
+    "ignoredClient": "Unbekannter Kunde \"{client}\" wurde ignoriert.",
+    "emptyTitle": "Noch keine Projekte",
+    "emptyDescription": "Lege dein erstes Projekt an, um Zeit zu erfassen.",
+    "archived": "archiviert",
+    "columns": {
+      "key": "Kürzel",
+      "name": "Name",
+      "client": "Kunde",
+      "progress": "Fortschritt",
+      "timer": "Timer"
+    }
+  },
+  "detail": {
+    "breadcrumb": "Projekte",
+    "never": "nie",
+    "archived": "archiviert",
+    "stats": {
+      "totalTracked": "Insgesamt erfasst",
+      "lastTracked": "Zuletzt erfasst"
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "entries": "Zeiteinträge",
+      "team": "Team"
+    },
+    "trackedPerDay": "Erfasst pro Tag",
+    "noEntries": "Keine Einträge in {period}."
+  },
+  "filter": {
+    "client": "Kunde",
+    "all": "Alle",
+    "noClient": "Kein Kunde"
+  },
+  "actions": {
+    "actionsFor": "Aktionen für {key}",
+    "edit": "Bearbeiten",
+    "restore": "Wiederherstellen",
+    "archive": "Archivieren",
+    "delete": "Löschen",
+    "deleteTitle": "{key} {name} löschen?",
+    "hasEntries": "Das Projekt hat {count, plural, one {# Zeiteintrag} other {# Zeiteinträge}}. Wähle, wohin sie sollen.",
+    "hasEntriesTracked": "Das Projekt hat {count, plural, one {# Zeiteintrag} other {# Zeiteinträge}} ({tracked} erfasst). Wähle, wohin sie sollen.",
+    "mergeEntriesTo": "Zeiteinträge zusammenführen mit",
+    "nowhere": "Nirgendwohin",
+    "mergeDescription": "{count, plural, one {Der # Zeiteintrag} other {Die # Zeiteinträge}} und die Verzeichnis-Verknüpfungen werden mit {target} zusammengeführt, danach wird {name} gelöscht.",
+    "deleteWithEntriesDescription": "{count, plural, one {Der # Zeiteintrag wird} other {Die # Zeiteinträge werden}} zusammen mit {name} gelöscht.",
+    "typeToConfirm": "Tippe <code>{phrase}</code> zur Bestätigung",
+    "mergeAndDelete": "Mit {key} zusammenführen und löschen",
+    "deleteProjectAndEntries": "Projekt und {count, plural, one {# Zeiteintrag} other {# Zeiteinträge}} löschen",
+    "noEntriesDescription": "Das Projekt hat keine Zeiteinträge. Das lässt sich nicht rückgängig machen.",
+    "cancel": "Abbrechen",
+    "deleteProject": "Projekt löschen",
+    "add": "Projekt hinzufügen"
+  },
+  "editor": {
+    "editTitle": "{key} bearbeiten",
+    "addTitle": "Projekt hinzufügen",
+    "editDescription": "Benenne das Projekt um oder ändere seinen Kunden.",
+    "addDescription": "Das Kürzel eines Projekts stammt von seinem Kunden, z. B. MA-1.",
+    "tabs": {
+      "general": "Allgemein",
+      "billing": "Budget & Abrechnung",
+      "properties": "Eigenschaften"
+    },
+    "hasErrors": "enthält Fehler",
+    "name": "Name",
+    "client": "Kunde",
+    "noClient": "Kein Kunde",
+    "movingClient": "Beim Wechsel zu einem anderen Kunden bekommt das Projekt ein neues Kürzel.",
+    "notes": "Notizen",
+    "planned": "Geplante Zeit",
+    "plannedPlaceholder": "z. B. 40h oder 5d",
+    "plannedHint": "Optionales Budget in Stunden (40, 7:30) oder Arbeitstagen (5d, 2d 4h); ein Tag hat {hours} Std.",
+    "rate": "Stundensatz",
+    "ratePlaceholder": "Optional, z. B. 120",
+    "rateHint": "Überschreibt den Stundensatz des Kunden, in dessen Währung. Leer verwendet den Satz des Kunden.",
+    "billable": "Abrechenbar",
+    "save": "Speichern",
+    "add": "Hinzufügen"
+  }
+}

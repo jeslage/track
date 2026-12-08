@@ -4,6 +4,7 @@ import { formatDay } from "@track/core/pure";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -42,6 +43,7 @@ export const runtime = "nodejs";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { actor } = await requireSession();
+  const t = await getTranslations("clients");
   const slug = decodeParam((await params).slug);
   const client =
     slug === null
@@ -49,7 +51,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       : getClientTree(actor).find(
           (c) => c.id !== null && (c.code?.toLowerCase() === slug.toLowerCase() || c.id === slug),
         );
-  return { title: client?.name ?? "Client" };
+  return { title: client?.name ?? t("metaTitleFallback") };
 }
 
 const PROJECT_DEFAULT_SORT: Sort = { id: "project", dir: "asc" };
@@ -69,6 +71,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
   const { actor, zone, reportZone } = await requireSession();
+  const t = await getTranslations("clients.detail");
   const { slug } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
@@ -97,7 +100,7 @@ export default async function Page({
   const rawParams = firstValues(sp);
   const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
   const projectColumns: ColumnSpec[] = [
-    { id: "project", label: "Project", icon: <FolderIcon />, sortable: true, hideable: false },
+    { id: "project", label: t("columns.project"), icon: <FolderIcon />, sortable: true, hideable: false },
     {
       id: "period",
       label: period.label,
@@ -107,15 +110,15 @@ export default async function Page({
     },
     {
       id: "progress",
-      label: "Progress",
+      label: t("columns.progress"),
       icon: <ChartBarHorizontalIcon />,
       sortable: true,
       className: "text-right",
     },
-    { id: "last", label: "Last tracked", icon: <CalendarBlankIcon />, sortable: true },
+    { id: "last", label: t("columns.lastTracked"), icon: <CalendarBlankIcon />, sortable: true },
     {
       id: "timer",
-      label: "Timer",
+      label: t("columns.timer"),
       hideable: false,
       hideHeader: true,
       className: "w-12",
@@ -143,26 +146,26 @@ export default async function Page({
       ),
       period: formatDuration(periodMsByKey.get(p.key) ?? 0),
       progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
-      last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : "never",
+      last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : t("never"),
       timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
     },
   }));
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
-    { label: "Total tracked", value: formatDuration(totalMs) },
+    { label: t("stats.totalTracked"), value: formatDuration(totalMs) },
     { label: period.label, value: formatDuration(periodMs) },
-    { label: "Projects", value: String(c.projects.length) },
+    { label: t("stats.projects"), value: String(c.projects.length) },
     {
-      label: "Last tracked",
-      value: lastStartedAt ? formatDay(zone, lastStartedAt, DATE) : "never",
+      label: t("stats.lastTracked"),
+      value: lastStartedAt ? formatDay(zone, lastStartedAt, DATE) : t("never"),
     },
   ];
 
   return (
     <>
       {c.id && <PageCommands page={{ kind: "client", client: { ...c, id: c.id } }} />}
-      <PageHeader title={c.name} parents={[{ label: "Clients", href: "/clients" }]} />
+      <PageHeader title={c.name} parents={[{ label: t("breadcrumb"), href: "/clients" }]} />
 
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -188,19 +191,19 @@ export default async function Page({
         <RouteTabs
           value={tab}
           tabs={[
-            { value: "overview", label: "Overview", href: tabHref("overview") },
-            { value: "projects", label: "Projects", href: tabHref("projects") },
-            { value: "entries", label: "Time entries", href: tabHref("entries") },
+            { value: "overview", label: t("tabs.overview"), href: tabHref("overview") },
+            { value: "projects", label: t("tabs.projects"), href: tabHref("projects") },
+            { value: "entries", label: t("tabs.entries"), href: tabHref("entries") },
             ...(c.id
               ? [
                   {
                     value: "reports",
-                    label: "Reports",
+                    label: t("tabs.reports"),
                     href: tabHref("reports"),
                   },
                 ]
               : []),
-            ...(team ? [{ value: "team", label: "Team", href: tabHref("team") }] : []),
+            ...(team ? [{ value: "team", label: t("tabs.team"), href: tabHref("team") }] : []),
           ]}
         />
 
@@ -217,8 +220,8 @@ export default async function Page({
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle>Tracked per day</CardTitle>
-                  <CardDescription>All projects, {period.label}</CardDescription>
+                  <CardTitle>{t("trackedPerDay")}</CardTitle>
+                  <CardDescription>{t("allProjectsPeriod", { period: period.label })}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <DayChart days={days} color={c.color} />
@@ -226,12 +229,12 @@ export default async function Page({
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>By project</CardTitle>
+                  <CardTitle>{t("byProject")}</CardTitle>
                   <CardDescription>{period.label}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {projects.length === 0 ? (
-                    <EmptyState title="Nothing tracked" description="No entries in this period." />
+                    <EmptyState title={t("nothingTracked")} description={t("nothingTrackedDescription")} />
                   ) : (
                     <ProjectChart projects={projects} />
                   )}
@@ -242,7 +245,7 @@ export default async function Page({
         )}
 
         {tab === "projects" && c.projects.length === 0 && (
-          <EmptyState title="No projects yet" description="Add a project to start tracking for this client.">
+          <EmptyState title={t("noProjectsTitle")} description={t("noProjectsDescription")}>
             {c.id && c.canCreateProject && <AddProjectButton clientId={c.id} />}
           </EmptyState>
         )}
@@ -269,7 +272,7 @@ export default async function Page({
               sort={sort}
               showProject
               editable
-              empty={`No entries in ${period.label}.`}
+              empty={t("noEntries", { period: period.label })}
               toolbarStart={<PeriodNav period={period} path={path} extra={{ tab }} />}
               toolbarEnd={can.canTrack ? <AddEntryButton /> : undefined}
             />
@@ -287,7 +290,7 @@ export default async function Page({
               sort={parseReportSort(rawParams)}
             />
           ) : (
-            <p className="text-muted-foreground text-sm">No report available.</p>
+            <p className="text-muted-foreground text-sm">{t("noReport")}</p>
           ))}
       </div>
     </>

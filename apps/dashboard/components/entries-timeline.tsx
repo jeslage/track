@@ -2,6 +2,7 @@ import { Clock } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
 import { dayStart, formatClock, formatDay, type Zone } from "@track/core/pure";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { EntryActions } from "@/components/entry-actions";
@@ -18,10 +19,10 @@ const DAY: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month
  * bundle; the row menu (`EntryActions`) is the only client part and needs the layout's `EntryEditorProvider`.
  * `entries` must be newest first.
  */
-export function EntriesTimeline({
+export async function EntriesTimeline({
   zone,
   entries,
-  empty = "Nothing has been tracked yet.",
+  empty,
   editable = false,
 }: {
   zone: Zone;
@@ -29,7 +30,9 @@ export function EntriesTimeline({
   empty?: string;
   editable?: boolean;
 }) {
-  if (entries.length === 0) return <EmptyState title="No entries" description={empty} />;
+  const t = await getTranslations("entries");
+  if (entries.length === 0)
+    return <EmptyState title={t("table.emptyTitle")} description={empty ?? t("table.emptyDefault")} />;
 
   return (
     <div className="space-y-8">
@@ -75,7 +78,7 @@ export function EntriesTimeline({
                       strokeLinecap="round"
                     />
                   </svg>
-                  {formatDuration(item.ms)} idle
+                  {t("timeline.idle", { duration: formatDuration(item.ms) })}
                 </li>
               ) : (
                 <Row
@@ -88,6 +91,7 @@ export function EntriesTimeline({
                   sameBelow={below?.kind === "entry" && below.entry.clientId === item.entry.clientId}
                   zone={zone}
                   editable={editable}
+                  now={t("now")}
                 />
               );
             })}
@@ -105,6 +109,7 @@ function Row({
   sameBelow,
   zone,
   editable,
+  now,
 }: {
   entry: TimerEntry;
   /** The entry right above follows without idle time: its start is this entry's end, so it draws that point. */
@@ -115,6 +120,7 @@ function Row({
   sameBelow: boolean;
   zone: Zone;
   editable: boolean;
+  now: string;
 }): ReactNode {
   const color = e.clientColor ?? "var(--muted-foreground)";
   // points sit on the row's edges and straddle the rail (5px = half a dot); the ring cuts the line around them
@@ -150,7 +156,7 @@ function Row({
           <span className="text-foreground font-medium">{formatDuration(e.durationMs)}</span>
           <span aria-hidden>·</span>
           <span>
-            {formatClock(zone, e.startedAt)} – {e.endedAt ? formatClock(zone, e.endedAt) : "now"}
+            {formatClock(zone, e.startedAt)} – {e.endedAt ? formatClock(zone, e.endedAt) : now}
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-2">

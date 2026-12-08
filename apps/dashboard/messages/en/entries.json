@@ -1,1 +1,100 @@
-{}
+{
+  "page": {
+    "title": "Time entries",
+    "history": "History",
+    "ignoredUnknown": "Ignored unknown {items}.",
+    "noMatch": "No entries match."
+  },
+  "now": "now",
+  "table": {
+    "emptyTitle": "No entries",
+    "emptyDefault": "Nothing has been tracked yet.",
+    "you": "You",
+    "columns": {
+      "project": "Project",
+      "date": "Date",
+      "time": "Time",
+      "duration": "Duration",
+      "client": "Client",
+      "person": "Person",
+      "description": "Description",
+      "actions": "Actions"
+    }
+  },
+  "timeline": {
+    "idle": "{duration} idle"
+  },
+  "actions": {
+    "menu": "Entry actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "undo": "Undo",
+    "add": "Add entry"
+  },
+  "editor": {
+    "editTitle": "Edit entry",
+    "addTitle": "Add entry",
+    "editDescription": "Fix the project, times, or description.",
+    "addDescription": "Add finished time you didn't track.",
+    "project": "Project",
+    "chooseProject": "Choose a project",
+    "description": "Description",
+    "optional": "Optional",
+    "day": "Day",
+    "start": "Start",
+    "end": "End",
+    "endsOn": "Ends on {date}.",
+    "duration": "Duration",
+    "save": "Save",
+    "add": "Add"
+  },
+  "filter": {
+    "dateRange": "Date range",
+    "client": "Client",
+    "project": "Project",
+    "all": "All",
+    "apply": "Apply",
+    "reset": "Reset"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "summary": "Page {page} of {pageCount} · {total, plural, one {# entry} other {# entries}}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "pickers": {
+    "pickDay": "Pick a day",
+    "pickDateTime": "Pick date and time",
+    "pickMonth": "Pick a month",
+    "anyDate": "Any date",
+    "from": "From {date}",
+    "until": "Until {date}",
+    "clear": "Clear",
+    "done": "Done",
+    "now": "Now",
+    "hour": "Hour",
+    "minute": "Minute",
+    "previousYear": "Previous year",
+    "nextYear": "Next year"
+  },
+  "dataTable": {
+    "columns": "Columns",
+    "sortBy": "Sort by {title}"
+  },
+  "notes": {
+    "showMore": "Show more",
+    "showLess": "Show less"
+  },
+  "richText": {
+    "notes": "Notes",
+    "bold": "Bold",
+    "italic": "Italic",
+    "link": "Link",
+    "bulletedList": "Bulleted list",
+    "numberedList": "Numbered list",
+    "linkAddress": "Link address",
+    "apply": "Apply",
+    "remove": "Remove",
+    "invalidLink": "Use a web or mail address"
+  }
+}

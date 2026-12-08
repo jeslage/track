@@ -2,6 +2,7 @@
 
 import { SlidersHorizontalIcon } from "@phosphor-icons/react";
 import type { Column } from "@tanstack/react-table";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,9 +13,10 @@ import {
 
 /** "Columns" menu: one checkbox per hideable column. Stays open while toggling. */
 export function ViewOptions<TData>({ columns }: { columns: Column<TData, unknown>[] }) {
+  const t = useTranslations("entries.dataTable");
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label="Columns" />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-lg" aria-label={t("columns")} />}>
         <SlidersHorizontalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">

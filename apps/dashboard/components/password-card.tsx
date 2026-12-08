@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircleIcon, EnvelopeSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import { emailPasswordLinkAction } from "@/lib/actions/account";
  * of yours. Without mail on the server there is no way to verify, so the card says so.
  */
 export function PasswordCard({ email, mailOn }: { email: string; mailOn: boolean }) {
+  const t = useTranslations("settings.password");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -29,53 +31,46 @@ export function PasswordCard({ email, mailOn }: { email: string; mailOn: boolean
       return setState("idle");
     }
     setState("sent");
-    toast.success(`Link sent to ${email}`);
+    toast.success(t("toast", { email }));
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Password</CardTitle>
-        <CardDescription>
-          {mailOn
-            ? "To change it, we email a link to your address. You choose the new password there."
-            : "Changing your password needs mail on this server, so it can be verified."}
-        </CardDescription>
+        <CardTitle>{t("title")}</CardTitle>
+        <CardDescription>{mailOn ? t("descriptionMail") : t("descriptionNoMail")}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3">
         {mailOn ? (
           <>
             <p className="text-muted-foreground text-sm">
-              The link works once and for an hour. When you use it, you are signed out everywhere, this browser and
-              every machine that ran <code>track login</code>, and sign in again with the new password.
+              {t.rich("info", { code: (chunks) => <code>{chunks}</code> })}
             </p>
             <Button variant="outline" onClick={send} disabled={state === "sending"}>
               <EnvelopeSimpleIcon data-icon="inline-start" />
-              {state === "sending" ? "Sending…" : state === "sent" ? "Send it again" : "Email me a link"}
+              {state === "sending" ? t("sending") : state === "sent" ? t("sendAgain") : t("emailMe")}
             </Button>
             {state === "sent" && (
               <Alert role="status">
                 <CheckCircleIcon />
-                <AlertTitle>Link sent</AlertTitle>
+                <AlertTitle>{t("sentTitle")}</AlertTitle>
                 <AlertDescription>
-                  A link is on its way to <strong>{email}</strong>. It can take a minute; if it doesn't arrive, check
-                  your spam folder, and you can ask again after two minutes.
+                  {t.rich("sentDescription", { email, strong: (chunks) => <strong>{chunks}</strong> })}
                 </AlertDescription>
               </Alert>
             )}
             {error && (
               <Alert variant="destructive">
                 <WarningCircleIcon />
-                <AlertTitle>Couldn't send the link</AlertTitle>
+                <AlertTitle>{t("failedTitle")}</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
           </>
         ) : (
           <p className="text-muted-foreground text-sm">
-            Ask whoever runs this server to make you a reset link (<code>bun run server:reset-password</code> on the
-            server).
+            {t.rich("noMail", { code: (chunks) => <code>{chunks}</code> })}
           </p>
         )}
       </CardContent>

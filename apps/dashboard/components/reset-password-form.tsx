@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Logo } from "@/components/logo";
@@ -20,6 +21,7 @@ type Stage = "reading" | "form" | "invalid" | "done";
  * address bar at once, so it doesn't stay in the history or travel in a Referer header, and kept in memory only.
  */
 export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean }) {
+  const t = useTranslations("auth");
   const [stage, setStage] = useState<Stage>("reading");
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -53,36 +55,34 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
   }
 
   const title =
-    stage === "done" ? "Password changed" : stage === "invalid" ? "This link doesn't work" : "Choose a new password";
+    stage === "done" ? t("reset.titleDone") : stage === "invalid" ? t("reset.titleInvalid") : t("reset.titleForm");
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
         <div className="mb-2 flex items-center gap-2 font-bold text-lg">
           <Logo className="size-5 shrink-0 text-primary" />
-          track
+          {t("brand")}
         </div>
         <CardTitle>{title}</CardTitle>
         <CardDescription>
-          {stage === "done" &&
-            "You were signed out everywhere, including your terminal (run `track login` again). Sign in with the new password."}
-          {stage === "invalid" &&
-            "It was already used, has expired, or isn't complete. Reset links work once and for an hour."}
-          {stage === "form" && "You'll be signed out everywhere, including your terminal, once it is changed."}
+          {stage === "done" && t("reset.descDone")}
+          {stage === "invalid" && t("reset.descInvalid")}
+          {stage === "form" && t("reset.descForm")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {stage === "done" && (
           <Link href="/login" className="text-sm underline underline-offset-4">
-            Go to sign in
+            {t("reset.goToSignIn")}
           </Link>
         )}
         {stage === "invalid" &&
           (canRequestNew ? (
             <Link href="/forgot-password" className="text-sm underline underline-offset-4">
-              Ask for a new link
+              {t("reset.askNew")}
             </Link>
           ) : (
-            <p className="text-muted-foreground text-sm">Ask whoever runs this server for a new one.</p>
+            <p className="text-muted-foreground text-sm">{t("reset.askOperator")}</p>
           ))}
         {stage === "form" && (
           <form onSubmit={form.handleSubmit(submit)} noValidate>
@@ -92,7 +92,7 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
                 name="password"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="reset-password">New password</FieldLabel>
+                    <FieldLabel htmlFor="reset-password">{t("reset.newPassword")}</FieldLabel>
                     <Input
                       id="reset-password"
                       type="password"
@@ -100,7 +100,7 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
                       aria-invalid={fieldState.invalid}
                       {...field}
                     />
-                    {!fieldState.invalid && <FieldDescription>At least 8 characters.</FieldDescription>}
+                    {!fieldState.invalid && <FieldDescription>{t("atLeast8")}</FieldDescription>}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
@@ -110,7 +110,7 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
                 name="confirm"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="reset-confirm">Repeat it</FieldLabel>
+                    <FieldLabel htmlFor="reset-confirm">{t("reset.repeat")}</FieldLabel>
                     <Input
                       id="reset-confirm"
                       type="password"
@@ -124,7 +124,7 @@ export function ResetPasswordCard({ canRequestNew }: { canRequestNew: boolean })
               />
               {error && <FieldError>{error}</FieldError>}
               <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "One moment…" : "Change password"}
+                {form.formState.isSubmitting ? t("oneMoment") : t("reset.button")}
               </Button>
             </FieldGroup>
           </form>

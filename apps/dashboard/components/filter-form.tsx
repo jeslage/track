@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ClientChoiceLabel, ProjectChoiceLabel } from "@/components/choice-label";
@@ -24,6 +25,7 @@ export function FilterForm({
   defaults: HistoryFilters;
   options: FilterOptions;
 }) {
+  const t = useTranslations("entries.filter");
   const router = useRouter();
   const search = useSearchParams();
   const form = useForm<HistoryFiltersInput, unknown, HistoryFilters>({
@@ -48,7 +50,7 @@ export function FilterForm({
   }
 
   const select = (name: "client" | "project", label: string, choices: { value: string; label: ReactNode }[]) => {
-    const items = [{ value: ALL, label: "All" }, ...choices];
+    const items = [{ value: ALL, label: t("all") }, ...choices];
     return (
       <Controller
         control={form.control}
@@ -85,7 +87,7 @@ export function FilterForm({
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-wrap items-start gap-4" noValidate>
       <Field className="w-auto" data-invalid={Boolean(rangeError)}>
-        <FieldLabel htmlFor="date-range">Date range</FieldLabel>
+        <FieldLabel htmlFor="date-range">{t("dateRange")}</FieldLabel>
         <DateRangePicker
           id="date-range"
           from={form.watch("from") ?? ""}
@@ -101,21 +103,21 @@ export function FilterForm({
       </Field>
       {select(
         "client",
-        "Client",
+        t("client"),
         options.clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
       )}
       {select(
         "project",
-        "Project",
+        t("project"),
         projects.map((p) => ({
           value: p.key,
           label: <ProjectChoiceLabel projectKey={p.key} name={p.name} color={p.color} />,
         })),
       )}
       <div className="flex gap-2 self-end">
-        <Button type="submit">Apply</Button>
+        <Button type="submit">{t("apply")}</Button>
         <Button type="button" variant="ghost" onClick={() => router.push(path)}>
-          Reset
+          {t("reset")}
         </Button>
       </div>
     </form>

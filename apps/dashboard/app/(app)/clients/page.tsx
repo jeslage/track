@@ -1,6 +1,7 @@
 import { FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { AddClientButton, ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
 import { TableToolbar } from "@/components/data-table/toolbar";
@@ -16,19 +17,29 @@ import { parseSort, type Sort, sortRows } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Clients" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("clients");
+  return { title: t("metaTitle") };
+}
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 
-const COLUMNS: ColumnSpec[] = [
-  { id: "key", label: "Key", icon: <HashIcon />, sortable: true, className: "w-px" },
-  { id: "name", label: "Name", icon: <UserIcon />, sortable: true, hideable: false },
-  { id: "projects", label: "Projects", icon: <FolderIcon />, sortable: true, className: "w-px text-right" },
-  { id: "actions", label: "Actions", hideable: false, hideHeader: true, className: "w-10 text-right" },
+const columns = (t: (key: string) => string): ColumnSpec[] => [
+  { id: "key", label: t("list.columns.key"), icon: <HashIcon />, sortable: true, className: "w-px" },
+  { id: "name", label: t("list.columns.name"), icon: <UserIcon />, sortable: true, hideable: false },
+  {
+    id: "projects",
+    label: t("list.columns.projects"),
+    icon: <FolderIcon />,
+    sortable: true,
+    className: "w-px text-right",
+  },
+  { id: "actions", label: t("list.columns.actions"), hideable: false, hideHeader: true, className: "w-10 text-right" },
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const { actor } = await requireSession();
+  const t = await getTranslations("clients");
   const clients = getClientTree(actor);
   const can = getCapabilities(actor);
   const sort = parseSort(firstValues(await searchParams), ["key", "name", "projects"], DEFAULT_SORT);
@@ -58,19 +69,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Clients" />
+      <PageHeader title={t("list.title")} />
       <div className="space-y-4 p-6">
-        <h1 className="text-lg font-semibold">Clients</h1>
+        <h1 className="text-lg font-semibold">{t("list.title")}</h1>
         {clients.length === 0 ? (
           <div className="space-y-4">
             <TableToolbar end={can.canManageClients ? <AddClientButton size="lg" /> : undefined} />
-            <EmptyState title="No clients yet" description="Add your first client to organize projects." />
+            <EmptyState title={t("list.emptyTitle")} description={t("list.emptyDescription")} />
           </div>
         ) : (
           <CellsTable
             tableId="clients"
             initialVisibility={await readColumnVisibility("clients")}
-            columns={COLUMNS}
+            columns={columns(t)}
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}

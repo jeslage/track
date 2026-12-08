@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { useSignOut } from "@/components/sign-out-button";
@@ -49,11 +50,11 @@ const ITEM =
   "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground data-active:active:bg-sidebar-primary";
 
 const items = [
-  { href: "/", label: "Dashboard", icon: SquaresFourIcon },
-  { href: "/entries", label: "Time entries", icon: TimerIcon },
-  { href: "/projects", label: "Projects", icon: FolderSimpleIcon },
-  { href: "/clients", label: "Clients", icon: BuildingsIcon },
-  { href: "/reports", label: "Reports", icon: FileTextIcon },
+  { href: "/", key: "dashboard", icon: SquaresFourIcon },
+  { href: "/entries", key: "entries", icon: TimerIcon },
+  { href: "/projects", key: "projects", icon: FolderSimpleIcon },
+  { href: "/clients", key: "clients", icon: BuildingsIcon },
+  { href: "/reports", key: "reports", icon: FileTextIcon },
 ];
 
 function initials(name: string | null, email: string) {
@@ -64,6 +65,7 @@ function initials(name: string | null, email: string) {
 
 /** The signed-in person: an avatar that opens their account links and sign out. */
 function AccountMenu({ account }: { account: { email: string; name: string | null } }) {
+  const t = useTranslations("nav");
   const router = useRouter();
   const { pending, run } = useSignOut();
   return (
@@ -86,18 +88,18 @@ function AccountMenu({ account }: { account: { email: string; name: string | nul
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push("/settings/account")}>
-              <UserIcon /> Account
+              <UserIcon /> {t("account")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push("/settings/preferences")}>
-              <SlidersIcon /> Preferences
+              <SlidersIcon /> {t("preferences")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push("/settings/devices")}>
-              <DevicesIcon /> Devices
+              <DevicesIcon /> {t("devices")}
             </DropdownMenuItem>
             <ThemeMenu />
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={run}>
-              <SignOutIcon /> Sign out
+              <SignOutIcon /> {t("signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -123,9 +125,10 @@ export function AppSidebar({
   /** The running release, shown under the account menu. */
   version?: string;
 }) {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const router = useRouter();
-  const nav = [...items, ...(showMembers ? [{ href: "/members", label: "Members", icon: UsersThreeIcon }] : [])];
+  const nav = [...items, ...(showMembers ? [{ href: "/members", key: "members", icon: UsersThreeIcon }] : [])];
   return (
     <Sidebar>
       <SidebarHeader className="px-5 py-3 font-bold text-lg border-b h-14 flex justify-center">
@@ -138,7 +141,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {nav.map(({ href, label, icon: Icon }) => (
+              {nav.map(({ href, key, icon: Icon }) => (
                 <SidebarMenuItem key={href}>
                   <SidebarMenuButton
                     render={<Link href={href} />}
@@ -146,7 +149,7 @@ export function AppSidebar({
                     className={ITEM}
                   >
                     <Icon />
-                    <span>{label}</span>
+                    <span>{t(key)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -167,12 +170,12 @@ export function AppSidebar({
                   render={<SidebarMenuButton isActive={pathname.startsWith("/settings")} className={ITEM} />}
                 >
                   <GearSixIcon />
-                  <span>Settings</span>
+                  <span>{t("settings")}</span>
                   <CaretUpDownIcon className="ml-auto shrink-0" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="start" className="min-w-56">
                   <DropdownMenuItem onClick={() => router.push("/settings/preferences")}>
-                    <SlidersIcon /> Preferences
+                    <SlidersIcon /> {t("preferences")}
                   </DropdownMenuItem>
                   <ThemeMenu />
                 </DropdownMenuContent>

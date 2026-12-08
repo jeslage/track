@@ -23,18 +23,32 @@ import type { Sort } from "@/lib/sort";
 /** An entry plus the labels the server formatted (core's time formatting stays out of client bundles). */
 export type EntryRow = { entry: TimerEntry; date: string; time: string; duration: string };
 
+/** Column titles and the "You" label, translated on the server. */
+export type EntryLabels = {
+  project: string;
+  date: string;
+  time: string;
+  duration: string;
+  client: string;
+  person: string;
+  description: string;
+  actions: string;
+  you: string;
+};
+
 function columns(opts: {
   showProject: boolean;
   showClient: boolean;
   showPerson: boolean;
   editable: boolean;
+  labels: EntryLabels;
 }): ColumnDef<EntryRow>[] {
   const cols: ColumnDef<EntryRow>[] = [];
   if (opts.showProject) {
     cols.push({
       id: "project",
       enableHiding: false,
-      meta: { label: "Project", icon: <FolderIcon />, className: "w-px" },
+      meta: { label: opts.labels.project, icon: <FolderIcon />, className: "w-px" },
       enableSorting: true,
       cell: ({
         row: {
@@ -52,19 +66,19 @@ function columns(opts: {
     {
       id: "date",
       enableHiding: false,
-      meta: { label: "Date", icon: <CalendarBlankIcon />, className: "w-px" },
+      meta: { label: opts.labels.date, icon: <CalendarBlankIcon />, className: "w-px" },
       enableSorting: true,
       cell: ({ row }) => <span className="text-muted-foreground">{row.original.date}</span>,
     },
     {
       id: "time",
-      meta: { label: "Time", icon: <ClockIcon />, className: "w-px tabular-nums" },
+      meta: { label: opts.labels.time, icon: <ClockIcon />, className: "w-px tabular-nums" },
       cell: ({ row }) => <span className="text-muted-foreground">{row.original.time}</span>,
     },
     {
       id: "duration",
       enableHiding: false,
-      meta: { label: "Duration", icon: <TimerIcon />, className: "w-px text-right tabular-nums" },
+      meta: { label: opts.labels.duration, icon: <TimerIcon />, className: "w-px text-right tabular-nums" },
       enableSorting: true,
       cell: ({ row: { original: r } }) => (
         <span className="text-foreground font-semibold">
@@ -77,7 +91,7 @@ function columns(opts: {
   if (opts.showClient) {
     cols.push({
       id: "client",
-      meta: { label: "Client", icon: <UserIcon />, className: "w-px" },
+      meta: { label: opts.labels.client, icon: <UserIcon />, className: "w-px" },
       enableSorting: true,
       cell: ({
         row: {
@@ -94,20 +108,20 @@ function columns(opts: {
   if (opts.showPerson) {
     cols.push({
       id: "person",
-      meta: { label: "Person", icon: <UserIcon />, className: "w-px" },
-      cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.person ?? "You"}</span>,
+      meta: { label: opts.labels.person, icon: <UserIcon />, className: "w-px" },
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.person ?? opts.labels.you}</span>,
     });
   }
   cols.push({
     id: "description",
-    meta: { label: "Description", icon: <TextAlignLeftIcon />, className: "max-w-0 truncate" },
+    meta: { label: opts.labels.description, icon: <TextAlignLeftIcon />, className: "max-w-0 truncate" },
     enableSorting: true,
     cell: ({ row }) => <span className="text-muted-foreground">{row.original.entry.description ?? "–"}</span>,
   });
   if (opts.editable) {
     cols.push({
       id: "actions",
-      meta: { label: "Actions", className: "w-10 text-right", hideHeader: true },
+      meta: { label: opts.labels.actions, className: "w-10 text-right", hideHeader: true },
       enableHiding: false,
       // Only your own entries can be changed: somebody else's has no menu.
       cell: ({ row }) => (row.original.entry.own ? <EntryActions entry={row.original.entry} /> : null),
@@ -126,6 +140,7 @@ export function EntriesDataTable({
   initialVisibility,
   toolbarStart,
   toolbarEnd,
+  labels,
 }: {
   tableId: string;
   rows: EntryRow[];
@@ -136,11 +151,12 @@ export function EntriesDataTable({
   initialVisibility: VisibilityState;
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
+  labels: EntryLabels;
 }) {
   const showPerson = rows.some((r) => r.entry.person !== null);
   const cols = useMemo(
-    () => columns({ showProject, showClient, showPerson, editable }),
-    [showProject, showClient, showPerson, editable],
+    () => columns({ showProject, showClient, showPerson, editable, labels }),
+    [showProject, showClient, showPerson, editable, labels],
   );
   return (
     <DataTable

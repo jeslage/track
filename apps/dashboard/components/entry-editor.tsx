@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays, dayKey, formatDuration, parseZonedInput, toZonedInput, type Zone } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
@@ -96,6 +97,7 @@ function EntryDialog({
   projects: TrackableProject[];
   onClose: () => void;
 }) {
+  const t = useTranslations("entries.editor");
   const zone = useZone();
   const edit = target.mode === "edit";
   const running = edit && target.entry.running;
@@ -151,10 +153,8 @@ function EntryDialog({
     <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
       <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
         <DrawerHeader className="border-b pb-4">
-          <DrawerTitle>{edit ? "Edit entry" : "Add entry"}</DrawerTitle>
-          <DrawerDescription>
-            {edit ? "Fix the project, times, or description." : "Add finished time you didn't track."}
-          </DrawerDescription>
+          <DrawerTitle>{edit ? t("editTitle") : t("addTitle")}</DrawerTitle>
+          <DrawerDescription>{edit ? t("editDescription") : t("addDescription")}</DrawerDescription>
         </DrawerHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
           <ScrollArea className="min-h-0 flex-1">
@@ -164,10 +164,10 @@ function EntryDialog({
                 name="project"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="entry-project">Project</FieldLabel>
+                    <FieldLabel htmlFor="entry-project">{t("project")}</FieldLabel>
                     <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
                       <SelectTrigger id="entry-project" className="w-full" aria-invalid={fieldState.invalid}>
-                        <SelectValue placeholder="Choose a project" />
+                        <SelectValue placeholder={t("chooseProject")} />
                       </SelectTrigger>
                       <SelectContent>
                         {items.map((i) => (
@@ -186,8 +186,13 @@ function EntryDialog({
                 name="description"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="entry-description">Description</FieldLabel>
-                    <Input id="entry-description" placeholder="Optional" aria-invalid={fieldState.invalid} {...field} />
+                    <FieldLabel htmlFor="entry-description">{t("description")}</FieldLabel>
+                    <Input
+                      id="entry-description"
+                      placeholder={t("optional")}
+                      aria-invalid={fieldState.invalid}
+                      {...field}
+                    />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}
@@ -197,7 +202,7 @@ function EntryDialog({
                 name="start"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="entry-day">Day</FieldLabel>
+                    <FieldLabel htmlFor="entry-day">{t("day")}</FieldLabel>
                     <DatePicker
                       id="entry-day"
                       value={splitInput(field.value)?.day ?? ""}
@@ -219,10 +224,10 @@ function EntryDialog({
                   name="start"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="entry-start">Start</FieldLabel>
+                      <FieldLabel htmlFor="entry-start">{t("start")}</FieldLabel>
                       <TimePicker
                         id="entry-start"
-                        label="Start"
+                        label={t("start")}
                         value={splitInput(field.value)}
                         invalid={fieldState.invalid}
                         onChange={(h, m) => field.onChange(withTime(field.value, h, m, today))}
@@ -237,10 +242,10 @@ function EntryDialog({
                     name="end"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="entry-end">End</FieldLabel>
+                        <FieldLabel htmlFor="entry-end">{t("end")}</FieldLabel>
                         <TimePicker
                           id="entry-end"
-                          label="End"
+                          label={t("end")}
                           value={splitInput(field.value)}
                           invalid={fieldState.invalid}
                           onChange={(h, m) =>
@@ -255,18 +260,18 @@ function EntryDialog({
               </div>
               {multiDay && (
                 <p className="text-muted-foreground text-sm">
-                  Ends on{" "}
-                  {dayToDate(splitInput(end)!.day).toLocaleDateString("en-GB", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
+                  {t("endsOn", {
+                    date: dayToDate(splitInput(end)!.day).toLocaleDateString("en-GB", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                    }),
                   })}
-                  .
                 </p>
               )}
               {!running && (
                 <p className="text-sm" aria-live="polite">
-                  <span className="text-muted-foreground">Duration </span>
+                  <span className="text-muted-foreground">{t("duration")} </span>
                   <span className="font-medium">{duration ?? "–"}</span>
                 </p>
               )}
@@ -275,7 +280,7 @@ function EntryDialog({
           </ScrollArea>
           <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
-              {edit ? "Save" : "Add"}
+              {edit ? t("save") : t("add")}
             </Button>
           </DrawerFooter>
         </form>

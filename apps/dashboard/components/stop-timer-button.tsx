@@ -1,6 +1,7 @@
 "use client";
 
 import { StopIcon } from "@phosphor-icons/react";
+import { useTranslations } from "next-intl";
 import { type ReactElement, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { DateTimePicker } from "@/components/date-time-picker";
@@ -35,6 +36,8 @@ export function StopTimerDialog({
   onOpenChange?: (open: boolean) => void;
   trigger?: ReactElement;
 }) {
+  const t = useTranslations("timer");
+  const tc = useTranslations("common");
   const [pending, startTransition] = useTransition();
   const [inner, setInner] = useState(false);
   const [at, setAt] = useState("");
@@ -59,15 +62,15 @@ export function StopTimerDialog({
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Stop {label}</DialogTitle>
-          <DialogDescription>This timer has been running a long time. Forgot to stop it?</DialogDescription>
+          <DialogTitle>{t("stopDialog.title", { label })}</DialogTitle>
+          <DialogDescription>{t("stopDialog.description")}</DialogDescription>
         </DialogHeader>
         <Field data-invalid={!!error}>
-          <FieldLabel htmlFor="stop-at">When did you stop working?</FieldLabel>
+          <FieldLabel htmlFor="stop-at">{t("stopDialog.when")}</FieldLabel>
           <DateTimePicker
             id="stop-at"
             optional
-            placeholder="Now"
+            placeholder={tc("now")}
             value={at}
             invalid={!!error}
             onChange={(v) => {
@@ -75,12 +78,12 @@ export function StopTimerDialog({
               setError(undefined);
             }}
           />
-          <FieldDescription>Leave empty for now.</FieldDescription>
+          <FieldDescription>{t("stopDialog.leaveEmpty")}</FieldDescription>
           {error && <FieldError errors={[{ message: error }]} />}
         </Field>
         <DialogFooter>
           <Button disabled={pending} onClick={stop}>
-            Stop
+            {t("stop")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -105,6 +108,7 @@ export function StopTimerButton({
   forgotten: boolean;
   label: string;
 }) {
+  const t = useTranslations("timer");
   const icon = isIconSize(size);
   const [pending, startTransition] = useTransition();
 
@@ -113,8 +117,8 @@ export function StopTimerButton({
       variant={variant}
       size={size}
       className={className}
-      aria-label={`Stop ${label}`}
-      title={`Stop ${label}`}
+      aria-label={t("stopLabel", { label })}
+      title={t("stopLabel", { label })}
       disabled={pending}
       onClick={
         forgotten
@@ -128,7 +132,7 @@ export function StopTimerButton({
       }
     >
       <StopIcon data-icon={icon ? undefined : "inline-start"} />
-      {!icon && "Stop"}
+      {!icon && t("stop")}
     </Button>
   );
   if (!forgotten) return button;

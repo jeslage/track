@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ClientChoiceLabel } from "@/components/choice-label";
@@ -14,13 +15,14 @@ import { type ReportParams, reportParams } from "@/lib/schemas";
 
 /** Client and month picker for /reports. Submitting navigates with `?client=&month=` in the URL. */
 export function ReportForm({ defaults, clients }: { defaults: ReportParams; clients: FilterOptions["clients"] }) {
+  const t = useTranslations("reports.form");
   const router = useRouter();
   const form = useForm<ReportParams>({ resolver: zodResolver(reportParams), defaultValues: defaults });
 
   useEffect(() => form.reset(defaults), [defaults, form]);
 
   const items = [
-    { value: "all", label: "All clients" },
+    { value: "all", label: t("allClients") },
     ...clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
   ];
 
@@ -35,10 +37,10 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
         name="client"
         render={({ field, fieldState }) => (
           <Field className="w-56" data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="client">Client</FieldLabel>
+            <FieldLabel htmlFor="client">{t("client")}</FieldLabel>
             <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
               <SelectTrigger id="client" className="w-full" aria-invalid={fieldState.invalid}>
-                <SelectValue placeholder="Choose a client" />
+                <SelectValue placeholder={t("chooseClient")} />
               </SelectTrigger>
               <SelectContent>
                 {items.map((i) => (
@@ -57,7 +59,7 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
         name="month"
         render={({ field, fieldState }) => (
           <Field className="w-auto" data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="month">Month</FieldLabel>
+            <FieldLabel htmlFor="month">{t("month")}</FieldLabel>
             <MonthPicker
               id="month"
               value={field.value}
@@ -70,9 +72,9 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
         )}
       />
       <div className="flex gap-2 self-end">
-        <Button type="submit">Apply</Button>
+        <Button type="submit">{t("apply")}</Button>
         <Button type="button" variant="ghost" onClick={() => router.push("/reports")}>
-          Reset
+          {t("reset")}
         </Button>
       </div>
     </form>

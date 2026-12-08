@@ -2,6 +2,7 @@
 
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function MonthPicker({
   invalid?: boolean;
   id?: string;
 }) {
+  const t = useTranslations("entries.pickers");
   const zone = useZone();
   const [open, setOpen] = useState(false);
   const selected = splitMonth(value);
@@ -45,7 +47,7 @@ export function MonthPicker({
     >
       <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-44")}>
         <CalendarBlankIcon />
-        {labelMonth(value) || <span className="text-muted-foreground">Pick a month</span>}
+        {labelMonth(value) || <span className="text-muted-foreground">{t("pickMonth")}</span>}
       </PopoverTrigger>
       <PopoverContent className="w-64 gap-3 p-3" align="start">
         <div className="flex items-center justify-between">
@@ -53,13 +55,19 @@ export function MonthPicker({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label="Previous year"
+            aria-label={t("previousYear")}
             onClick={() => setYear(year - 1)}
           >
             <CaretLeftIcon />
           </Button>
           <span className="text-sm font-medium tabular-nums">{year}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Next year" onClick={() => setYear(year + 1)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("nextYear")}
+            onClick={() => setYear(year + 1)}
+          >
             <CaretRightIcon />
           </Button>
         </div>

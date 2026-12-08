@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CurrencyCircleDollarIcon, ListBulletsIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
@@ -144,6 +145,7 @@ function ProjectDialog({
   hoursPerDay: number;
   onClose: () => void;
 }) {
+  const t = useTranslations("projects.editor");
   const edit = target.mode === "edit";
   const project = edit ? target.project : null;
   const router = useRouter();
@@ -173,7 +175,7 @@ function ProjectDialog({
   const client = form.watch("client");
   // Only clients the person may create under (the one a project is already under stays, so editing it still shows it).
   const items = [
-    ...(allowNoClient || (edit && !project?.clientId) ? [{ value: NONE, label: "No client" }] : []),
+    ...(allowNoClient || (edit && !project?.clientId) ? [{ value: NONE, label: t("noClient") }] : []),
     ...clients
       .filter((c) => c.canCreate || (edit && c.id === project?.clientId))
       .map((c) => ({
@@ -217,10 +219,8 @@ function ProjectDialog({
     <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
       <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
         <DrawerHeader className="border-b pb-4">
-          <DrawerTitle>{edit ? `Edit ${project?.key}` : "Add project"}</DrawerTitle>
-          <DrawerDescription>
-            {edit ? "Rename the project or change its client." : "A project's key comes from its client, e.g. MA-1."}
-          </DrawerDescription>
+          <DrawerTitle>{edit ? t("editTitle", { key: project?.key ?? "" }) : t("addTitle")}</DrawerTitle>
+          <DrawerDescription>{edit ? t("editDescription") : t("addDescription")}</DrawerDescription>
         </DrawerHeader>
         <form
           onSubmit={form.handleSubmit(onSubmit, (errors) => showFirstError(Object.keys(errors)))}
@@ -232,23 +232,23 @@ function ProjectDialog({
               <LineTabsList>
                 <LineTabsTrigger value="general">
                   <SlidersHorizontalIcon />
-                  General
+                  {t("tabs.general")}
                   {errorTabs.has("general") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
                 <LineTabsTrigger value="billing">
                   <CurrencyCircleDollarIcon />
-                  Budget &amp; billing
+                  {t("tabs.billing")}
                   {errorTabs.has("billing") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
                 <LineTabsTrigger value="properties">
                   <ListBulletsIcon />
-                  Properties
+                  {t("tabs.properties")}
                   {errorTabs.has("properties") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
               </LineTabsList>
@@ -260,7 +260,7 @@ function ProjectDialog({
                   name="name"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="project-name">Name</FieldLabel>
+                      <FieldLabel htmlFor="project-name">{t("name")}</FieldLabel>
                       <Input id="project-name" aria-invalid={fieldState.invalid} {...field} />
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
@@ -271,7 +271,7 @@ function ProjectDialog({
                   name="client"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="project-client">Client</FieldLabel>
+                      <FieldLabel htmlFor="project-client">{t("client")}</FieldLabel>
                       <Select
                         items={items}
                         value={field.value || NONE}
@@ -288,9 +288,7 @@ function ProjectDialog({
                           ))}
                         </SelectContent>
                       </Select>
-                      {clientChanged && (
-                        <FieldDescription>Moving to another client gives the project a new key.</FieldDescription>
-                      )}
+                      {clientChanged && <FieldDescription>{t("movingClient")}</FieldDescription>}
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
                   )}
@@ -300,7 +298,7 @@ function ProjectDialog({
                   name="notes"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="project-notes">Notes</FieldLabel>
+                      <FieldLabel htmlFor="project-notes">{t("notes")}</FieldLabel>
                       <RichTextField
                         id="project-notes"
                         value={field.value}
@@ -319,17 +317,16 @@ function ProjectDialog({
                   name="planned"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="project-planned">Planned time</FieldLabel>
+                      <FieldLabel htmlFor="project-planned">{t("planned")}</FieldLabel>
                       <Input
                         id="project-planned"
                         inputMode="decimal"
-                        placeholder="e.g. 40h or 5d"
+                        placeholder={t("plannedPlaceholder")}
                         aria-invalid={fieldState.invalid}
                         {...field}
                       />
                       <FieldDescription>
-                        {plannedHint(field.value, hoursPerDay) ??
-                          `Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is ${hoursPerDay}h.`}
+                        {plannedHint(field.value, hoursPerDay) ?? t("plannedHint", { hours: hoursPerDay })}
                       </FieldDescription>
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
@@ -340,17 +337,15 @@ function ProjectDialog({
                   name="rate"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="project-rate">Hourly rate</FieldLabel>
+                      <FieldLabel htmlFor="project-rate">{t("rate")}</FieldLabel>
                       <Input
                         id="project-rate"
                         inputMode="decimal"
-                        placeholder="Optional, e.g. 120"
+                        placeholder={t("ratePlaceholder")}
                         aria-invalid={fieldState.invalid}
                         {...field}
                       />
-                      <FieldDescription>
-                        Overrides the client's rate, in the client's currency. Empty uses the client's rate.
-                      </FieldDescription>
+                      <FieldDescription>{t("rateHint")}</FieldDescription>
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
                   )}
@@ -361,7 +356,7 @@ function ProjectDialog({
                   render={({ field }) => (
                     <Field orientation="horizontal">
                       <Switch id="project-billable" checked={field.value} onCheckedChange={field.onChange} />
-                      <FieldLabel htmlFor="project-billable">Billable</FieldLabel>
+                      <FieldLabel htmlFor="project-billable">{t("billable")}</FieldLabel>
                     </Field>
                   )}
                 />
@@ -382,7 +377,7 @@ function ProjectDialog({
           )}
           <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
-              {edit ? "Save" : "Add"}
+              {edit ? t("save") : t("add")}
             </Button>
           </DrawerFooter>
         </form>

@@ -1,10 +1,20 @@
 import { expect, test } from "bun:test";
+import { NextIntlClientProvider } from "next-intl";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Notes } from "@/components/notes";
 import { isLongNotes, noteHref } from "@/lib/notes";
+import entries from "../messages/en/entries.json";
 
-const html = (markdown: string | null) => renderToStaticMarkup(createElement(Notes, { markdown }));
+const html = (markdown: string | null) =>
+  renderToStaticMarkup(
+    createElement(NextIntlClientProvider, {
+      locale: "en",
+      messages: { entries },
+      // biome-ignore lint/correctness/noChildrenProp: a .ts file, so the provider's children go in props
+      children: createElement(Notes, { markdown }),
+    }),
+  );
 
 test("bold, italic, lists and links render", () => {
   const out = html("**bold** and _italic_\n\n- one\n- two\n\n1. first\n2. second\n\n[docs](https://example.com/a?b=1)");

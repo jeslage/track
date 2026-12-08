@@ -1,1 +1,32 @@
-{}
+{
+  "title": "Dashboard",
+  "cards": {
+    "today": "Heute",
+    "thisWeek": "Diese Woche",
+    "thisMonth": "Dieser Monat",
+    "week": "Woche",
+    "month": "Monat",
+    "avgPerTrackedDay": "Ø pro erfasstem Tag"
+  },
+  "charts": {
+    "trackedPerDay": "Erfasst pro Tag",
+    "byClient": "Nach Kunde",
+    "byProject": "Nach Projekt",
+    "tracked": "Erfasst"
+  },
+  "empty": {
+    "title": "Nichts erfasst",
+    "week": "Keine Zeiteinträge in dieser Woche.",
+    "month": "Keine Zeiteinträge in diesem Monat."
+  },
+  "periodNav": {
+    "range": "Zeitraum",
+    "week": "Woche",
+    "month": "Monat",
+    "previousWeek": "Vorherige Woche",
+    "previousMonth": "Vorheriger Monat",
+    "nextWeek": "Nächste Woche",
+    "nextMonth": "Nächster Monat",
+    "today": "Heute"
+  }
+}

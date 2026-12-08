@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /** Long notes start collapsed to a few lines, with a fade and a toggle. */
 export function ExpandableNotes({ children }: { children: ReactNode }) {
+  const t = useTranslations("entries.notes");
   const [open, setOpen] = useState(false);
   return (
     <div className="space-y-1">
@@ -20,7 +22,7 @@ export function ExpandableNotes({ children }: { children: ReactNode }) {
         aria-expanded={open}
         className="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
       >
-        {open ? "Show less" : "Show more"}
+        {open ? t("showLess") : t("showMore")}
       </button>
     </div>
   );

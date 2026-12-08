@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { linkButton } from "@/lib/link-button";
 
 /** Prev/next links that keep the other search params. Renders nothing for a single page. */
-export function Pagination({
+export async function Pagination({
   path,
   params,
   page,
@@ -18,6 +19,7 @@ export function Pagination({
   total: number;
 }) {
   if (pageCount <= 1) return null;
+  const t = await getTranslations("entries.pagination");
   const href = (n: number) => {
     const qs = new URLSearchParams(params);
     if (n > 1) qs.set("page", String(n));
@@ -25,27 +27,25 @@ export function Pagination({
     return s ? `${path}?${s}` : path;
   };
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between pt-2 text-sm">
-      <span className="text-muted-foreground">
-        Page {page} of {pageCount} · {total} entries
-      </span>
+    <nav aria-label={t("label")} className="flex items-center justify-between pt-2 text-sm">
+      <span className="text-muted-foreground">{t("summary", { page, pageCount, total })}</span>
       <div className="flex gap-2">
         {page > 1 ? (
           <Link href={href(page - 1)} className={linkButton({ variant: "outline", size: "sm" })}>
-            Previous
+            {t("previous")}
           </Link>
         ) : (
           <Button variant="outline" size="sm" disabled>
-            Previous
+            {t("previous")}
           </Button>
         )}
         {page < pageCount ? (
           <Link href={href(page + 1)} className={linkButton({ variant: "outline", size: "sm" })}>
-            Next
+            {t("next")}
           </Link>
         ) : (
           <Button variant="outline" size="sm" disabled>
-            Next
+            {t("next")}
           </Button>
         )}
       </div>

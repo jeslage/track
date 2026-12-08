@@ -2,6 +2,7 @@
 
 import { DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { type EditableClient, useClientEditor } from "@/components/client-editor";
@@ -34,6 +35,7 @@ export function ClientActions({
   redirectAfterDelete?: string;
   size?: "icon-sm" | "icon" | "icon-lg";
 }) {
+  const t = useTranslations("clients.actions");
   const editor = useClientEditor();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -53,33 +55,32 @@ export function ClientActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size={size} aria-label={`Actions for ${client.name}`} />}>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size={size} aria-label={t("actionsFor", { name: client.name })} />}
+        >
           <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => editor.edit(client)}>
-            <PencilSimpleIcon /> Edit
+            <PencilSimpleIcon /> {t("edit")}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
-            <TrashIcon /> Delete
+            <TrashIcon /> {t("delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {client.name}?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle", { name: client.name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {n > 0
-                ? `Its ${n} project${n === 1 ? "" : "s"} and all tracked time stay, but without a client: the project keys change (e.g. INT-1).`
-                : "The client has no projects."}{" "}
-              People who worked for the client keep their access to those projects. This can't be undone.
+              {n > 0 ? t("deleteWithProjects", { count: n }) : t("deleteEmpty")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={pending} onClick={remove}>
-              Delete client
+              {t("deleteClient")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -89,10 +90,11 @@ export function ClientActions({
 }
 
 export function AddClientButton({ size = "sm" }: { size?: "sm" | "default" | "lg" }) {
+  const t = useTranslations("clients.actions");
   const editor = useClientEditor();
   return (
     <Button size={size} onClick={editor.add}>
-      <PlusIcon data-icon="inline-start" /> Add client
+      <PlusIcon data-icon="inline-start" /> {t("add")}
     </Button>
   );
 }

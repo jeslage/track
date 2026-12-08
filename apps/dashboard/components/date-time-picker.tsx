@@ -2,6 +2,7 @@
 
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function DateTimePicker({
   invalid,
   optional,
   id,
-  placeholder = "Pick date and time",
+  placeholder,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -46,6 +47,7 @@ export function DateTimePicker({
   id?: string;
   placeholder?: string;
 }) {
+  const t = useTranslations("entries.pickers");
   const zone = useZone();
   const now = useNowInput();
   const limit = max ?? now;
@@ -81,7 +83,7 @@ export function DateTimePicker({
     >
       <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={pickerTrigger}>
         <CalendarBlankIcon />
-        {value ? labelInput(value) : <span className="text-muted-foreground">{placeholder}</span>}
+        {value ? labelInput(value) : <span className="text-muted-foreground">{placeholder ?? t("pickDateTime")}</span>}
       </PopoverTrigger>
 
       <PopoverContent className="w-auto p-0" align="start">
@@ -101,7 +103,7 @@ export function DateTimePicker({
             disabled={!parts}
             onValueChange={(v) => parts && pickTime(Number(v), parts.minute)}
           >
-            <SelectTrigger aria-label="Hour" className="w-20">
+            <SelectTrigger aria-label={t("hour")} className="w-20">
               <SelectValue placeholder="HH" />
             </SelectTrigger>
             <SelectContent>
@@ -119,7 +121,7 @@ export function DateTimePicker({
             disabled={!parts}
             onValueChange={(v) => parts && pickTime(parts.hour, Number(v))}
           >
-            <SelectTrigger aria-label="Minute" className="w-20">
+            <SelectTrigger aria-label={t("minute")} className="w-20">
               <SelectValue placeholder="MM" />
             </SelectTrigger>
             <SelectContent>
@@ -132,15 +134,15 @@ export function DateTimePicker({
           </Select>
           <div className="ml-auto flex gap-1">
             <Button type="button" variant="ghost" size="sm" onClick={() => onChange(clampInput(now, limit))}>
-              Now
+              {t("now")}
             </Button>
             {optional && (
               <Button type="button" variant="ghost" size="sm" disabled={!value} onClick={() => onChange("")}>
-                <XIcon /> Clear
+                <XIcon /> {t("clear")}
               </Button>
             )}
             <Button type="button" size="sm" onClick={() => setOpen(false)}>
-              Done
+              {t("done")}
             </Button>
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { CalendarBlankIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { pickerTrigger } from "@/components/picker-trigger";
 import { Calendar } from "@/components/ui/calendar";
@@ -25,6 +26,7 @@ export function DatePicker({
   invalid?: boolean;
   id?: string;
 }) {
+  const t = useTranslations("entries.pickers");
   const zone = useZone();
   const [open, setOpen] = useState(false);
   const today = dayKey(zone, new Date());
@@ -47,7 +49,7 @@ export function DatePicker({
             year: "numeric",
           })
         ) : (
-          <span className="text-muted-foreground">Pick a day</span>
+          <span className="text-muted-foreground">{t("pickDay")}</span>
         )}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { DayTotal, PeriodStats } from "@/lib/data";
@@ -9,8 +10,6 @@ const fmt = (h: number) => {
   const m = Math.round(h * 60);
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 };
-
-const dayConfig = { hours: { label: "Tracked", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 type Bucket = { label: string; ms: number; highlight?: boolean; segments?: number[] };
 type Series = { name: string; color: string };
@@ -28,6 +27,8 @@ export function HoursChart({
   color?: string;
   series?: Series[];
 }) {
+  const t = useTranslations("dashboard.charts");
+  const dayConfig = { hours: { label: t("tracked"), color: "var(--chart-1)" } } satisfies ChartConfig;
   const anyHighlight = buckets.some((b) => b.highlight);
   const data = buckets.map((b) => ({
     label: b.label,

@@ -1,1 +1,86 @@
-{}
+{
+  "metaTitle": "Projects",
+  "metaTitleFallback": "Project",
+  "list": {
+    "title": "Projects",
+    "ignoredClient": "Ignored unknown client \"{client}\".",
+    "emptyTitle": "No projects yet",
+    "emptyDescription": "Add your first project to start tracking.",
+    "archived": "archived",
+    "columns": {
+      "key": "Key",
+      "name": "Name",
+      "client": "Client",
+      "progress": "Progress",
+      "timer": "Timer"
+    }
+  },
+  "detail": {
+    "breadcrumb": "Projects",
+    "never": "never",
+    "archived": "archived",
+    "stats": {
+      "totalTracked": "Total tracked",
+      "lastTracked": "Last tracked"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "entries": "Time entries",
+      "team": "Team"
+    },
+    "trackedPerDay": "Tracked per day",
+    "noEntries": "No entries in {period}."
+  },
+  "filter": {
+    "client": "Client",
+    "all": "All",
+    "noClient": "No client"
+  },
+  "actions": {
+    "actionsFor": "Actions for {key}",
+    "edit": "Edit",
+    "restore": "Restore",
+    "archive": "Archive",
+    "delete": "Delete",
+    "deleteTitle": "Delete {key} {name}?",
+    "hasEntries": "It has {count, plural, one {# entry} other {# entries}}. Choose where they should go.",
+    "hasEntriesTracked": "It has {count, plural, one {# entry} other {# entries}} ({tracked} tracked). Choose where they should go.",
+    "mergeEntriesTo": "Merge entries to",
+    "nowhere": "Nowhere",
+    "mergeDescription": "The {count, plural, one {# entry} other {# entries}} and the directory links will get merged to {target}, then {name} is deleted.",
+    "deleteWithEntriesDescription": "{count, plural, one {The # entry is} other {The # entries are}} deleted together with {name}.",
+    "typeToConfirm": "Type <code>{phrase}</code> to confirm",
+    "mergeAndDelete": "Merge to {key} and delete",
+    "deleteProjectAndEntries": "Delete project and {count, plural, one {# entry} other {# entries}}",
+    "noEntriesDescription": "The project has no entries. This can't be undone.",
+    "cancel": "Cancel",
+    "deleteProject": "Delete project",
+    "add": "Add project"
+  },
+  "editor": {
+    "editTitle": "Edit {key}",
+    "addTitle": "Add project",
+    "editDescription": "Rename the project or change its client.",
+    "addDescription": "A project's key comes from its client, e.g. MA-1.",
+    "tabs": {
+      "general": "General",
+      "billing": "Budget & billing",
+      "properties": "Properties"
+    },
+    "hasErrors": "has errors",
+    "name": "Name",
+    "client": "Client",
+    "noClient": "No client",
+    "movingClient": "Moving to another client gives the project a new key.",
+    "notes": "Notes",
+    "planned": "Planned time",
+    "plannedPlaceholder": "e.g. 40h or 5d",
+    "plannedHint": "Optional budget in hours (40, 7:30) or working days (5d, 2d 4h); a day is {hours}h.",
+    "rate": "Hourly rate",
+    "ratePlaceholder": "Optional, e.g. 120",
+    "rateHint": "Overrides the client's rate, in the client's currency. Empty uses the client's rate.",
+    "billable": "Billable",
+    "save": "Save",
+    "add": "Add"
+  }
+}

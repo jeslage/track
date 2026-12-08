@@ -1,1 +1,10 @@
-{}
+{
+  "save": "Save",
+  "saving": "Saving…",
+  "cancel": "Cancel",
+  "optional": "Optional",
+  "now": "Now",
+  "project": "Project",
+  "description": "Description",
+  "signOut": "Sign out"
+}

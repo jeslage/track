@@ -3,6 +3,7 @@ import { cookieOnlyHeaders } from "@track/auth";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/empty-state";
 import { RevokeDeviceButton } from "@/components/revoke-device-button";
 import { RevokeOthersButton } from "@/components/revoke-others-button";
@@ -16,16 +17,25 @@ import { requireSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Devices" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("settings.devices");
+  return { title: t("title") };
+}
 
 /** A moment on the viewer's clock, e.g. "27 Nov 2026, 16:41". */
-const when = (zone: string, d: Date) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(d);
+const when = (locale: string, zone: string, d: Date) =>
+  new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+    timeZone: zone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(d);
 
 /** The owner's logins: this browser and every machine that ran `track login`, each of which can be ended. */
 export default async function Page() {
   if (!accountsEnabled()) notFound();
   const session = await requireSession("/settings/devices");
+  const t = await getTranslations("settings.devices");
+  const locale = await getLocale();
   const sessions = await authMode().auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
   // Only what the page needs. Never the token: it is a working login.
   const devices = sessions
@@ -42,10 +52,9 @@ export default async function Page() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Devices</CardTitle>
+        <CardTitle>{t("title")}</CardTitle>
         <CardDescription>
-          Everything signed in as {session.email}: this browser, and each machine that ran <code>track login</code>.
-          Logging a device out stops its sync at once.
+          {t.rich("description", { email: session.email ?? "", code: (chunks) => <code>{chunks}</code> })}
         </CardDescription>
         {devices.length > 1 && (
           <CardAction>
@@ -55,7 +64,7 @@ export default async function Page() {
       </CardHeader>
       <CardContent>
         {devices.length === 0 ? (
-          <EmptyState title="No devices" />
+          <EmptyState title={t("empty")} />
         ) : (
           <ul className="divide-y">
             {devices.map((d) => (
@@ -68,11 +77,14 @@ export default async function Page() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 font-medium">
                     <span className="truncate">{d.name}</span>
-                    {d.current && <Badge variant="secondary">This browser</Badge>}
+                    {d.current && <Badge variant="secondary">{t("thisBrowser")}</Badge>}
                   </div>
                   <div className="text-muted-foreground text-sm">
-                    Logged in {when(session.zone, d.createdAt)} · last active {when(session.zone, d.updatedAt)} · valid
-                    until {when(session.zone, d.expiresAt)}
+                    {t("activity", {
+                      created: when(locale, session.zone, d.createdAt),
+                      active: when(locale, session.zone, d.updatedAt),
+                      expires: when(locale, session.zone, d.expiresAt),
+                    })}
                   </div>
                 </div>
                 {d.current ? <SignOutButton /> : <RevokeDeviceButton id={d.id} name={d.name} />}

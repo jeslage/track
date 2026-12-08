@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ProjectChoiceLabel } from "@/components/choice-label";
@@ -74,6 +75,7 @@ export function ProjectActions({
   redirectAfter?: string;
   size?: "icon-sm" | "icon" | "icon-lg";
 }) {
+  const t = useTranslations("projects.actions");
   const editor = useProjectEditor();
   const router = useRouter();
   const pathname = usePathname();
@@ -93,10 +95,9 @@ export function ProjectActions({
     }));
   const hasEntries = project.entries > 0;
 
-  const items = [{ value: KEEP_NONE, label: "Nowhere" }, ...targets];
+  const items = [{ value: KEEP_NONE, label: t("nowhere") }, ...targets];
 
   const target = targets.find((t) => t.value === into);
-  const entriesLabel = `${project.entries} ${project.entries === 1 ? "entry" : "entries"}`;
   const onOwnPage = pathname.toLowerCase() === `/projects/${project.key}`.toLowerCase();
 
   function archive() {
@@ -129,17 +130,20 @@ export function ProjectActions({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size={size} aria-label={`Actions for ${project.key}`} />}>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size={size} aria-label={t("actionsFor", { key: project.key })} />}
+        >
           <DotsThreeIcon weight="bold" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {project.canEdit !== false && (
             <>
               <DropdownMenuItem onClick={() => editor.edit(project)}>
-                <PencilSimpleIcon /> Edit
+                <PencilSimpleIcon /> {t("edit")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={archive}>
-                {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />} {project.archived ? "Restore" : "Archive"}
+                {project.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />}{" "}
+                {project.archived ? t("restore") : t("archive")}
               </DropdownMenuItem>
             </>
           )}
@@ -153,7 +157,7 @@ export function ProjectActions({
                 setConfirmingDelete(true);
               }}
             >
-              <TrashIcon /> Delete
+              <TrashIcon /> {t("delete")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -163,12 +167,11 @@ export function ProjectActions({
         <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>
-                Delete {project.key} {project.name}?
-              </DialogTitle>
+              <DialogTitle>{t("deleteTitle", { key: project.key, name: project.name })}</DialogTitle>
               <DialogDescription>
-                It has {entriesLabel}
-                {project.tracked ? ` (${project.tracked} tracked)` : ""}. Choose where they should go.
+                {project.tracked
+                  ? t("hasEntriesTracked", { count: project.entries, tracked: project.tracked })
+                  : t("hasEntries", { count: project.entries })}
               </DialogDescription>
             </DialogHeader>
             <form
@@ -180,7 +183,7 @@ export function ProjectActions({
               }}
             >
               <Field>
-                <FieldLabel htmlFor="move-entries-to">Merge entries to</FieldLabel>
+                <FieldLabel htmlFor="move-entries-to">{t("mergeEntriesTo")}</FieldLabel>
                 <Select
                   items={items}
                   value={into || KEEP_NONE}
@@ -202,14 +205,17 @@ export function ProjectActions({
                 </Select>
                 <FieldDescription>
                   {target
-                    ? `The ${entriesLabel} and the directory links will get merged to ${target.text}, then ${project.name} is deleted.`
-                    : `The ${entriesLabel} ${project.entries === 1 ? "is" : "are"} deleted together with ${project.name}.`}
+                    ? t("mergeDescription", { count: project.entries, target: target.text, name: project.name })
+                    : t("deleteWithEntriesDescription", { count: project.entries, name: project.name })}
                 </FieldDescription>
               </Field>
               {!into && (
                 <Field data-invalid={!!deleteError}>
                   <FieldLabel htmlFor="delete-confirm">
-                    Type <span className="font-mono border px-1 rounded-md">{DELETE_PROJECT_PHRASE}</span> to confirm
+                    {t.rich("typeToConfirm", {
+                      phrase: DELETE_PROJECT_PHRASE,
+                      code: (chunks) => <span className="font-mono border px-1 rounded-md">{chunks}</span>,
+                    })}
                   </FieldLabel>
                   <Input
                     id="delete-confirm"
@@ -232,10 +238,10 @@ export function ProjectActions({
                 >
                   {target ? (
                     <>
-                      <ArrowsMergeIcon data-icon="inline-start" /> Merge to {target.key} and delete
+                      <ArrowsMergeIcon data-icon="inline-start" /> {t("mergeAndDelete", { key: target.key })}
                     </>
                   ) : (
-                    `Delete project and ${entriesLabel}`
+                    t("deleteProjectAndEntries", { count: project.entries })
                   )}
                 </Button>
               </DialogFooter>
@@ -246,15 +252,13 @@ export function ProjectActions({
         <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>
-                Delete {project.key} {project.name}?
-              </AlertDialogTitle>
-              <AlertDialogDescription>The project has no entries. This can't be undone.</AlertDialogDescription>
+              <AlertDialogTitle>{t("deleteTitle", { key: project.key, name: project.name })}</AlertDialogTitle>
+              <AlertDialogDescription>{t("noEntriesDescription")}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
               <AlertDialogAction variant="destructive" disabled={pending} onClick={remove}>
-                Delete project
+                {t("deleteProject")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -272,10 +276,11 @@ export function AddProjectButton({
   clientId?: string;
   size?: "sm" | "default" | "lg";
 }) {
+  const t = useTranslations("projects.actions");
   const editor = useProjectEditor();
   return (
     <Button size={size} onClick={() => editor.add(clientId)}>
-      <PlusIcon data-icon="inline-start" /> Add project
+      <PlusIcon data-icon="inline-start" /> {t("add")}
     </Button>
   );
 }

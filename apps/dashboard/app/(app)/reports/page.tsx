@@ -1,5 +1,6 @@
 import { dayKey } from "@track/core/pure";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ReportForm } from "@/components/report-form";
 import { parseReportSort, ReportView } from "@/components/report-view";
@@ -11,9 +12,13 @@ import { requireSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Reports" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("reports");
+  return { title: t("title") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+  const t = await getTranslations("reports");
   const { actor, reportZone } = await requireSession();
   const raw = firstValues(await searchParams);
   const defaults = { client: "all", month: dayKey(reportZone, new Date()).slice(0, 7) };
@@ -26,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const options = getFilterOptions(actor);
   const report = getReport(actor, query, reportZone);
-  if (!report) errors.push(`Unknown client "${query.client}"`);
+  if (!report) errors.push(t("unknownClient", { client: query.client }));
 
   const period = resolvePeriod(reportZone, "month", `${query.month}-01`);
   const link = (month: string) => `/reports?${new URLSearchParams({ client: query.client, month })}`;
@@ -34,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Reports" />
+      <PageHeader title={t("title")} />
       <div className="space-y-6 p-6">
         {errors.length > 0 && <p className="text-destructive text-sm">{errors.join(". ")}</p>}
 

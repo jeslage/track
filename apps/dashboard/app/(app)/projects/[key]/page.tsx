@@ -2,6 +2,7 @@ import { formatDuration } from "@track/core";
 import { formatDay } from "@track/core/pure";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
 import { EntriesTable } from "@/components/entries-table";
@@ -34,9 +35,10 @@ export const runtime = "nodejs";
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }): Promise<Metadata> {
   const { actor } = await requireSession();
+  const t = await getTranslations("projects");
   const key = decodeParam((await params).key);
   const project = key === null ? undefined : getProjects(actor).find((p) => p.key.toLowerCase() === key.toLowerCase());
-  return { title: project ? `${project.key} ${project.name}` : "Project" };
+  return { title: project ? `${project.key} ${project.name}` : t("metaTitleFallback") };
 }
 
 const DATE: Intl.DateTimeFormatOptions = {
@@ -54,6 +56,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
   const { actor, zone } = await requireSession();
+  const t = await getTranslations("projects.detail");
   const { key } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
@@ -73,20 +76,20 @@ export default async function Page({
 
   const stats = [
     {
-      label: "Total tracked",
+      label: t("stats.totalTracked"),
       value: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} size="lg" />,
     },
     { label: period.label, value: formatDuration(totalMs) },
     {
-      label: "Last tracked",
-      value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : "never",
+      label: t("stats.lastTracked"),
+      value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : t("never"),
     },
   ];
 
   return (
     <>
       <PageCommands page={{ kind: "project", project: { ...p, tracked: formatDuration(p.totalMs) } }} />
-      <PageHeader title={`${p.key} ${p.name}`} parents={[{ label: "Projects", href: "/projects" }]} />
+      <PageHeader title={`${p.key} ${p.name}`} parents={[{ label: t("breadcrumb"), href: "/projects" }]} />
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="space-y-2">
@@ -104,7 +107,7 @@ export default async function Page({
 
             {p.archived && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary">archived</Badge>
+                <Badge variant="secondary">{t("archived")}</Badge>
               </div>
             )}
 
@@ -126,9 +129,9 @@ export default async function Page({
         <RouteTabs
           value={tab}
           tabs={[
-            { value: "overview", label: "Overview", href: tabHref("overview") },
-            { value: "entries", label: "Time entries", href: tabHref("entries") },
-            ...(team ? [{ value: "team", label: "Team", href: tabHref("team") }] : []),
+            { value: "overview", label: t("tabs.overview"), href: tabHref("overview") },
+            { value: "entries", label: t("tabs.entries"), href: tabHref("entries") },
+            ...(team ? [{ value: "team", label: t("tabs.team"), href: tabHref("team") }] : []),
           ]}
         />
 
@@ -144,7 +147,7 @@ export default async function Page({
 
             <Card>
               <CardHeader>
-                <CardTitle>Tracked per day</CardTitle>
+                <CardTitle>{t("trackedPerDay")}</CardTitle>
                 <CardDescription>{period.label}</CardDescription>
               </CardHeader>
               <CardContent>
@@ -164,7 +167,7 @@ export default async function Page({
               entries={entries.rows}
               sort={sort}
               editable
-              empty={`No entries in ${period.label}.`}
+              empty={t("noEntries", { period: period.label })}
               toolbarStart={<PeriodNav period={period} path={path} extra={{ tab }} />}
               toolbarEnd={
                 !p.archived && getCapabilities(actor).canTrack ? <AddEntryButton project={p.key} /> : undefined

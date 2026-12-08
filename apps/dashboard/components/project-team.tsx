@@ -2,6 +2,7 @@
 
 import { TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,34 +16,24 @@ import {
 } from "@/lib/actions/members";
 import type { TeamView } from "@/lib/members";
 
-const ROLES = [
-  { value: "member", label: "Member" },
-  { value: "lead", label: "Lead" },
-];
-
 type Role = "member" | "lead";
 type Result = { ok: boolean; error?: string; data?: { message: string } };
 
 /** What differs between a project's team and a client's: the words and the two actions. */
 type Kind = {
   noun: "project" | "client";
-  description: string;
   assign: (id: string, userId: string, role: Role) => Promise<Result>;
   unassign: (id: string, userId: string) => Promise<Result>;
 };
 
 const PROJECT: Kind = {
   noun: "project",
-  description:
-    "Owners and admins reach every project. Everyone else needs to be on it, or on its client. A lead can add members; owners and admins make leads.",
   assign: (projectId, userId, role) => assignProjectAction({ projectId, userId, role }),
   unassign: (projectId, userId) => unassignProjectAction({ projectId, userId }),
 };
 
 const CLIENT: Kind = {
   noun: "client",
-  description:
-    "Members see and track on every project of this client, including new ones. A lead can also create projects for it and manage them.",
   assign: (clientId, userId, role) => assignClientAction({ clientId, userId, role }),
   unassign: (clientId, userId) => unassignClientAction({ clientId, userId }),
 };
@@ -67,6 +58,11 @@ function TeamCard({
   viaClient = [],
   canMakeLeads = true,
 }: { kind: Kind; id: string } & TeamView) {
+  const tr = useTranslations("members.team");
+  const ROLES = [
+    { value: "member", label: tr("member") },
+    { value: "lead", label: tr("lead") },
+  ];
   const router = useRouter();
   const [pending, start] = useTransition();
   const [who, setWho] = useState("");
@@ -87,12 +83,12 @@ function TeamCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Team</CardTitle>
-        <CardDescription>{kind.description}</CardDescription>
+        <CardTitle>{tr("title")}</CardTitle>
+        <CardDescription>{tr(kind.noun === "project" ? "projectDescription" : "clientDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {team.length === 0 ? (
-          <p className="text-muted-foreground text-sm">Nobody is assigned yet.</p>
+          <p className="text-muted-foreground text-sm">{tr("nobody")}</p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {team.map((t) => (
@@ -104,7 +100,12 @@ function TeamCard({
                   disabled={!canMakeLeads && t.role === "lead"}
                   onValueChange={(v) => v && v !== t.role && run(() => kind.assign(id, t.userId, v as Role))}
                 >
-                  <SelectTrigger className="w-32" aria-label={`Role of ${t.name} on this ${kind.noun}`}>
+                  <SelectTrigger
+                    className="w-32"
+                    aria-label={tr(kind.noun === "project" ? "roleOnThisProject" : "roleOnThisClient", {
+                      name: t.name,
+                    })}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -118,7 +119,7 @@ function TeamCard({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Take ${t.name} off the ${kind.noun}`}
+                  aria-label={tr(kind.noun === "project" ? "takeOffProject" : "takeOffClient", { name: t.name })}
                   disabled={pending || (!canMakeLeads && t.role === "lead")}
                   onClick={() => run(() => kind.unassign(id, t.userId))}
                 >
@@ -130,12 +131,12 @@ function TeamCard({
         )}
         {viaClient.length > 0 && (
           <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">Also here through the client (change them on the client):</p>
+            <p className="text-muted-foreground text-sm">{tr("alsoViaClient")}</p>
             <ul className="divide-y rounded-lg border">
               {viaClient.map((t) => (
                 <li key={t.userId} className="flex items-center gap-3 p-3 text-sm">
                   <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
-                  <span className="text-muted-foreground">{t.role === "lead" ? "Lead" : "Member"} via client</span>
+                  <span className="text-muted-foreground">{tr("viaClient", { role: tr(t.role) })}</span>
                 </li>
               ))}
             </ul>
@@ -144,8 +145,8 @@ function TeamCard({
         {choices.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <Select items={choices} value={who} onValueChange={(v) => setWho(v ?? "")}>
-              <SelectTrigger className="w-52" aria-label="Person to add">
-                <SelectValue placeholder="Add a person…" />
+              <SelectTrigger className="w-52" aria-label={tr("personToAdd")}>
+                <SelectValue placeholder={tr("addPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {choices.map((c) => (
@@ -156,7 +157,10 @@ function TeamCard({
               </SelectContent>
             </Select>
             <Select items={roles} value={role} onValueChange={(v) => v && setRole(v as Role)}>
-              <SelectTrigger className="w-32" aria-label={`Role on the ${kind.noun}`}>
+              <SelectTrigger
+                className="w-32"
+                aria-label={tr(kind.noun === "project" ? "roleOnProject" : "roleOnClient")}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -177,7 +181,7 @@ function TeamCard({
                 })
               }
             >
-              Add
+              {tr("add")}
             </Button>
           </div>
         )}

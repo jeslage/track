@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { revokeDeviceAction } from "@/lib/actions/devices";
 
 /** Ends another device's login. It never sees the device's token, only its id; the server looks the token up. */
 export function RevokeDeviceButton({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("settings.devices");
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -23,9 +25,9 @@ export function RevokeDeviceButton({ id, name }: { id: string; name: string }) {
           router.refresh();
         })
       }
-      aria-label={`Log out ${name}`}
+      aria-label={t("logOutDevice", { name })}
     >
-      Log out
+      {t("logOut")}
     </Button>
   );
 }

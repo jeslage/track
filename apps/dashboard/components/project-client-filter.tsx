@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ClientChoiceLabel } from "@/components/choice-label";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,13 +19,14 @@ export function ProjectClientFilter({
   clients: { slug: string; name: string; color: string | null }[];
   hasUnassigned: boolean;
 }) {
+  const t = useTranslations("projects.filter");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const items = [
-    { value: ALL, label: "All" },
+    { value: ALL, label: t("all") },
     ...clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
-    ...(hasUnassigned ? [{ value: NO_CLIENT, label: "No client" }] : []),
+    ...(hasUnassigned ? [{ value: NO_CLIENT, label: t("noClient") }] : []),
   ];
 
   function onChange(next: string | null) {
@@ -38,7 +40,7 @@ export function ProjectClientFilter({
 
   return (
     <Field className="w-56">
-      <FieldLabel htmlFor="client-filter">Client</FieldLabel>
+      <FieldLabel htmlFor="client-filter">{t("client")}</FieldLabel>
       <Select items={items} value={value || ALL} onValueChange={onChange}>
         <SelectTrigger id="client-filter" className="w-full">
           <SelectValue />

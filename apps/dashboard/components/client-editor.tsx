@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CurrencyCircleDollarIcon, ListBulletsIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { CURRENCIES, rateInput } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
@@ -96,6 +97,7 @@ export function ClientEditorProvider({ palette, children }: { palette: Palette; 
 }
 
 function ClientDialog({ target, palette, onClose }: { target: Target; palette: Palette; onClose: () => void }) {
+  const t = useTranslations("clients.editor");
   const edit = target.mode === "edit";
   const client = edit ? target.client : null;
   const router = useRouter();
@@ -121,13 +123,13 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
   // The common ones, plus the client's own if it was set to something else (the CLI takes any ISO code).
   const currencyItems = useMemo(
     () => [
-      { value: NO_CURRENCY, label: "None" },
+      { value: NO_CURRENCY, label: t("currencyNone") },
       ...(client?.currency && !CURRENCIES.some((c) => c.code === client.currency)
         ? [{ value: client.currency, label: client.currency }]
         : []),
       ...CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })),
     ],
-    [client?.currency],
+    [client?.currency, t],
   );
   const code = form.watch("code");
   const codeChanged = edit && !!client?.code && code.trim().toUpperCase() !== client.code;
@@ -163,12 +165,8 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
     <Drawer open onOpenChange={(o) => !o && onClose()} swipeDirection="right">
       <DrawerContent className="data-[swipe-axis=x]:sm:[--drawer-content-width:30rem]">
         <DrawerHeader className="border-b pb-4">
-          <DrawerTitle>{edit ? "Edit client" : "Add client"}</DrawerTitle>
-          <DrawerDescription>
-            {edit
-              ? "Rename the client or change its code, color, rate and notes."
-              : "Clients group projects and get a color."}
-          </DrawerDescription>
+          <DrawerTitle>{edit ? t("editTitle") : t("addTitle")}</DrawerTitle>
+          <DrawerDescription>{edit ? t("editDescription") : t("addDescription")}</DrawerDescription>
         </DrawerHeader>
         <form
           onSubmit={form.handleSubmit(onSubmit, (errors) => showFirstError(Object.keys(errors)))}
@@ -180,23 +178,23 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
               <LineTabsList>
                 <LineTabsTrigger value="general">
                   <SlidersHorizontalIcon />
-                  General
+                  {t("tabs.general")}
                   {errorTabs.has("general") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
                 <LineTabsTrigger value="billing">
                   <CurrencyCircleDollarIcon />
-                  Billing
+                  {t("tabs.billing")}
                   {errorTabs.has("billing") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
                 <LineTabsTrigger value="properties">
                   <ListBulletsIcon />
-                  Properties
+                  {t("tabs.properties")}
                   {errorTabs.has("properties") && (
-                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label="has errors" />
+                    <span className="size-1.5 rounded-full bg-destructive" role="img" aria-label={t("hasErrors")} />
                   )}
                 </LineTabsTrigger>
               </LineTabsList>
@@ -208,7 +206,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                   name="name"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="client-name">Name</FieldLabel>
+                      <FieldLabel htmlFor="client-name">{t("name")}</FieldLabel>
                       <Input id="client-name" aria-invalid={fieldState.invalid} {...field} />
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
@@ -219,18 +217,21 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                   name="code"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="client-code">Code</FieldLabel>
+                      <FieldLabel htmlFor="client-code">{t("code")}</FieldLabel>
                       <Input
                         id="client-code"
                         className="not-placeholder-shown:uppercase"
-                        placeholder={edit ? undefined : "Suggested from the name"}
+                        placeholder={edit ? undefined : t("codePlaceholder")}
                         aria-invalid={fieldState.invalid}
                         {...field}
                       />
                       <FieldDescription>
                         {codeChanged && client && client.projects.length > 0
-                          ? `Project keys of ${client.projects.length} project${client.projects.length === 1 ? "" : "s"} change (e.g. ${code.trim().toUpperCase()}-1).`
-                          : "Prefix of project keys, e.g. MA-1."}
+                          ? t("codeChangesKeys", {
+                              count: client.projects.length,
+                              example: `${code.trim().toUpperCase()}-1`,
+                            })
+                          : t("codeHint")}
                       </FieldDescription>
                       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     </Field>
@@ -241,7 +242,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                   name="color"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel>Color</FieldLabel>
+                      <FieldLabel>{t("color")}</FieldLabel>
                       <div className="flex flex-wrap gap-2">
                         {palette.colors.map((c) => (
                           <label key={c.name} title={c.name} className="relative cursor-pointer">
@@ -270,7 +271,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                   name="notes"
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="client-notes">Notes</FieldLabel>
+                      <FieldLabel htmlFor="client-notes">{t("notes")}</FieldLabel>
                       <RichTextField
                         id="client-notes"
                         value={field.value}
@@ -290,7 +291,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                     name="currency"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="client-currency">Currency</FieldLabel>
+                        <FieldLabel htmlFor="client-currency">{t("currency")}</FieldLabel>
                         <Select
                           items={currencyItems}
                           value={field.value || NO_CURRENCY}
@@ -316,11 +317,11 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
                     name="rate"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel htmlFor="client-rate">Hourly rate</FieldLabel>
+                        <FieldLabel htmlFor="client-rate">{t("rate")}</FieldLabel>
                         <Input
                           id="client-rate"
                           inputMode="decimal"
-                          placeholder="Optional, e.g. 85"
+                          placeholder={t("ratePlaceholder")}
                           aria-invalid={fieldState.invalid}
                           {...field}
                         />
@@ -346,7 +347,7 @@ function ClientDialog({ target, palette, onClose }: { target: Target; palette: P
           )}
           <DrawerFooter className="border-t pt-4">
             <Button type="submit" disabled={pending}>
-              {edit ? "Save" : "Add"}
+              {edit ? t("save") : t("add")}
             </Button>
           </DrawerFooter>
         </form>

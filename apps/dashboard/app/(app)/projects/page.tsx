@@ -1,6 +1,7 @@
 import { ChartBarHorizontalIcon, FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -21,20 +22,30 @@ import { parseSort, type Sort, sortRows } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Projects" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("projects");
+  return { title: t("metaTitle") };
+}
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 
-const COLUMNS: ColumnSpec[] = [
-  { id: "key", label: "Key", icon: <HashIcon />, sortable: true, className: "w-px font-mono" },
-  { id: "name", label: "Name", icon: <FolderIcon />, sortable: true, hideable: false },
-  { id: "client", label: "Client", icon: <UserIcon />, sortable: true, className: "w-px" },
-  { id: "progress", label: "Progress", icon: <ChartBarHorizontalIcon />, sortable: true, className: "w-px text-right" },
-  { id: "timer", label: "Timer", hideable: false, hideHeader: true, className: "w-10 text-right" },
+const columns = (t: (key: string) => string): ColumnSpec[] => [
+  { id: "key", label: t("list.columns.key"), icon: <HashIcon />, sortable: true, className: "w-px font-mono" },
+  { id: "name", label: t("list.columns.name"), icon: <FolderIcon />, sortable: true, hideable: false },
+  { id: "client", label: t("list.columns.client"), icon: <UserIcon />, sortable: true, className: "w-px" },
+  {
+    id: "progress",
+    label: t("list.columns.progress"),
+    icon: <ChartBarHorizontalIcon />,
+    sortable: true,
+    className: "w-px text-right",
+  },
+  { id: "timer", label: t("list.columns.timer"), hideable: false, hideHeader: true, className: "w-10 text-right" },
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const { actor } = await requireSession();
+  const t = await getTranslations("projects");
   const all = getProjects(actor);
   const can = getCapabilities(actor);
   const [running] = getRunningTimers(actor);
@@ -79,7 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Link>
           {p.archived && (
             <Badge variant="secondary" className="ml-2">
-              archived
+              {t("list.archived")}
             </Badge>
           )}
         </>
@@ -96,22 +107,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Projects" />
+      <PageHeader title={t("list.title")} />
       <div className="space-y-4 p-6">
-        <h1 className="text-lg font-semibold">Projects</h1>
-        {wanted && !known && <p className="text-destructive text-sm">Ignored unknown client "{wanted}".</p>}
+        <h1 className="text-lg font-semibold">{t("list.title")}</h1>
+        {wanted && !known && <p className="text-destructive text-sm">{t("list.ignoredClient", { client: wanted })}</p>}
         {all.length === 0 ? (
           <div className="space-y-4">
             <TableToolbar
               end={can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined}
             />
-            <EmptyState title="No projects yet" description="Add your first project to start tracking." />
+            <EmptyState title={t("list.emptyTitle")} description={t("list.emptyDescription")} />
           </div>
         ) : (
           <CellsTable
             tableId="projects"
             initialVisibility={await readColumnVisibility("projects")}
-            columns={COLUMNS}
+            columns={columns(t)}
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}

@@ -1,5 +1,6 @@
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { RangeToggle } from "@/components/range-toggle";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/buckets";
@@ -7,7 +8,7 @@ import { linkButton } from "@/lib/link-button";
 import type { Period } from "@/lib/period";
 
 /** Week/Month toggle with prev, next and "today" links. The state lives in the URL (`?range=&date=`). */
-export function PeriodNav({
+export async function PeriodNav({
   period,
   path = "/",
   extra = {},
@@ -17,6 +18,7 @@ export function PeriodNav({
   /** Other search params to keep (e.g. `tab`). */
   extra?: Record<string, string>;
 }) {
+  const t = await getTranslations("dashboard.periodNav");
   const href = (range: string, date?: string) => {
     const qs = new URLSearchParams({ ...extra, range });
     if (date) qs.set("date", date);
@@ -34,7 +36,7 @@ export function PeriodNav({
 
       <Link
         href={href(period.range, period.prev)}
-        aria-label={`Previous ${period.range}`}
+        aria-label={t(period.range === "week" ? "previousWeek" : "previousMonth")}
         className={linkButton({ variant: "outline", size: "icon-sm" })}
       >
         <CaretLeftIcon />
@@ -45,20 +47,25 @@ export function PeriodNav({
       {period.next ? (
         <Link
           href={href(period.range, period.next)}
-          aria-label={`Next ${period.range}`}
+          aria-label={t(period.range === "week" ? "nextWeek" : "nextMonth")}
           className={linkButton({ variant: "outline", size: "icon-sm" })}
         >
           <CaretRightIcon />
         </Link>
       ) : (
-        <Button variant="outline" size="icon-sm" disabled aria-label={`Next ${period.range}`}>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          disabled
+          aria-label={t(period.range === "week" ? "nextWeek" : "nextMonth")}
+        >
           <CaretRightIcon />
         </Button>
       )}
 
       {!period.includesToday && (
         <Link href={href(period.range)} className={linkButton({ variant: "outline", size: "sm" })}>
-          Today
+          {t("today")}
         </Link>
       )}
     </div>

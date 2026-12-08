@@ -4,6 +4,7 @@ import { LinkIcon, ListBulletsIcon, ListNumbersIcon, TextBIcon, TextItalicIcon }
 import { Markdown } from "@tiptap/markdown";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,7 @@ export function RichTextField({
   onBlur,
   invalid,
   id,
-  placeholder = "Optional",
+  placeholder,
 }: {
   value: string;
   onChange: (markdown: string) => void;
@@ -31,6 +32,8 @@ export function RichTextField({
   id?: string;
   placeholder?: string;
 }) {
+  const t = useTranslations("entries.richText");
+  const tEditor = useTranslations("entries.editor");
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState(false);
@@ -64,9 +67,9 @@ export function RichTextField({
         ...(id ? { id } : {}),
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Notes",
+        "aria-label": t("notes"),
         "aria-invalid": invalid ? "true" : "false",
-        "data-placeholder": placeholder,
+        "data-placeholder": placeholder ?? tEditor("optional"),
         class: cn(
           NOTES_PROSE,
           "min-h-24 max-h-64 overflow-y-auto px-3 py-2 outline-none",
@@ -133,32 +136,32 @@ export function RichTextField({
     >
       <div className="flex items-center gap-0.5 border-b border-border/60 px-1.5 py-1">
         {tool(
-          "Bold",
+          t("bold"),
           active.bold,
           () => editor.chain().focus().toggleBold().run(),
           <TextBIcon weight="bold" className="size-4" />,
         )}
         {tool(
-          "Italic",
+          t("italic"),
           active.italic,
           () => editor.chain().focus().toggleItalic().run(),
           <TextItalicIcon className="size-4" />,
         )}
         {tool(
-          "Link",
+          t("link"),
           active.link || linkOpen,
           () => (linkOpen ? setLinkOpen(false) : openLink()),
           <LinkIcon className="size-4" />,
         )}
         <span className="mx-1 h-4 w-px bg-border" aria-hidden />
         {tool(
-          "Bulleted list",
+          t("bulletedList"),
           active.bullet,
           () => editor.chain().focus().toggleBulletList().run(),
           <ListBulletsIcon className="size-4" />,
         )}
         {tool(
-          "Numbered list",
+          t("numberedList"),
           active.ordered,
           () => editor.chain().focus().toggleOrderedList().run(),
           <ListNumbersIcon className="size-4" />,
@@ -169,7 +172,7 @@ export function RichTextField({
           <Input
             autoFocus
             value={link}
-            aria-label="Link address"
+            aria-label={t("linkAddress")}
             aria-invalid={linkError}
             placeholder="https://example.com"
             className="h-8"
@@ -191,9 +194,9 @@ export function RichTextField({
             }}
           />
           <Button type="button" size="sm" onClick={applyLink}>
-            {link.trim() || !active.link ? "Apply" : "Remove"}
+            {link.trim() || !active.link ? t("apply") : t("remove")}
           </Button>
-          {linkError && <span className="text-destructive text-xs">Use a web or mail address</span>}
+          {linkError && <span className="text-destructive text-xs">{t("invalidLink")}</span>}
         </div>
       )}
       <EditorContent editor={editor} />

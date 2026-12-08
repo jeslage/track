@@ -1,1 +1,27 @@
-{}
+{
+  "start": "Timer starten",
+  "startShort": "Starten",
+  "switch": "Wechseln",
+  "switchTimer": "Timer wechseln",
+  "stop": "Stoppen",
+  "forgotten": "Vergessen?",
+  "more": "+{count} weitere",
+  "recent": "Zuletzt erfasste Projekte",
+  "startOn": "Timer auf {label} starten",
+  "stopLabel": "{label} stoppen",
+  "stopDialog": {
+    "title": "{label} stoppen",
+    "description": "Dieser Timer läuft schon sehr lange. Vergessen zu stoppen?",
+    "when": "Wann hast du aufgehört zu arbeiten?",
+    "leaveEmpty": "Leer lassen für jetzt."
+  },
+  "dialog": {
+    "startFixed": "Zeit auf {label} erfassen.",
+    "switchFixed": "Den laufenden Timer stoppen und {label} starten.",
+    "startDescription": "Zeit auf einem Projekt erfassen.",
+    "switchDescription": "Den laufenden Timer stoppen und einen anderen starten.",
+    "chooseProject": "Projekt auswählen",
+    "endedAt": "{label} endete um",
+    "forgottenHint": "Er läuft schon sehr lange. Leer lassen für jetzt."
+  }
+}

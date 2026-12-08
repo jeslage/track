@@ -1,1 +1,27 @@
-{}
+{
+  "start": "Start timer",
+  "startShort": "Start",
+  "switch": "Switch",
+  "switchTimer": "Switch timer",
+  "stop": "Stop",
+  "forgotten": "Forgotten?",
+  "more": "+{count} more",
+  "recent": "Recently tracked projects",
+  "startOn": "Start timer on {label}",
+  "stopLabel": "Stop {label}",
+  "stopDialog": {
+    "title": "Stop {label}",
+    "description": "This timer has been running a long time. Forgot to stop it?",
+    "when": "When did you stop working?",
+    "leaveEmpty": "Leave empty for now."
+  },
+  "dialog": {
+    "startFixed": "Track time on {label}.",
+    "switchFixed": "Stop the running timer and start {label}.",
+    "startDescription": "Track time on a project.",
+    "switchDescription": "Stop the running timer and start another.",
+    "chooseProject": "Choose a project",
+    "endedAt": "{label} ended at",
+    "forgottenHint": "It has been running a long time. Leave empty for now."
+  }
+}

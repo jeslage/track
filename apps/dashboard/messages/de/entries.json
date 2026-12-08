@@ -1,1 +1,100 @@
-{}
+{
+  "page": {
+    "title": "Zeiteinträge",
+    "history": "Verlauf",
+    "ignoredUnknown": "Unbekannte Angaben ignoriert: {items}.",
+    "noMatch": "Keine passenden Zeiteinträge."
+  },
+  "now": "jetzt",
+  "table": {
+    "emptyTitle": "Keine Zeiteinträge",
+    "emptyDefault": "Es wurde noch nichts erfasst.",
+    "you": "Du",
+    "columns": {
+      "project": "Projekt",
+      "date": "Datum",
+      "time": "Zeit",
+      "duration": "Dauer",
+      "client": "Kunde",
+      "person": "Person",
+      "description": "Beschreibung",
+      "actions": "Aktionen"
+    }
+  },
+  "timeline": {
+    "idle": "{duration} Pause"
+  },
+  "actions": {
+    "menu": "Aktionen für den Zeiteintrag",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "undo": "Rückgängig",
+    "add": "Zeiteintrag hinzufügen"
+  },
+  "editor": {
+    "editTitle": "Zeiteintrag bearbeiten",
+    "addTitle": "Zeiteintrag hinzufügen",
+    "editDescription": "Passe Projekt, Zeiten oder Beschreibung an.",
+    "addDescription": "Trage abgeschlossene Zeit nach, die du nicht erfasst hast.",
+    "project": "Projekt",
+    "chooseProject": "Projekt wählen",
+    "description": "Beschreibung",
+    "optional": "Optional",
+    "day": "Tag",
+    "start": "Start",
+    "end": "Ende",
+    "endsOn": "Endet am {date}.",
+    "duration": "Dauer",
+    "save": "Speichern",
+    "add": "Hinzufügen"
+  },
+  "filter": {
+    "dateRange": "Zeitraum",
+    "client": "Kunde",
+    "project": "Projekt",
+    "all": "Alle",
+    "apply": "Anwenden",
+    "reset": "Zurücksetzen"
+  },
+  "pagination": {
+    "label": "Seitennavigation",
+    "summary": "Seite {page} von {pageCount} · {total, plural, one {# Zeiteintrag} other {# Zeiteinträge}}",
+    "previous": "Zurück",
+    "next": "Weiter"
+  },
+  "pickers": {
+    "pickDay": "Tag wählen",
+    "pickDateTime": "Datum und Uhrzeit wählen",
+    "pickMonth": "Monat wählen",
+    "anyDate": "Beliebiges Datum",
+    "from": "Ab {date}",
+    "until": "Bis {date}",
+    "clear": "Leeren",
+    "done": "Fertig",
+    "now": "Jetzt",
+    "hour": "Stunde",
+    "minute": "Minute",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr"
+  },
+  "dataTable": {
+    "columns": "Spalten",
+    "sortBy": "Nach {title} sortieren"
+  },
+  "notes": {
+    "showMore": "Mehr anzeigen",
+    "showLess": "Weniger anzeigen"
+  },
+  "richText": {
+    "notes": "Notizen",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "link": "Link",
+    "bulletedList": "Aufzählung",
+    "numberedList": "Nummerierte Liste",
+    "linkAddress": "Link-Adresse",
+    "apply": "Übernehmen",
+    "remove": "Entfernen",
+    "invalidLink": "Verwende eine Web- oder E-Mail-Adresse"
+  }
+}

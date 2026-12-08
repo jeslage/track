@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Logo } from "@/components/logo";
@@ -30,6 +31,7 @@ export function LoginForm({
   /** The server can mail a reset link: show "Forgot password?". */
   canReset?: boolean;
 }) {
+  const t = useTranslations("auth");
   const router = useRouter();
   const setup = mode === "setup";
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function LoginForm({
   async function submit(values: SetupForm | SignInForm) {
     setError(null);
     const code = (values as SetupForm).setupCode?.trim();
-    if (setup && needsSetupCode && !code) return setError("Enter the setup code from the server's log.");
+    if (setup && needsSetupCode && !code) return setError(t("login.setupCodeRequired"));
     const result = setup
       ? await signUp((values as SetupForm).name, values.email, values.password, code)
       : await signIn(values.email, values.password);
@@ -55,14 +57,10 @@ export function LoginForm({
       <CardHeader>
         <div className="mb-2 flex items-center gap-2 font-bold text-lg">
           <Logo className="size-5 shrink-0 text-primary" />
-          track
+          {t("brand")}
         </div>
-        <CardTitle>{setup ? "Create your account" : "Sign in"}</CardTitle>
-        <CardDescription>
-          {setup
-            ? "This is the owner account of this server. Nobody else can register after you."
-            : "Sign in to see and change your time entries."}
-        </CardDescription>
+        <CardTitle>{setup ? t("login.createTitle") : t("login.signInTitle")}</CardTitle>
+        <CardDescription>{setup ? t("login.createDescription") : t("login.signInDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={form.handleSubmit(submit)} noValidate>
@@ -73,7 +71,7 @@ export function LoginForm({
                 name="name"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor="login-name">Name</FieldLabel>
+                    <FieldLabel htmlFor="login-name">{t("name")}</FieldLabel>
                     <Input id="login-name" autoComplete="name" aria-invalid={fieldState.invalid} {...field} />
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
@@ -85,7 +83,7 @@ export function LoginForm({
               name="email"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                  <FieldLabel htmlFor="login-email">{t("email")}</FieldLabel>
                   <Input
                     id="login-email"
                     type="email"
@@ -102,7 +100,7 @@ export function LoginForm({
               name="password"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                  <FieldLabel htmlFor="login-password">{t("password")}</FieldLabel>
                   <Input
                     id="login-password"
                     type="password"
@@ -110,14 +108,14 @@ export function LoginForm({
                     aria-invalid={fieldState.invalid}
                     {...field}
                   />
-                  {setup && !fieldState.invalid && <FieldDescription>At least 8 characters.</FieldDescription>}
+                  {setup && !fieldState.invalid && <FieldDescription>{t("atLeast8")}</FieldDescription>}
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   {!setup && canReset && (
                     <Link
                       href="/forgot-password"
                       className="text-muted-foreground text-sm underline underline-offset-4"
                     >
-                      Forgot password?
+                      {t("login.forgot")}
                     </Link>
                   )}
                 </Field>
@@ -129,19 +127,16 @@ export function LoginForm({
                 name="setupCode"
                 render={({ field }) => (
                   <Field>
-                    <FieldLabel htmlFor="login-setup-code">Setup code</FieldLabel>
+                    <FieldLabel htmlFor="login-setup-code">{t("login.setupCode")}</FieldLabel>
                     <Input id="login-setup-code" autoComplete="off" {...field} />
-                    <FieldDescription>
-                      Printed in this server's log when it started (or the TRACK_SETUP_CODE you set). It keeps a
-                      stranger who finds a new server from making themselves its owner.
-                    </FieldDescription>
+                    <FieldDescription>{t("login.setupCodeHelp")}</FieldDescription>
                   </Field>
                 )}
               />
             )}
             {error && <FieldError>{error}</FieldError>}
             <Button type="submit" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? "One moment…" : setup ? "Create account" : "Sign in"}
+              {form.formState.isSubmitting ? t("oneMoment") : setup ? t("login.createButton") : t("login.signInButton")}
             </Button>
           </FieldGroup>
         </form>

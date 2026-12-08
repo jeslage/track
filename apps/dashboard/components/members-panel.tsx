@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
-import { formatDay, ROLE_LABELS, type Role } from "@track/core/pure";
+import { formatDay, type Role } from "@track/core/pure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -35,17 +36,16 @@ import {
 import type { InvitationView, MemberView } from "@/lib/members";
 import { type InviteForm, inviteForm } from "@/lib/schemas";
 
-const ROLE_ITEMS = (roles: readonly Role[]) => roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }));
 const INVITE_ROLES: readonly Role[] = ["member", "admin"];
 
 const when = (zone: string, iso: string) => formatDay(zone, iso);
 
-async function copy(text: string) {
+async function copy(text: string, labels: { copied: string; copyThis: string }) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success("Link copied");
+    toast.success(labels.copied);
   } catch {
-    toast.message("Copy this link", { description: text, duration: 20000 });
+    toast.message(labels.copyThis, { description: text, duration: 20000 });
   }
 }
 
@@ -70,6 +70,11 @@ export function MembersPanel({
   /** The server can send mail: invitations are mailed, and there is a Resend. */
   mailOn: boolean;
 }) {
+  const t = useTranslations("members");
+  const tp = useTranslations("members.panel");
+  const roleLabel = (r: Role) => t(`roles.${r}`);
+  const roleItems = (roles: readonly Role[]) => roles.map((r) => ({ value: r, label: roleLabel(r) }));
+  const copyLabels = { copied: tp("linkCopied"), copyThis: tp("copyThisLink") };
   const router = useRouter();
   const zone = useZone();
   const [pending, start] = useTransition();
@@ -88,9 +93,9 @@ export function MembersPanel({
     setLink(url);
     form.reset({ email: "", role: values.role });
     const { mail } = result.data;
-    if (mail.status === "sent") toast.success(`Invitation sent to ${values.email}`);
+    if (mail.status === "sent") toast.success(tp("invitationSent", { email: values.email }));
     else if (mail.status === "failed")
-      toast.warning(`Invitation created, but the mail wasn't sent: ${mail.error} Copy the link instead.`, {
+      toast.warning(tp("mailFailed", { error: mail.error }), {
         duration: 12000,
       });
     else toast.success(result.data.message);
@@ -108,14 +113,14 @@ export function MembersPanel({
   return (
     <div className="max-w-3xl space-y-8 p-6">
       <section className="space-y-3">
-        <h2 className="font-medium">Invite someone</h2>
+        <h2 className="font-medium">{tp("inviteHeading")}</h2>
         <form className="flex flex-wrap items-start gap-3" onSubmit={form.handleSubmit(invite)} noValidate>
           <Controller
             control={form.control}
             name="email"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="min-w-64 flex-1">
-                <FieldLabel htmlFor="invite-email">Email</FieldLabel>
+                <FieldLabel htmlFor="invite-email">{tp("email")}</FieldLabel>
                 <Input id="invite-email" type="email" autoComplete="off" aria-invalid={fieldState.invalid} {...field} />
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
@@ -126,9 +131,9 @@ export function MembersPanel({
             name="role"
             render={({ field }) => (
               <Field className="w-44">
-                <FieldLabel htmlFor="invite-role">Role</FieldLabel>
+                <FieldLabel htmlFor="invite-role">{tp("role")}</FieldLabel>
                 <Select
-                  items={ROLE_ITEMS(inviteRoles)}
+                  items={roleItems(inviteRoles)}
                   value={field.value}
                   onValueChange={(v) => v && field.onChange(v)}
                 >
@@ -138,7 +143,7 @@ export function MembersPanel({
                   <SelectContent>
                     {inviteRoles.map((r) => (
                       <SelectItem key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                        {roleLabel(r)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -147,35 +152,30 @@ export function MembersPanel({
             )}
           />
           <Button type="submit" className="self-end" disabled={form.formState.isSubmitting}>
-            Create invitation
+            {tp("createInvitation")}
           </Button>
         </form>
         {link && (
           <div className="flex items-center gap-2 rounded-lg border p-3 text-sm">
             <code className="min-w-0 flex-1 truncate">{link}</code>
-            <Button variant="outline" size="sm" onClick={() => copy(link)}>
-              <CopyIcon data-icon="inline-start" /> Copy
+            <Button variant="outline" size="sm" onClick={() => copy(link, copyLabels)}>
+              <CopyIcon data-icon="inline-start" /> {tp("copy")}
             </Button>
           </div>
         )}
-        <p className="text-muted-foreground text-sm">
-          {mailOn
-            ? "The invitation is mailed to them, and the link also works if you send it yourself. "
-            : "No email is sent from this server: copy the link and send it yourself. "}
-          It works once, for that email address, for 7 days.
-        </p>
+        <p className="text-muted-foreground text-sm">{mailOn ? tp("helpMailed") : tp("helpNoMail")}</p>
       </section>
 
       {invitations.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-medium">Waiting to join</h2>
+          <h2 className="font-medium">{tp("waiting")}</h2>
           <ul className="divide-y rounded-lg border">
             {invitations.map((i) => (
               <li key={i.id} className="flex items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{i.email}</div>
                   <div className="text-muted-foreground text-sm">
-                    {ROLE_LABELS[i.role]} · expires {when(zone, i.expiresAt)}
+                    {tp("roleExpires", { role: roleLabel(i.role), date: when(zone, i.expiresAt) })}
                   </div>
                 </div>
                 {mailOn && (
@@ -192,11 +192,15 @@ export function MembersPanel({
                       })
                     }
                   >
-                    Resend
+                    {tp("resend")}
                   </Button>
                 )}
-                <Button variant="outline" size="sm" onClick={() => copy(`${window.location.origin}/invite/${i.id}`)}>
-                  <CopyIcon data-icon="inline-start" /> Copy link
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copy(`${window.location.origin}/invite/${i.id}`, copyLabels)}
+                >
+                  <CopyIcon data-icon="inline-start" /> {tp("copyLink")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -204,7 +208,7 @@ export function MembersPanel({
                   disabled={pending}
                   onClick={() => run(() => cancelInvitationAction({ id: i.id }))}
                 >
-                  Cancel
+                  {tp("cancel")}
                 </Button>
               </li>
             ))}
@@ -213,7 +217,7 @@ export function MembersPanel({
       )}
 
       <section className="space-y-3">
-        <h2 className="font-medium">People</h2>
+        <h2 className="font-medium">{tp("people")}</h2>
         <ul className="divide-y rounded-lg border">
           {members.map((m) => (
             <li key={m.userId} className="flex items-center gap-3 p-3">
@@ -226,7 +230,7 @@ export function MembersPanel({
                   ) : (
                     <span className="truncate">{m.name}</span>
                   )}
-                  {m.you && <Badge variant="secondary">You</Badge>}
+                  {m.you && <Badge variant="secondary">{tp("you")}</Badge>}
                 </div>
                 <div className="text-muted-foreground truncate text-sm">
                   {m.email}
@@ -234,11 +238,10 @@ export function MembersPanel({
                     <>
                       {" · "}
                       {m.assigned.clients + m.assigned.projects === 0
-                        ? "no access yet"
+                        ? tp("noAccess")
                         : [
-                            m.assigned.clients && `${m.assigned.clients} client${m.assigned.clients === 1 ? "" : "s"}`,
-                            m.assigned.projects &&
-                              `${m.assigned.projects} project${m.assigned.projects === 1 ? "" : "s"}`,
+                            m.assigned.clients && tp("clientCount", { count: m.assigned.clients }),
+                            m.assigned.projects && tp("projectCount", { count: m.assigned.projects }),
                           ]
                             .filter(Boolean)
                             .join(", ")}
@@ -247,22 +250,22 @@ export function MembersPanel({
                 </div>
               </div>
               {m.role === "owner" || !canManage ? (
-                <Badge variant="outline">{ROLE_LABELS[m.role]}</Badge>
+                <Badge variant="outline">{roleLabel(m.role)}</Badge>
               ) : (
                 <Select
-                  items={ROLE_ITEMS(INVITE_ROLES)}
+                  items={roleItems(INVITE_ROLES)}
                   value={m.role}
                   onValueChange={(v) =>
                     v && v !== m.role && run(() => changeRoleAction({ userId: m.userId, role: v as never }))
                   }
                 >
-                  <SelectTrigger className="w-40" aria-label={`Role of ${m.name}`}>
+                  <SelectTrigger className="w-40" aria-label={tp("roleOf", { name: m.name })}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {INVITE_ROLES.map((r) => (
                       <SelectItem key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                        {roleLabel(r)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -272,26 +275,28 @@ export function MembersPanel({
                 <AlertDialog>
                   <AlertDialogTrigger
                     render={
-                      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.name}`} disabled={pending} />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={tp("remove", { name: m.name })}
+                        disabled={pending}
+                      />
                     }
                   >
                     <TrashIcon />
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Remove {m.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Their account and every device they logged in stop working at once. The time they tracked stays.
-                        They can be invited again.
-                      </AlertDialogDescription>
+                      <AlertDialogTitle>{tp("removeTitle", { name: m.name })}</AlertDialogTitle>
+                      <AlertDialogDescription>{tp("removeDescription")}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogCancel>{tp("cancel")}</AlertDialogCancel>
                       <AlertDialogAction
                         variant="destructive"
                         onClick={() => run(() => removeMemberAction({ userId: m.userId }))}
                       >
-                        Remove
+                        {tp("removeConfirm")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>

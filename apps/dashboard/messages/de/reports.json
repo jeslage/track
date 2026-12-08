@@ -1,1 +1,35 @@
-{}
+{
+  "title": "Berichte",
+  "unknownClient": "Unbekannter Kunde \"{client}\"",
+  "form": {
+    "client": "Kunde",
+    "month": "Monat",
+    "allClients": "Alle Kunden",
+    "chooseClient": "Kunde wählen",
+    "apply": "Anwenden",
+    "reset": "Zurücksetzen"
+  },
+  "view": {
+    "summary": "Zusammenfassung",
+    "columns": {
+      "project": "Projekt",
+      "client": "Kunde",
+      "entries": "Einträge",
+      "hours": "Stunden",
+      "days": "Tage",
+      "hm": "h:mm",
+      "billable": "Abrechenbare Std.",
+      "rate": "Stundensatz",
+      "amount": "Betrag"
+    },
+    "downloadCsv": "CSV herunterladen",
+    "allClients": "Alle Kunden",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "zoneHint": "Tage und Monate eines Berichts werden in der Zeitzone der Organisation abgegrenzt",
+    "emptyTitle": "Nichts erfasst",
+    "emptyDescription": "Keine Zeiteinträge in {period}.",
+    "total": "Gesamt",
+    "footnote": "Zeiteinträge gehören zu dem Monat, in dem sie begonnen haben, und werden nicht um Mitternacht oder am Monatsende geteilt. Ein später Eintrag kann sich daher anders summieren als in den Dashboard-Diagrammen. Insgesamt {total}."
+  }
+}

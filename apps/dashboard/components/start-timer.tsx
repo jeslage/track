@@ -1,5 +1,6 @@
 import { ArrowsLeftRightIcon, PlayIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { StopTimerButton } from "@/components/stop-timer-button";
@@ -14,6 +15,7 @@ import { currentSession } from "@/lib/session";
  * The running project shows Stop; the others start (or switch to) their timer.
  */
 export async function StartTimer() {
+  const t = await getTranslations("timer");
   const session = await currentSession();
   if (!session) return null;
   const { actor } = session;
@@ -24,7 +26,7 @@ export async function StartTimer() {
     <Card size="sm" className="gap-2">
       {recent.length > 0 && (
         <CardHeader>
-          <CardDescription className="text-xs">Recently tracked projects</CardDescription>
+          <CardDescription className="text-xs">{t("recent")}</CardDescription>
         </CardHeader>
       )}
       <CardContent className="space-y-3">
@@ -60,7 +62,7 @@ export async function StartTimer() {
               forgotten={running.forgotten ? { label: `${running.key} ${running.project}` } : undefined}
               trigger={
                 <Button variant="secondary" className="flex-1">
-                  <ArrowsLeftRightIcon data-icon="inline-start" /> Switch
+                  <ArrowsLeftRightIcon data-icon="inline-start" /> {t("switch")}
                 </Button>
               }
             />
@@ -78,7 +80,7 @@ export async function StartTimer() {
             projects={getTrackableProjects(actor)}
             trigger={
               <Button className="w-full">
-                <PlayIcon data-icon="inline-start" /> Start timer
+                <PlayIcon data-icon="inline-start" /> {t("start")}
               </Button>
             }
           />

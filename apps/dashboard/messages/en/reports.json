@@ -1,1 +1,35 @@
-{}
+{
+  "title": "Reports",
+  "unknownClient": "Unknown client \"{client}\"",
+  "form": {
+    "client": "Client",
+    "month": "Month",
+    "allClients": "All clients",
+    "chooseClient": "Choose a client",
+    "apply": "Apply",
+    "reset": "Reset"
+  },
+  "view": {
+    "summary": "Summary",
+    "columns": {
+      "project": "Project",
+      "client": "Client",
+      "entries": "Entries",
+      "hours": "Hours",
+      "days": "Days",
+      "hm": "h:mm",
+      "billable": "Billable h",
+      "rate": "Rate",
+      "amount": "Amount"
+    },
+    "downloadCsv": "Download CSV",
+    "allClients": "All clients",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "zoneHint": "Days and months of a report are cut in the organization's zone",
+    "emptyTitle": "Nothing tracked",
+    "emptyDescription": "No entries in {period}.",
+    "total": "Total",
+    "footnote": "Entries belong to the month they started in and are not split at midnight or month ends, so a late entry can add up differently from the dashboard charts. {total} in total."
+  }
+}

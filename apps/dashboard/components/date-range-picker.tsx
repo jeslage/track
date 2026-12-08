@@ -2,6 +2,7 @@
 
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { pickerTrigger } from "@/components/picker-trigger";
@@ -33,6 +34,7 @@ export function DateRangePicker({
   invalid?: boolean;
   id?: string;
 }) {
+  const t = useTranslations("entries.pickers");
   const zone = useZone();
   const today = dayToDate(dayKey(zone, new Date()));
   const [open, setOpen] = useState(false);
@@ -41,13 +43,19 @@ export function DateRangePicker({
     : undefined;
 
   const label =
-    from && to ? `${show(from)} – ${show(to)}` : from ? `From ${show(from)}` : to ? `Until ${show(to)}` : null;
+    from && to
+      ? `${show(from)} – ${show(to)}`
+      : from
+        ? t("from", { date: show(from) })
+        : to
+          ? t("until", { date: show(to) })
+          : null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-72")}>
         <CalendarBlankIcon />
-        {label ?? "Any date"}
+        {label ?? t("anyDate")}
       </PopoverTrigger>
 
       <PopoverContent className="w-auto p-0" align="start">
@@ -62,10 +70,10 @@ export function DateRangePicker({
         />
         <div className="flex justify-end gap-2 border-t p-2">
           <Button type="button" variant="ghost" size="sm" disabled={!label} onClick={() => onChange("", "")}>
-            <XIcon /> Clear
+            <XIcon /> {t("clear")}
           </Button>
           <Button type="button" size="sm" onClick={() => setOpen(false)}>
-            Done
+            {t("done")}
           </Button>
         </div>
       </PopoverContent>

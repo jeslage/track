@@ -2,6 +2,7 @@
 
 import { CheckIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { setThemeAction } from "@/lib/actions/preferences";
@@ -31,6 +32,7 @@ function Swatch({ p }: { p: Palette }) {
 
 /** Picks the color theme. It applies at once (the `data-theme` attribute) and is saved; a failure puts the old one back. */
 export function ThemeForm({ current }: { current: string }) {
+  const t = useTranslations("settings.theme");
   const router = useRouter();
   const [value, setValue] = useState(current);
   const [pending, start] = useTransition();
@@ -58,12 +60,12 @@ export function ThemeForm({ current }: { current: string }) {
 
   return (
     <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" disabled={pending}>
-      <legend className="sr-only">Theme</legend>
-      {THEMES.map((t) => {
-        const selected = t.id === value;
+      <legend className="sr-only">{t("title")}</legend>
+      {THEMES.map((theme) => {
+        const selected = theme.id === value;
         return (
           <label
-            key={t.id}
+            key={theme.id}
             className={cn(
               "block cursor-pointer space-y-2 rounded-lg border p-2 transition-colors hover:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
               selected && "border-primary ring-1 ring-primary",
@@ -72,18 +74,18 @@ export function ThemeForm({ current }: { current: string }) {
             <input
               type="radio"
               name="theme"
-              value={t.id}
+              value={theme.id}
               checked={selected}
-              onChange={() => apply(t.id)}
+              onChange={() => apply(theme.id)}
               className="sr-only"
             />
             {/* Light and dark side by side */}
             <div className="grid grid-cols-2 gap-1">
-              <Swatch p={t.light} />
-              <Swatch p={t.dark} />
+              <Swatch p={theme.light} />
+              <Swatch p={theme.dark} />
             </div>
             <div className="flex items-center justify-between px-0.5 text-sm font-medium">
-              {t.name}
+              {theme.name}
               {selected && <CheckIcon weight="bold" className="size-4" />}
             </div>
           </label>

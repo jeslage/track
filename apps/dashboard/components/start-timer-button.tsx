@@ -1,6 +1,7 @@
 "use client";
 
 import { PlayIcon } from "@phosphor-icons/react";
+import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { isIconSize, type TimerButtonStyle } from "@/components/timer-button-style";
@@ -23,6 +24,7 @@ export function StartTimerButton({
   label: string;
   running: { forgotten: boolean; label: string } | null;
 }) {
+  const t = useTranslations("timer");
   const [pending, startTransition] = useTransition();
   const icon = isIconSize(size);
 
@@ -30,8 +32,8 @@ export function StartTimerButton({
     <Button
       variant={variant}
       size={size}
-      aria-label={`Start timer on ${label}`}
-      title={`Start timer on ${label}`}
+      aria-label={t("startOn", { label })}
+      title={t("startOn", { label })}
       disabled={pending}
       onClick={
         running
@@ -45,7 +47,7 @@ export function StartTimerButton({
       }
     >
       <PlayIcon data-icon={icon ? undefined : "inline-start"} />
-      {!icon && "Start timer"}
+      {!icon && t("start")}
     </Button>
   );
   if (!running) return button;

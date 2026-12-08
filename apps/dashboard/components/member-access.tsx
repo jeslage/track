@@ -1,7 +1,7 @@
 "use client";
 
-import { ROLE_LABELS } from "@track/core/pure";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -17,11 +17,6 @@ type Draft = Record<string, Role | null>;
 
 /** `Select` can't hold an empty value, so "no access" travels as this. */
 const NONE = "none";
-const ITEMS = [
-  { value: NONE, label: "No access" },
-  { value: "member", label: "Member" },
-  { value: "lead", label: "Lead" },
-];
 
 const toRole = (v: string | null): Role | null => (v === "member" || v === "lead" ? v : null);
 
@@ -30,6 +25,7 @@ const toRole = (v: string | null): Role | null => (v === "member" || v === "lead
  * projects (shown as "via client"); a project is set on its own only while its client isn't. Nothing is sent until Save.
  */
 export function MemberAccess({ view }: { view: MemberAccessView }) {
+  const t = useTranslations("members.access");
   const router = useRouter();
   const [pending, start] = useTransition();
   const [clients, setClients] = useState<Draft>(() => ({ ...view.clientRoles }));
@@ -61,7 +57,7 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
       <div className="max-w-3xl space-y-4 p-6">
         <Header view={view} />
         <p className="text-muted-foreground text-sm">
-          {ROLE_LABELS[view.role]}s reach every client and project, so there is nothing to assign.
+          {t("reachesEverything", { role: t(`rolesPlural.${view.role}`) })}
         </p>
       </div>
     );
@@ -97,31 +93,27 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
       <Header view={view} />
       <Card>
         <CardHeader>
-          <CardTitle>Access</CardTitle>
-          <CardDescription>
-            A client covers all its projects, including new ones. Set a project on its own when the person shouldn't see
-            the whole client. A lead edits and reads everyone's time there, and may create projects for a client they
-            lead.
-          </CardDescription>
+          <CardTitle>{t("title")}</CardTitle>
+          <CardDescription>{t("description")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Input
               className="min-w-56 flex-1"
-              placeholder="Search clients and projects…"
-              aria-label="Search clients and projects"
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchLabel")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
             <Button variant="ghost" disabled={count === 0 || pending} onClick={reset}>
-              Discard
+              {t("discard")}
             </Button>
             <Button disabled={count === 0 || pending} onClick={save}>
-              {count === 0 ? "Save" : `Save ${count} change${count === 1 ? "" : "s"}`}
+              {count === 0 ? t("save") : t("saveChanges", { count })}
             </Button>
           </div>
 
-          {shown.length === 0 && <p className="text-muted-foreground text-sm">Nothing matches.</p>}
+          {shown.length === 0 && <p className="text-muted-foreground text-sm">{t("nothingMatches")}</p>}
           <ul className="divide-y rounded-lg border">
             {shown.map(({ c, projectsShown }) => {
               const clientRole = c.id ? (clients[c.id] ?? null) : null;
@@ -134,12 +126,12 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
                     </span>
                     {c.id ? (
                       <RoleSelect
-                        label={`Role on ${c.name}`}
+                        label={t("roleOn", { name: c.name })}
                         value={clientRole}
                         onChange={(r) => c.id && setClients((d) => ({ ...d, [c.id as string]: r }))}
                       />
                     ) : (
-                      <span className="text-muted-foreground text-sm">Set per project</span>
+                      <span className="text-muted-foreground text-sm">{t("setPerProject")}</span>
                     )}
                   </div>
                   <ul className="divide-y">
@@ -150,18 +142,19 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
                           {p.name}
                           {p.archived && (
                             <Badge variant="outline" className="ml-2">
-                              archived
+                              {t("archived")}
                             </Badge>
                           )}
                         </span>
                         {clientRole ? (
                           <span className="text-muted-foreground text-sm">
-                            {clientRole === "lead" ? "Lead" : "Member"} via client
-                            {projects[p.id] && ` · ${projects[p.id] === "lead" ? "Lead" : "Member"} on its own`}
+                            {projects[p.id]
+                              ? t("viaClientOwn", { role: t(clientRole), own: t(projects[p.id] ?? "member") })
+                              : t("viaClient", { role: t(clientRole) })}
                           </span>
                         ) : (
                           <RoleSelect
-                            label={`Role on ${p.name}`}
+                            label={t("roleOn", { name: p.name })}
                             value={projects[p.id] ?? null}
                             onChange={(r) => setProjects((d) => ({ ...d, [p.id]: r }))}
                           />
@@ -180,11 +173,12 @@ export function MemberAccess({ view }: { view: MemberAccessView }) {
 }
 
 function Header({ view }: { view: MemberAccessView }) {
+  const tr = useTranslations("members");
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">{view.name}</h1>
       <p className="text-muted-foreground text-sm">
-        {view.email} · {ROLE_LABELS[view.role]}
+        {view.email} · {tr(`roles.${view.role}`)}
       </p>
     </div>
   );
@@ -199,13 +193,19 @@ function RoleSelect({
   onChange: (role: Role | null) => void;
   label: string;
 }) {
+  const t = useTranslations("members.access");
+  const items = [
+    { value: NONE, label: t("noAccess") },
+    { value: "member", label: t("member") },
+    { value: "lead", label: t("lead") },
+  ];
   return (
-    <Select items={ITEMS} value={value ?? NONE} onValueChange={(v) => onChange(toRole(v))}>
+    <Select items={items} value={value ?? NONE} onValueChange={(v) => onChange(toRole(v))}>
       <SelectTrigger className="w-36" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ITEMS.map((i) => (
+        {items.map((i) => (
           <SelectItem key={i.value} value={i.value}>
             {i.label}
           </SelectItem>

@@ -24,6 +24,7 @@ import {
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -90,11 +91,11 @@ export function useCommandMenu(): Menu {
 
 /** Second key of a "g then …" navigation shortcut. */
 const PAGES = [
-  { href: "/", label: "Dashboard", icon: SquaresFourIcon, key: "d" },
-  { href: "/entries", label: "Time entries", icon: TimerIcon, key: "e" },
-  { href: "/projects", label: "Projects", icon: FolderSimpleIcon, key: "p" },
-  { href: "/clients", label: "Clients", icon: BuildingsIcon, key: "c" },
-  { href: "/reports", label: "Reports", icon: FileTextIcon, key: "r" },
+  { href: "/", id: "dashboard", icon: SquaresFourIcon, key: "d" },
+  { href: "/entries", id: "entries", icon: TimerIcon, key: "e" },
+  { href: "/projects", id: "projects", icon: FolderSimpleIcon, key: "p" },
+  { href: "/clients", id: "clients", icon: BuildingsIcon, key: "c" },
+  { href: "/reports", id: "reports", icon: FileTextIcon, key: "r" },
 ];
 
 /** Combos for the timer and entry commands: ⌘⇧ on a Mac, Ctrl+Shift elsewhere. Browsers keep ⌘N, ⌘S, ⌘⇧N for themselves. */
@@ -174,6 +175,7 @@ function CommandMenu({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("nav");
   const router = useRouter();
   const { setTheme } = useTheme();
   const entryEditor = useEntryEditor();
@@ -278,7 +280,7 @@ function CommandMenu({
               value={`this project add entry ${p.key} ${p.name}`}
               onSelect={run(() => entryEditor.add(p.key))}
             >
-              <PlusIcon /> Add entry to this project
+              <PlusIcon /> {t("command.addEntryHere")}
             </CommandItem>
           )}
           {canStartHere && (
@@ -287,20 +289,20 @@ function CommandMenu({
               onSelect={run(() => (running ? setSwitchHereOpen(true) : void start(p.key)))}
             >
               {running ? <ArrowsLeftRightIcon /> : <PlayIcon />}
-              {running ? "Switch timer to this project" : "Start timer here"}
+              {running ? t("command.switchHere") : t("command.startHere")}
             </CommandItem>
           )}
           {canEdit && (
             <>
               <CommandItem value={`this project edit ${p.key} ${p.name}`} onSelect={run(() => projectEditor.edit(p))}>
-                <PencilSimpleIcon /> Edit project
+                <PencilSimpleIcon /> {t("command.editProject")}
               </CommandItem>
               <CommandItem
                 value={`this project ${p.archived ? "restore" : "archive"} ${p.key} ${p.name}`}
                 onSelect={run(() => void toggleArchive(p))}
               >
                 {p.archived ? <ArrowUUpLeftIcon /> : <ArchiveIcon />}
-                {p.archived ? "Restore project" : "Archive project"}
+                {p.archived ? t("command.restoreProject") : t("command.archiveProject")}
               </CommandItem>
             </>
           )}
@@ -315,12 +317,12 @@ function CommandMenu({
         <CommandGroup heading={c.name}>
           {c.canCreateProject && (
             <CommandItem value={`this client new project ${c.name}`} onSelect={run(() => projectEditor.add(c.id))}>
-              <PlusIcon /> New project for this client
+              <PlusIcon /> {t("command.newProjectForClient")}
             </CommandItem>
           )}
           {c.canManage && (
             <CommandItem value={`this client edit ${c.name}`} onSelect={run(() => clientEditor.edit(c))}>
-              <PencilSimpleIcon /> Edit client
+              <PencilSimpleIcon /> {t("command.editClient")}
             </CommandItem>
           )}
         </CommandGroup>
@@ -329,8 +331,8 @@ function CommandMenu({
     );
   }
 
-  const pages: { href: string; label: string; icon: typeof SquaresFourIcon; key?: string }[] = showMembers
-    ? [...PAGES, { href: "/members", label: "Members", icon: UsersThreeIcon }]
+  const pages: { href: string; id: string; icon: typeof SquaresFourIcon; key?: string }[] = showMembers
+    ? [...PAGES, { href: "/members", id: "members", icon: UsersThreeIcon }]
     : PAGES;
   const live = index.projects.filter((p) => !p.archived);
   const recentKeys = new Set(recent.map((p) => p.key));
@@ -341,30 +343,30 @@ function CommandMenu({
       <CommandDialog
         open={open}
         onOpenChange={onOpenChange}
-        title="Search"
+        title={t("command.search")}
         className="top-[10%] sm:max-w-2xl"
-        description="Jump to a page, project or client, or run a command."
+        description={t("command.searchDescription")}
       >
         {/* cmdk's items need its <Command> root; the generated CommandDialog doesn't add one */}
         <Command>
-          <CommandInput placeholder="Search pages, projects, clients, commands…" />
+          <CommandInput placeholder={t("command.placeholder")} />
           <CommandList className="max-h-[min(30rem,65vh)]">
-            <CommandEmpty>Nothing found.</CommandEmpty>
+            <CommandEmpty>{t("command.empty")}</CommandEmpty>
 
             {canTrack && running && (
               <>
-                <CommandGroup heading="Timer">
+                <CommandGroup heading={t("command.timer")}>
                   <CommandItem
                     value={`stop timer ${running.key} ${running.project}`}
                     onSelect={run(() => (running.forgotten ? setStopOpen(true) : void stop()))}
                   >
                     <StopIcon />
                     <ProjectKey value={running.key} color={running.clientColor} />
-                    <span className="truncate">Stop {running.project}</span>
+                    <span className="truncate">{t("command.stop", { project: running.project })}</span>
                     <Keys keys={comboKeys(mac, COMBOS.stop)} before={<Elapsed startedAt={running.startedAt} />} />
                   </CommandItem>
                   <CommandItem value="switch timer to another project" onSelect={run(() => setSwitchOpen(true))}>
-                    <ArrowsLeftRightIcon /> Switch timer to…
+                    <ArrowsLeftRightIcon /> {t("command.switchTo")}
                     <Keys keys={comboKeys(mac, COMBOS.start)} />
                   </CommandItem>
                 </CommandGroup>
@@ -373,9 +375,9 @@ function CommandMenu({
             )}
             {canTrack && !running && (
               <>
-                <CommandGroup heading="Timer">
+                <CommandGroup heading={t("command.timer")}>
                   <CommandItem value="start timer choose project" onSelect={run(() => setStartOpen(true))}>
-                    <PlayIcon /> Start timer…
+                    <PlayIcon /> {t("command.startTimer")}
                     <Keys keys={comboKeys(mac, COMBOS.start)} />
                   </CommandItem>
                 </CommandGroup>
@@ -384,7 +386,7 @@ function CommandMenu({
             )}
             {canTrack && !running && recent.length > 0 && (
               <>
-                <CommandGroup heading="Recent timers">
+                <CommandGroup heading={t("command.recentTimers")}>
                   {recent.map((p) => (
                     <CommandItem
                       key={p.key}
@@ -404,10 +406,10 @@ function CommandMenu({
 
             {contextGroup}
 
-            <CommandGroup heading="Go to">
-              {pages.map(({ href, label, icon: Icon, key: hotkey }) => (
-                <CommandItem key={href} value={`go ${label}`} onSelect={go(href)}>
-                  <Icon /> {label}
+            <CommandGroup heading={t("command.goTo")}>
+              {pages.map(({ href, id, icon: Icon, key: hotkey }) => (
+                <CommandItem key={href} value={`go ${t(id)}`} onSelect={go(href)}>
+                  <Icon /> {t(id)}
                   {hotkey && <Keys keys={["g", hotkey]} />}
                 </CommandItem>
               ))}
@@ -416,21 +418,21 @@ function CommandMenu({
             {(canTrack || canCreateClient || canCreateProject) && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Create">
+                <CommandGroup heading={t("command.create")}>
                   {canTrack && (
                     <CommandItem value="create add time entry" onSelect={run(() => entryEditor.add())}>
-                      <PlusIcon /> Add time entry
+                      <PlusIcon /> {t("command.addTimeEntry")}
                       <Keys keys={comboKeys(mac, COMBOS.entry)} />
                     </CommandItem>
                   )}
                   {canCreateProject && (
                     <CommandItem value="create new project" onSelect={run(() => projectEditor.add())}>
-                      <PlusIcon /> New project
+                      <PlusIcon /> {t("command.newProject")}
                     </CommandItem>
                   )}
                   {canCreateClient && (
                     <CommandItem value="create new client" onSelect={run(() => clientEditor.add())}>
-                      <PlusIcon /> New client
+                      <PlusIcon /> {t("command.newClient")}
                     </CommandItem>
                   )}
                 </CommandGroup>
@@ -440,7 +442,7 @@ function CommandMenu({
             {index.projects.length > 0 && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Projects">
+                <CommandGroup heading={t("projects")}>
                   {index.projects.map((p) => (
                     <CommandItem
                       key={p.key}
@@ -451,7 +453,7 @@ function CommandMenu({
                       <span className="truncate">{p.name}</span>
                       {(p.client || p.archived) && (
                         <CommandShortcut className="truncate tracking-normal">
-                          {[p.client, p.archived ? "archived" : null].filter(Boolean).join(" · ")}
+                          {[p.client, p.archived ? t("command.archivedTag") : null].filter(Boolean).join(" · ")}
                         </CommandShortcut>
                       )}
                     </CommandItem>
@@ -463,7 +465,7 @@ function CommandMenu({
             {index.clients.length > 0 && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Clients">
+                <CommandGroup heading={t("clients")}>
                   {index.clients.map((c) => (
                     <CommandItem
                       key={c.slug}
@@ -482,7 +484,7 @@ function CommandMenu({
             {canTrack && !running && others.length > 0 && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Start timer">
+                <CommandGroup heading={t("command.startTimerGroup")}>
                   {others.map((p) => (
                     <CommandItem
                       key={p.key}
@@ -500,29 +502,29 @@ function CommandMenu({
             )}
 
             <CommandSeparator />
-            <CommandGroup heading="Settings">
+            <CommandGroup heading={t("command.settingsGroup")}>
               <CommandItem value="theme light" onSelect={run(() => setTheme("light"))}>
-                <SunIcon /> Light theme
+                <SunIcon /> {t("command.lightTheme")}
               </CommandItem>
               <CommandItem value="theme dark" onSelect={run(() => setTheme("dark"))}>
-                <MoonIcon /> Dark theme
+                <MoonIcon /> {t("command.darkTheme")}
               </CommandItem>
               <CommandItem value="theme system" onSelect={run(() => setTheme("system"))}>
-                <DesktopIcon /> System theme
+                <DesktopIcon /> {t("command.systemTheme")}
               </CommandItem>
               <CommandItem value="settings preferences" onSelect={go("/settings/preferences")}>
-                <SlidersIcon /> Preferences
+                <SlidersIcon /> {t("preferences")}
               </CommandItem>
               {accounts && (
                 <>
                   <CommandItem value="settings account" onSelect={go("/settings/account")}>
-                    <UserIcon /> Account
+                    <UserIcon /> {t("account")}
                   </CommandItem>
                   <CommandItem value="settings devices" onSelect={go("/settings/devices")}>
-                    <DevicesIcon /> Devices
+                    <DevicesIcon /> {t("devices")}
                   </CommandItem>
                   <CommandItem value="sign out" onSelect={run(signOut.run)}>
-                    <SignOutIcon /> Sign out
+                    <SignOutIcon /> {t("signOut")}
                   </CommandItem>
                 </>
               )}
@@ -560,6 +562,7 @@ function CommandMenu({
 
 /** The header's search button: opens the menu and shows the shortcut. */
 export function CommandMenuTrigger() {
+  const t = useTranslations("nav");
   const { setOpen } = useCommandMenu();
   return (
     <Button
@@ -567,11 +570,14 @@ export function CommandMenuTrigger() {
       size="sm"
       className="gap-2 text-muted-foreground"
       onClick={() => setOpen(true)}
-      aria-label="Search"
+      aria-label={t("command.search")}
     >
       <MagnifyingGlassIcon />
-      <span className="hidden sm:inline">Search</span>
-      <kbd className="hidden rounded border bg-muted px-1.5 font-sans text-[10px] sm:inline" title="Shortcuts: ?">
+      <span className="hidden sm:inline">{t("command.search")}</span>
+      <kbd
+        className="hidden rounded border bg-muted px-1.5 font-sans text-[10px] sm:inline"
+        title={t("command.shortcutsTitle")}
+      >
         ⌘K
       </kbd>
     </Button>

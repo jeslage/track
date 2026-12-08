@@ -1,5 +1,6 @@
 import { formatDuration } from "@track/core";
 import { formatClock, formatDay, type Zone } from "@track/core/pure";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
@@ -30,7 +31,7 @@ export async function EntriesTable({
   showProject = false,
   showClient = false,
   editable = false,
-  empty = "Nothing has been tracked yet.",
+  empty,
   toolbarStart,
   toolbarEnd,
 }: {
@@ -48,11 +49,12 @@ export async function EntriesTable({
   /** Right of that row, after the Columns menu (buttons). */
   toolbarEnd?: ReactNode;
 }) {
+  const t = await getTranslations("entries");
   if (entries.length === 0) {
     return (
       <div className="space-y-4">
         <TableToolbar start={toolbarStart} end={toolbarEnd} />
-        <EmptyState title="No entries" description={empty} />
+        <EmptyState title={t("table.emptyTitle")} description={empty ?? t("table.emptyDefault")} />
       </div>
     );
   }
@@ -60,7 +62,7 @@ export async function EntriesTable({
   const rows = entries.map((entry) => ({
     entry,
     date: formatDay(zone, entry.startedAt, DATE),
-    time: `${formatClock(zone, entry.startedAt)} – ${entry.endedAt ? formatClock(zone, entry.endedAt) : "now"}`,
+    time: `${formatClock(zone, entry.startedAt)} – ${entry.endedAt ? formatClock(zone, entry.endedAt) : t("now")}`,
     duration: formatDuration(entry.durationMs),
   }));
 
@@ -75,6 +77,17 @@ export async function EntriesTable({
       initialVisibility={await readColumnVisibility(tableId)}
       toolbarStart={toolbarStart}
       toolbarEnd={toolbarEnd}
+      labels={{
+        project: t("table.columns.project"),
+        date: t("table.columns.date"),
+        time: t("table.columns.time"),
+        duration: t("table.columns.duration"),
+        client: t("table.columns.client"),
+        person: t("table.columns.person"),
+        description: t("table.columns.description"),
+        actions: t("table.columns.actions"),
+        you: t("table.you"),
+      }}
     />
   );
 }

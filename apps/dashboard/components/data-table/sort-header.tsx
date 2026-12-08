@@ -2,6 +2,7 @@
 
 import { ArrowDownIcon, ArrowsDownUpIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { nextSort, type Sort } from "@/lib/sort";
@@ -23,6 +24,7 @@ export function SortHeader({
   defaultSort: Sort;
   align?: "left" | "right";
 }) {
+  const t = useTranslations("entries.dataTable");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -50,7 +52,7 @@ export function SortHeader({
       size="sm"
       className={cn("group -mx-2 h-7 px-2 font-medium", align === "right" && "flex-row-reverse")}
       onClick={onClick}
-      aria-label={`Sort by ${title}`}
+      aria-label={t("sortBy", { title })}
     >
       <HeaderLabel icon={icon}>{title}</HeaderLabel>
       <Icon className={cn("size-3.5", !active && "opacity-0 group-hover:opacity-40 group-focus-visible:opacity-40")} />

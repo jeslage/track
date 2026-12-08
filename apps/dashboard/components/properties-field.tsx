@@ -2,6 +2,7 @@
 
 import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { MAX_PROPERTIES, MAX_PROPERTY_KEY, MAX_PROPERTY_VALUE } from "@track/core/pure";
+import { useTranslations } from "next-intl";
 import { type Control, Controller, useFieldArray } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -20,12 +21,13 @@ export function PropertiesField<T extends WithProperties>({
   error?: string;
   idPrefix: string;
 }) {
+  const t = useTranslations("clients.properties");
   // The generics of react-hook-form can't see that every T has this one field; the schema guarantees it.
   const typed = control as unknown as Control<WithProperties>;
   const { fields, append, remove } = useFieldArray({ control: typed, name: "properties" });
   return (
     <Field data-invalid={!!error}>
-      <FieldLabel>Properties</FieldLabel>
+      <FieldLabel>{t("label")}</FieldLabel>
       {fields.length > 0 && (
         <div className="space-y-2">
           {fields.map((row, i) => (
@@ -35,8 +37,8 @@ export function PropertiesField<T extends WithProperties>({
                 name={`properties.${i}.key`}
                 render={({ field }) => (
                   <Input
-                    aria-label={`Property ${i + 1} name`}
-                    placeholder="Name"
+                    aria-label={t("propertyName", { n: i + 1 })}
+                    placeholder={t("namePlaceholder")}
                     maxLength={MAX_PROPERTY_KEY}
                     {...field}
                   />
@@ -47,8 +49,8 @@ export function PropertiesField<T extends WithProperties>({
                 name={`properties.${i}.value`}
                 render={({ field }) => (
                   <Input
-                    aria-label={`Property ${i + 1} value`}
-                    placeholder="Value or link"
+                    aria-label={t("propertyValue", { n: i + 1 })}
+                    placeholder={t("valuePlaceholder")}
                     maxLength={MAX_PROPERTY_VALUE}
                     {...field}
                   />
@@ -58,7 +60,7 @@ export function PropertiesField<T extends WithProperties>({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove property ${i + 1}`}
+                aria-label={t("remove", { n: i + 1 })}
                 onClick={() => remove(i)}
               >
                 <XIcon />
@@ -76,10 +78,10 @@ export function PropertiesField<T extends WithProperties>({
           disabled={fields.length >= MAX_PROPERTIES}
           onClick={() => append({ key: "", value: "" })}
         >
-          <PlusIcon /> Add property
+          <PlusIcon /> {t("add")}
         </Button>
       </div>
-      <FieldDescription>Ticket numbers, documentation links, anything you want at hand.</FieldDescription>
+      <FieldDescription>{t("hint")}</FieldDescription>
       {error && <FieldError errors={[{ message: error }]} />}
     </Field>
   );

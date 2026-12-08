@@ -1,6 +1,7 @@
 "use client";
 
 import { DesktopIcon, MoonIcon, PaletteIcon, SunIcon } from "@phosphor-icons/react";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import {
   DropdownMenuRadioGroup,
@@ -12,22 +13,23 @@ import {
 
 /** Light / Dark / System as a submenu, for the account menu. */
 export function ThemeMenu() {
+  const t = useTranslations("nav");
   const { theme, setTheme } = useTheme();
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <PaletteIcon /> Theme
+        <PaletteIcon /> {t("theme")}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(v)}>
           <DropdownMenuRadioItem value="light" closeOnClick>
-            <SunIcon /> Light
+            <SunIcon /> {t("light")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark" closeOnClick>
-            <MoonIcon /> Dark
+            <MoonIcon /> {t("dark")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system" closeOnClick>
-            <DesktopIcon /> System
+            <DesktopIcon /> {t("system")}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuSubContent>

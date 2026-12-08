@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration, formatMoney, workdayHours } from "@track/core";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -57,6 +58,7 @@ export async function ReportView({
   /** Filters shown at the left of the summary's toolbar (the /reports form). */
   filter?: ReactNode;
 }) {
+  const t = await getTranslations("reports.view");
   const sorted = sortRows(
     report.projects,
     {
@@ -75,17 +77,23 @@ export async function ReportView({
   // Money columns only when some project in the report has a rate you may see.
   const withMoney = report.projects.some((p) => p.rate);
   const columns: ColumnSpec[] = [
-    { id: "project", label: "Project", icon: <FolderIcon />, sortable: true, hideable: false },
-    ...(report.client ? [] : [{ id: "client", label: "Client", icon: <UserIcon />, sortable: true }]),
-    { id: "entries", label: "Entries", icon: <ListBulletsIcon />, sortable: true, className: num },
-    { id: "hours", label: "Hours", icon: <ClockIcon />, sortable: true, className: num },
-    { id: "days", label: "Days", icon: <CalendarBlankIcon />, sortable: true, className: num },
-    { id: "hm", label: "h:mm", icon: <TimerIcon />, sortable: true, className: num },
+    { id: "project", label: t("columns.project"), icon: <FolderIcon />, sortable: true, hideable: false },
+    ...(report.client ? [] : [{ id: "client", label: t("columns.client"), icon: <UserIcon />, sortable: true }]),
+    { id: "entries", label: t("columns.entries"), icon: <ListBulletsIcon />, sortable: true, className: num },
+    { id: "hours", label: t("columns.hours"), icon: <ClockIcon />, sortable: true, className: num },
+    { id: "days", label: t("columns.days"), icon: <CalendarBlankIcon />, sortable: true, className: num },
+    { id: "hm", label: t("columns.hm"), icon: <TimerIcon />, sortable: true, className: num },
     ...(withMoney
       ? [
-          { id: "billable", label: "Billable h", icon: <ClockIcon />, sortable: true, className: num },
-          { id: "rate", label: "Rate", icon: <CurrencyCircleDollarIcon />, className: num },
-          { id: "amount", label: "Amount", icon: <CurrencyCircleDollarIcon />, sortable: true, className: num },
+          { id: "billable", label: t("columns.billable"), icon: <ClockIcon />, sortable: true, className: num },
+          { id: "rate", label: t("columns.rate"), icon: <CurrencyCircleDollarIcon />, className: num },
+          {
+            id: "amount",
+            label: t("columns.amount"),
+            icon: <CurrencyCircleDollarIcon />,
+            sortable: true,
+            className: num,
+          },
         ]
       : []),
   ];
@@ -115,7 +123,7 @@ export async function ReportView({
 
   const download = (
     <a href={exportHref} download className={linkButton()}>
-      <DownloadSimpleIcon /> Download CSV
+      <DownloadSimpleIcon /> {t("downloadCsv")}
     </a>
   );
 
@@ -125,18 +133,18 @@ export async function ReportView({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={link(period.prev.slice(0, 7))}
-            aria-label="Previous month"
+            aria-label={t("previousMonth")}
             className={linkButton({ variant: "outline", size: "icon-sm" })}
           >
             <CaretLeftIcon />
           </Link>
           <span className="min-w-44 text-center font-medium">
-            {report.client?.name ?? "All clients"} · {period.label}
+            {report.client?.name ?? t("allClients")} · {period.label}
           </span>
           {period.next ? (
             <Link
               href={link(period.next.slice(0, 7))}
-              aria-label="Next month"
+              aria-label={t("nextMonth")}
               className={linkButton({
                 variant: "outline",
                 size: "icon-sm",
@@ -145,14 +153,11 @@ export async function ReportView({
               <CaretRightIcon />
             </Link>
           ) : (
-            <Button variant="outline" size="icon-sm" disabled aria-label="Next month">
+            <Button variant="outline" size="icon-sm" disabled aria-label={t("nextMonth")}>
               <CaretRightIcon />
             </Button>
           )}
-          <span
-            className="text-muted-foreground text-xs"
-            title="Days and months of a report are cut in the organization's zone"
-          >
+          <span className="text-muted-foreground text-xs" title={t("zoneHint")}>
             {period.zone}
           </span>
         </div>
@@ -162,11 +167,11 @@ export async function ReportView({
 
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Summary</h2>
+      <h2 className="text-lg font-semibold">{t("summary")}</h2>
       {report.projects.length === 0 ? (
         <>
           <TableToolbar start={start} end={download} />
-          <EmptyState title="Nothing tracked" description={`No entries in ${period.label}.`} />
+          <EmptyState title={t("emptyTitle")} description={t("emptyDescription", { period: period.label })} />
         </>
       ) : (
         <CellsTable
@@ -179,7 +184,7 @@ export async function ReportView({
           toolbarStart={start}
           toolbarEnd={download}
           footerCells={{
-            project: <span className="font-semibold">Total</span>,
+            project: <span className="font-semibold">{t("total")}</span>,
             entries: report.entries.length,
             hours: <span className="font-semibold">{(report.totalMs / 3_600_000).toFixed(2)}</span>,
             days: <span className="font-semibold">{days(report.totalMs)}</span>,
@@ -196,10 +201,7 @@ export async function ReportView({
           }}
         />
       )}
-      <p className="text-muted-foreground text-xs">
-        Entries belong to the month they started in and are not split at midnight or month ends, so a late entry can add
-        up differently from the dashboard charts. {formatDuration(report.totalMs)} in total.
-      </p>
+      <p className="text-muted-foreground text-xs">{t("footnote", { total: formatDuration(report.totalMs) })}</p>
     </section>
   );
 }

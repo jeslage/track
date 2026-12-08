@@ -1,1 +1,92 @@
-{}
+{
+  "metaTitle": "Kunden",
+  "metaTitleFallback": "Kunde",
+  "list": {
+    "title": "Kunden",
+    "emptyTitle": "Noch keine Kunden",
+    "emptyDescription": "Lege deinen ersten Kunden an, um Projekte zu ordnen.",
+    "columns": {
+      "key": "Kürzel",
+      "name": "Name",
+      "projects": "Projekte",
+      "actions": "Aktionen"
+    }
+  },
+  "detail": {
+    "breadcrumb": "Kunden",
+    "never": "nie",
+    "columns": {
+      "project": "Projekt",
+      "progress": "Fortschritt",
+      "lastTracked": "Zuletzt erfasst",
+      "timer": "Timer"
+    },
+    "stats": {
+      "totalTracked": "Insgesamt erfasst",
+      "projects": "Projekte",
+      "lastTracked": "Zuletzt erfasst"
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "projects": "Projekte",
+      "entries": "Zeiteinträge",
+      "reports": "Berichte",
+      "team": "Team"
+    },
+    "trackedPerDay": "Erfasst pro Tag",
+    "allProjectsPeriod": "Alle Projekte, {period}",
+    "byProject": "Nach Projekt",
+    "nothingTracked": "Nichts erfasst",
+    "nothingTrackedDescription": "Keine Einträge in diesem Zeitraum.",
+    "noProjectsTitle": "Noch keine Projekte",
+    "noProjectsDescription": "Lege ein Projekt an, um für diesen Kunden Zeit zu erfassen.",
+    "noEntries": "Keine Einträge in {period}.",
+    "noReport": "Kein Bericht verfügbar."
+  },
+  "actions": {
+    "actionsFor": "Aktionen für {name}",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "deleteTitle": "{name} löschen?",
+    "deleteWithProjects": "{count, plural, one {Das # Projekt} other {Die # Projekte}} und die gesamte erfasste Zeit bleiben erhalten, aber ohne Kunden: Die Projektkürzel ändern sich (z. B. INT-1). Wer für den Kunden gearbeitet hat, behält den Zugriff auf diese Projekte. Das lässt sich nicht rückgängig machen.",
+    "deleteEmpty": "Der Kunde hat keine Projekte. Wer für den Kunden gearbeitet hat, behält den Zugriff auf diese Projekte. Das lässt sich nicht rückgängig machen.",
+    "cancel": "Abbrechen",
+    "deleteClient": "Kunde löschen",
+    "add": "Kunde hinzufügen"
+  },
+  "editor": {
+    "editTitle": "Kunde bearbeiten",
+    "addTitle": "Kunde hinzufügen",
+    "editDescription": "Benenne den Kunden um oder ändere Kürzel, Farbe, Stundensatz und Notizen.",
+    "addDescription": "Kunden fassen Projekte zusammen und bekommen eine Farbe.",
+    "tabs": {
+      "general": "Allgemein",
+      "billing": "Abrechnung",
+      "properties": "Eigenschaften"
+    },
+    "hasErrors": "enthält Fehler",
+    "name": "Name",
+    "code": "Kürzel",
+    "codePlaceholder": "Aus dem Namen vorgeschlagen",
+    "codeChangesKeys": "Die Projektkürzel von {count, plural, one {# Projekt} other {# Projekten}} ändern sich (z. B. {example}).",
+    "codeHint": "Präfix der Projektkürzel, z. B. MA-1.",
+    "color": "Farbe",
+    "notes": "Notizen",
+    "currency": "Währung",
+    "currencyNone": "Keine",
+    "rate": "Stundensatz",
+    "ratePlaceholder": "Optional, z. B. 85",
+    "save": "Speichern",
+    "add": "Hinzufügen"
+  },
+  "properties": {
+    "label": "Eigenschaften",
+    "propertyName": "Name der Eigenschaft {n}",
+    "propertyValue": "Wert der Eigenschaft {n}",
+    "namePlaceholder": "Name",
+    "valuePlaceholder": "Wert oder Link",
+    "remove": "Eigenschaft {n} entfernen",
+    "add": "Eigenschaft hinzufügen",
+    "hint": "Ticketnummern, Dokumentationslinks, alles, was du griffbereit haben willst."
+  }
+}

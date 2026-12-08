@@ -1,1 +1,10 @@
-{}
+{
+  "save": "Speichern",
+  "saving": "Speichern…",
+  "cancel": "Abbrechen",
+  "optional": "Optional",
+  "now": "Jetzt",
+  "project": "Projekt",
+  "description": "Beschreibung",
+  "signOut": "Abmelden"
+}

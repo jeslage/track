@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { type ReactElement, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -46,6 +47,8 @@ export function TimerDialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
+  const t = useTranslations("timer");
+  const tc = useTranslations("common");
   const [inner, setInner] = useState(false);
   const open = controlledOpen ?? inner;
   const setOpen = onOpenChange ?? setInner;
@@ -82,13 +85,13 @@ export function TimerDialog({
       {trigger && <DialogTrigger render={trigger} />}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{mode === "start" ? "Start timer" : "Switch timer"}</DialogTitle>
+          <DialogTitle>{mode === "start" ? t("start") : t("switchTimer")}</DialogTitle>
           <DialogDescription>
             {fixed
-              ? `${mode === "start" ? "Track time on" : "Stop the running timer and start"} ${fixed.label}.`
+              ? t(mode === "start" ? "dialog.startFixed" : "dialog.switchFixed", { label: fixed.label })
               : mode === "start"
-                ? "Track time on a project."
-                : "Stop the running timer and start another."}
+                ? t("dialog.startDescription")
+                : t("dialog.switchDescription")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -98,10 +101,10 @@ export function TimerDialog({
               name="project"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="timer-project">Project</FieldLabel>
+                  <FieldLabel htmlFor="timer-project">{tc("project")}</FieldLabel>
                   <Select items={items} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
                     <SelectTrigger id="timer-project" className="w-full" aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder="Choose a project" />
+                      <SelectValue placeholder={t("dialog.chooseProject")} />
                     </SelectTrigger>
                     <SelectContent>
                       {items.map((i) => (
@@ -121,8 +124,13 @@ export function TimerDialog({
             name="description"
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="timer-description">Description</FieldLabel>
-                <Input id="timer-description" placeholder="Optional" aria-invalid={fieldState.invalid} {...field} />
+                <FieldLabel htmlFor="timer-description">{tc("description")}</FieldLabel>
+                <Input
+                  id="timer-description"
+                  placeholder={tc("optional")}
+                  aria-invalid={fieldState.invalid}
+                  {...field}
+                />
                 {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
               </Field>
             )}
@@ -133,17 +141,17 @@ export function TimerDialog({
               name="at"
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="timer-at">{forgotten.label} ended at</FieldLabel>
+                  <FieldLabel htmlFor="timer-at">{t("dialog.endedAt", { label: forgotten.label })}</FieldLabel>
                   <DateTimePicker
                     id="timer-at"
                     optional
-                    placeholder="Now"
+                    placeholder={tc("now")}
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
                     invalid={fieldState.invalid}
                   />
-                  <FieldDescription>It has been running a long time. Leave empty for now.</FieldDescription>
+                  <FieldDescription>{t("dialog.forgottenHint")}</FieldDescription>
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
@@ -152,7 +160,7 @@ export function TimerDialog({
           {form.formState.errors.root && <FieldError errors={[form.formState.errors.root]} />}
           <DialogFooter>
             <Button type="submit" disabled={pending}>
-              {mode === "start" ? "Start" : "Switch"}
+              {mode === "start" ? t("startShort") : t("switch")}
             </Button>
           </DialogFooter>
         </form>

@@ -2,6 +2,7 @@
 
 import { CheckCircleIcon } from "@phosphor-icons/react";
 import { REGEXP_ONLY_DIGITS_AND_CHARS } from "input-otp";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
 import { answerDevice } from "@/lib/auth-client";
@@ -16,6 +17,7 @@ type State = { step: "typing" } | { step: "checking" } | { step: "done" } | { st
  * which can be ended on the devices page.
  */
 export function DeviceApproval() {
+  const t = useTranslations("auth.device");
   const [state, setState] = useState<State>({ step: "typing" });
   const [value, setValue] = useState("");
 
@@ -32,8 +34,8 @@ export function DeviceApproval() {
       <main className="grid min-h-svh place-items-center p-4">
         <div className="flex flex-col items-center gap-3 text-center">
           <CheckCircleIcon className="size-12 text-primary" weight="fill" />
-          <h1 className="font-semibold text-xl">Approved</h1>
-          <p className="text-muted-foreground text-sm">Go back to your terminal. You can close this tab.</p>
+          <h1 className="font-semibold text-xl">{t("approved")}</h1>
+          <p className="text-muted-foreground text-sm">{t("approvedHelp")}</p>
         </div>
       </main>
     );
@@ -44,7 +46,7 @@ export function DeviceApproval() {
   return (
     <main className="grid min-h-svh place-items-center p-4">
       <div className="flex flex-col items-center gap-4 text-center">
-        <h1 className="font-semibold text-xl">Enter the code from your terminal</h1>
+        <h1 className="font-semibold text-xl">{t("enterCode")}</h1>
         <InputOTP
           autoFocus
           maxLength={DEVICE_CODE_LENGTH}
@@ -54,7 +56,7 @@ export function DeviceApproval() {
           onChange={(next) => setValue(cleanDeviceCode(next))}
           onComplete={submit}
           disabled={state.step === "checking"}
-          aria-label="Device code"
+          aria-label={t("codeLabel")}
         >
           <InputOTPGroup>
             {slots.slice(0, half).map((index) => (
