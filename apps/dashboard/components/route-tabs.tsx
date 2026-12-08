@@ -4,6 +4,7 @@ import {
   DevicesIcon,
   FileTextIcon,
   FolderSimpleIcon,
+  SlidersIcon,
   SquaresFourIcon,
   TimerIcon,
   UserCircleIcon,
@@ -22,6 +23,7 @@ const ICONS: Record<string, ReactNode> = {
   reports: <FileTextIcon />,
   team: <UsersThreeIcon />,
   account: <UserCircleIcon />,
+  preferences: <SlidersIcon />,
   devices: <DevicesIcon />,
 };
 
