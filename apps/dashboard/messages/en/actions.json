@@ -77,7 +77,8 @@
     "added": "{count} added",
     "changed": "{count} changed",
     "removedCount": "{count} removed",
-    "nothing": "nothing to change"
+    "nothing": "nothing to change",
+    "mailFailed": "The mail couldn't be sent."
   },
   "timer": {
     "noProject": "No project ''{ref}''.",

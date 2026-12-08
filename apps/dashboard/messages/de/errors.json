@@ -1,0 +1,97 @@
+{
+  "permissions": {
+    "entry:track": "Zeit zu erfassen",
+    "project:create": "Projekte anzulegen",
+    "project:update": "Projekte zu bearbeiten",
+    "project:delete": "Projekte zu löschen",
+    "client:manage": "Kunden zu verwalten",
+    "entry:read-all": "die Zeiteinträge aller zu sehen",
+    "project:assign": "Personen Projekten zuzuweisen",
+    "member:invite": "Personen einzuladen",
+    "member:manage": "Mitglieder zu verwalten",
+    "org:manage": "die Organisation zu verwalten",
+    "org:update": "die Einstellungen der Organisation zu ändern"
+  },
+  "permission": {
+    "denied": "Du hast keine Berechtigung, {action}.",
+    "createExceptLed": "Du hast keine Berechtigung, {action}, außer für Kunden, die du leitest."
+  },
+  "name": {
+    "required": "Gib einen Namen ein."
+  },
+  "notes": {
+    "tooLong": "Die Notizen dürfen höchstens {max, number} Zeichen lang sein."
+  },
+  "rate": {
+    "range": "Ein Stundensatz muss größer als 0 und kleiner als 100000 sein."
+  },
+  "email": {
+    "invalid": "Gib eine gültige E-Mail-Adresse ein."
+  },
+  "zone": {
+    "invalid": "„{zone}“ ist keine Zeitzone. Verwende einen Namen wie Europe/Berlin."
+  },
+  "org": {
+    "missing": "Es gibt noch keine Organisation."
+  },
+  "project": {
+    "notFound": "Dieses Projekt existiert nicht.",
+    "ambiguous": "Mehrere Projekte heißen „{name}“: {keys}. Verwende den Schlüssel (z. B. -p {example}).",
+    "nameTaken": "Ein Projekt mit dem Namen „{name}“ gibt es schon.",
+    "plannedRange": "Die geplanten Stunden müssen größer als 0 und kleiner als 100000 sein.",
+    "rateNeedsCurrency": "Gib dem Kunden eine Währung, bevor du einen Projektsatz setzt.",
+    "hasEntries": "{name} hat {count, plural, one {# Zeiteintrag} other {# Zeiteinträge}}. Archiviere das Projekt oder führe es mit einem anderen zusammen.",
+    "mergeSame": "Wähle zwei verschiedene Projekte."
+  },
+  "client": {
+    "notFound": "Dieser Kunde existiert nicht.",
+    "nameTaken": "Den Kunden „{name}“ gibt es schon.",
+    "currencyInvalid": "„{currency}“ ist kein Währungscode wie EUR oder USD.",
+    "rateNeedsCurrency": "Lege eine Währung fest, bevor du einen Satz setzt.",
+    "codeFormat": "2-3 Buchstaben oder Ziffern, beginnend mit einem Buchstaben (z. B. MA oder ÄB).",
+    "codeReserved": "„{code}“ ist für Projekte ohne Kunde reserviert.",
+    "codeTaken": "„{code}“ wird schon von {name} verwendet.",
+    "colorUnknown": "Unbekannte Farbe „{color}“. Wähle eine von: {choices}."
+  },
+  "entry": {
+    "notFound": "Dieser Zeiteintrag existiert nicht.",
+    "notOnProject": "Du bist nicht (mehr) bei {project}. Frag die Person, die es leitet.",
+    "projectArchived": "{project} ist archiviert.",
+    "endBeforeStart": "Das Ende liegt vor dem Start.",
+    "alreadyTracking": "{project} läuft bereits. Stoppe es zuerst.",
+    "endsInFuture": "Das würde in der Zukunft enden.",
+    "overlapsRunning": "Das überschneidet sich mit dem laufenden Timer ({project}). Stoppe ihn zuerst oder wähle eine frühere Zeit.",
+    "stillRunning": "Dieser Zeiteintrag läuft noch. Stoppe ihn zuerst.",
+    "projectNotYours": "Das Projekt dieses Zeiteintrags gehört dir nicht mehr.",
+    "restoreWhileRunning": "Ein laufender Timer lässt sich nicht wiederherstellen, solange {project} läuft."
+  },
+  "timer": {
+    "notFound": "Dieser Timer existiert nicht.",
+    "alreadyStopped": "Dieser Timer ist bereits gestoppt.",
+    "stopInFuture": "Die Stoppzeit liegt in der Zukunft."
+  },
+  "member": {
+    "notMember": "Diese Person ist kein Mitglied.",
+    "removeSelf": "Du kannst dich nicht selbst entfernen.",
+    "ownerRemove": "Der Inhaber kann nicht entfernt werden.",
+    "oneOwner": "Es gibt nur einen Inhaber.",
+    "ownerRole": "Die Rolle des Inhabers lässt sich nicht ändern."
+  },
+  "invitation": {
+    "oneOwner": "Es gibt nur einen Inhaber. Lade stattdessen einen Admin ein.",
+    "membersOnly": "Nur Mitglieder können Personen einladen.",
+    "accountExists": "Es gibt bereits ein Konto mit dieser E-Mail-Adresse.",
+    "invitedByOther": "Jemand anderes hat diese Adresse bereits eingeladen.",
+    "closed": "Diese Einladung ist nicht mehr offen.",
+    "mailLimit": "Du hast in der letzten Stunde {count, plural, one {# Einladungsmail} other {# Einladungsmails}} gesendet. Kopiere den Link und sende ihn selbst oder warte ein wenig."
+  },
+  "assignment": {
+    "clientLeadAdminOnly": "Nur ein Inhaber oder Admin kann jemanden zur Leitung eines Kunden machen.",
+    "clientLeadChangeAdminOnly": "Nur ein Inhaber oder Admin kann die Leitung eines Kunden ändern.",
+    "clientLeadRemoveAdminOnly": "Nur ein Inhaber oder Admin kann die Leitung eines Kunden entfernen.",
+    "projectLeadAdminOnly": "Nur ein Inhaber oder Admin kann die Leitung eines Projekts festlegen oder ändern.",
+    "projectLeadRemoveAdminOnly": "Nur ein Inhaber oder Admin kann die Leitung eines Projekts entfernen.",
+    "coveredByClient": "Dieses Projekt ist bereits durch den Kunden der Person abgedeckt.",
+    "reachesEverything": "Inhaber und Admins erreichen alles, es gibt also nichts zuzuweisen."
+  }
+}

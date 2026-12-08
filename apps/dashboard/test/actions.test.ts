@@ -489,3 +489,49 @@ test("messages and errors come back in the person's language", async () => {
     signedIn.session = before;
   }
 });
+
+test("a broken core rule comes back in the person's language, English without a session language", async () => {
+  await makeClient("Rule Client", "RL");
+  const before = signedIn.session;
+  try {
+    ok(
+      await projectsActions.createProjectAction({
+        name: "Rule Site",
+        client: "",
+        planned: "",
+        rate: "",
+        billable: true,
+        properties: [],
+        notes: "",
+      } as never),
+    );
+    signedIn.session = { ...localSession, locale: "de" } as never;
+    const clash = failed(
+      await projectsActions.createProjectAction({
+        name: "Rule Site",
+        client: "",
+        planned: "",
+        rate: "",
+        billable: true,
+        properties: [],
+        notes: "",
+      } as never),
+    );
+    expect(clash.error).toBe("Ein Projekt mit dem Namen „Rule Site“ gibt es schon.");
+    signedIn.session = localSession as never;
+    const again = failed(
+      await projectsActions.createProjectAction({
+        name: "Rule Site",
+        client: "",
+        planned: "",
+        rate: "",
+        billable: true,
+        properties: [],
+        notes: "",
+      } as never),
+    );
+    expect(again.error).toBe("A project called 'Rule Site' already exists.");
+  } finally {
+    signedIn.session = before;
+  }
+});

@@ -16,7 +16,14 @@ export function invitationLink(id: string): string | undefined {
 }
 
 /** Mails an invitation (or sends it again). Never throws: a failure is reported, and the link can still be copied. */
-export async function mailInvitation(invitation: Invitation, actor: Actor): Promise<MailOutcome> {
+export async function mailInvitation(
+  invitation: Invitation,
+  actor: Actor,
+  /** How a broken rule (the hourly mail limit) is worded; default: core's English message. */
+  explain: (e: TrackError) => string = (e) => e.message,
+  /** The text of a failure with no message of its own. */
+  failed = "The mail couldn't be sent.",
+): Promise<MailOutcome> {
   const mailer = getMailer();
   const link = invitationLink(invitation.id);
   if (!mailer || !link) return { status: "off" };
@@ -35,8 +42,9 @@ export async function mailInvitation(invitation: Invitation, actor: Actor): Prom
     );
     return { status: "sent" };
   } catch (e) {
-    if (e instanceof MailError || e instanceof TrackError) return { status: "failed", error: e.message };
+    if (e instanceof TrackError) return { status: "failed", error: explain(e) };
+    if (e instanceof MailError) return { status: "failed", error: e.message };
     console.error("invitation mail failed:", e instanceof Error ? e.message : e);
-    return { status: "failed", error: "The mail couldn't be sent." };
+    return { status: "failed", error: failed };
   }
 }

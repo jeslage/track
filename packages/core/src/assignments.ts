@@ -45,7 +45,7 @@ function assertMemberOf(userId: string, who: Actor) {
       ),
     )
     .get();
-  if (!person) throw new TrackError("That person isn't a member.");
+  if (!person) throw new TrackError("That person isn't a member.", { code: "member.notMember" });
 }
 
 /**
@@ -55,9 +55,12 @@ function assertMemberOf(userId: string, who: Actor) {
  */
 export function assignClient(clientId: string, userId: string, role: ClientRole = "member", actor?: Actor) {
   const who = assertCan(actor, "project:assign", { clientId });
-  if (!listClients(who).some((c) => c.id === clientId)) throw new TrackError("That client doesn't exist.");
+  if (!listClients(who).some((c) => c.id === clientId))
+    throw new TrackError("That client doesn't exist.", { code: "client.notFound" });
   if (role === "lead" && !who.permissions.has("project:assign"))
-    throw new TrackError("Only an owner or admin can make someone lead of a client.");
+    throw new TrackError("Only an owner or admin can make someone lead of a client.", {
+      code: "assignment.clientLeadAdminOnly",
+    });
   assertMemberOf(userId, who);
   getDb().transaction((tx) => {
     const before = tx
@@ -66,7 +69,9 @@ export function assignClient(clientId: string, userId: string, role: ClientRole 
       .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
       .get();
     if (before?.role === "lead" && role !== "lead" && !who.permissions.has("project:assign"))
-      throw new TrackError("Only an owner or admin can change a client's lead.");
+      throw new TrackError("Only an owner or admin can change a client's lead.", {
+        code: "assignment.clientLeadChangeAdminOnly",
+      });
     tx.insert(clientMembers)
       .values({ clientId, userId, role })
       .onConflictDoUpdate({ target: [clientMembers.clientId, clientMembers.userId], set: { role } })
@@ -88,14 +93,17 @@ export function assignClient(clientId: string, userId: string, role: ClientRole 
 /** Takes a member off a client. Their entries stay; their devices stop receiving it (projects they hold directly stay). */
 export function unassignClient(clientId: string, userId: string, actor?: Actor) {
   const who = assertCan(actor, "project:assign", { clientId });
-  if (!listClients(who).some((c) => c.id === clientId)) throw new TrackError("That client doesn't exist.");
+  if (!listClients(who).some((c) => c.id === clientId))
+    throw new TrackError("That client doesn't exist.", { code: "client.notFound" });
   const target = getDb()
     .select({ role: clientMembers.role })
     .from(clientMembers)
     .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
     .get();
   if (target?.role === "lead" && !who.permissions.has("project:assign"))
-    throw new TrackError("Only an owner or admin can remove a client's lead.");
+    throw new TrackError("Only an owner or admin can remove a client's lead.", {
+      code: "assignment.clientLeadRemoveAdminOnly",
+    });
   getDb()
     .delete(clientMembers)
     .where(and(eq(clientMembers.clientId, clientId), eq(clientMembers.userId, userId)))
@@ -127,9 +135,12 @@ const projectRoleOf = (projectId: string, userId: string) =>
 export function assignProject(projectId: string, userId: string, role: ProjectRole = "member", actor?: Actor) {
   const who = assertCan(actor, "project:assign", { projectId });
   if ((role === "lead" || projectRoleOf(projectId, userId) === "lead") && !who.permissions.has("project:assign"))
-    throw new TrackError("Only an owner or admin can make or change a project's lead.");
+    throw new TrackError("Only an owner or admin can make or change a project's lead.", {
+      code: "assignment.projectLeadAdminOnly",
+    });
   const project = getProject(projectId, orgWide(who));
-  if (!project || project.deletedAt || !getProject(projectId, who)) throw new TrackError("That project doesn't exist.");
+  if (!project || project.deletedAt || !getProject(projectId, who))
+    throw new TrackError("That project doesn't exist.", { code: "project.notFound" });
   const person = getDb()
     .select()
     .from(member)
@@ -140,7 +151,7 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
       ),
     )
     .get();
-  if (!person) throw new TrackError("That person isn't a member.");
+  if (!person) throw new TrackError("That person isn't a member.", { code: "member.notMember" });
   getDb().transaction((tx) => {
     const before = tx
       .select({ role: projectMembers.role })
@@ -155,7 +166,10 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
         .from(clientMembers)
         .where(and(eq(clientMembers.clientId, project.clientId), eq(clientMembers.userId, userId)))
         .get();
-      if (viaClient) throw new TrackError("That project is already covered by the person's client.");
+      if (viaClient)
+        throw new TrackError("That project is already covered by the person's client.", {
+          code: "assignment.coveredByClient",
+        });
     }
     tx.insert(projectMembers)
       .values({ projectId, userId, role })
@@ -168,9 +182,11 @@ export function assignProject(projectId: string, userId: string, role: ProjectRo
 /** Takes a member off a project. Their entries stay; their devices stop receiving the project. */
 export function unassignProject(projectId: string, userId: string, actor?: Actor) {
   const who = assertCan(actor, "project:assign", { projectId });
-  if (!getProject(projectId, who)) throw new TrackError("That project doesn't exist.");
+  if (!getProject(projectId, who)) throw new TrackError("That project doesn't exist.", { code: "project.notFound" });
   if (projectRoleOf(projectId, userId) === "lead" && !who.permissions.has("project:assign"))
-    throw new TrackError("Only an owner or admin can remove a project's lead.");
+    throw new TrackError("Only an owner or admin can remove a project's lead.", {
+      code: "assignment.projectLeadRemoveAdminOnly",
+    });
   getDb()
     .delete(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
@@ -228,18 +244,21 @@ export function setAssignments(
       ),
     )
     .get();
-  if (!person) throw new TrackError("That person isn't a member.");
+  if (!person) throw new TrackError("That person isn't a member.", { code: "member.notMember" });
   if (isRole(person.role) && reachesEverything(person.role))
-    throw new TrackError("Owners and admins reach everything, so there is nothing to assign.");
+    throw new TrackError("Owners and admins reach everything, so there is nothing to assign.", {
+      code: "assignment.reachesEverything",
+    });
 
   const clientChanges = Object.entries(change.clients ?? {});
   const projectChanges = Object.entries(change.projects ?? {});
   const visibleClients = new Set(listClients(who).map((c) => c.id));
-  for (const [id] of clientChanges) if (!visibleClients.has(id)) throw new TrackError("That client doesn't exist.");
+  for (const [id] of clientChanges)
+    if (!visibleClients.has(id)) throw new TrackError("That client doesn't exist.", { code: "client.notFound" });
   const projectRows = new Map<string, { clientId: string | null }>();
   for (const [id] of projectChanges) {
     const p = getProject(id, who);
-    if (!p || p.deletedAt) throw new TrackError("That project doesn't exist.");
+    if (!p || p.deletedAt) throw new TrackError("That project doesn't exist.", { code: "project.notFound" });
     projectRows.set(id, { clientId: p.clientId });
   }
 
@@ -295,7 +314,9 @@ export function setAssignments(
       }
       const clientId = projectRows.get(projectId)?.clientId;
       if (!before && clientId && works.has(clientId))
-        throw new TrackError("That project is already covered by the person's client.");
+        throw new TrackError("That project is already covered by the person's client.", {
+          code: "assignment.coveredByClient",
+        });
       if (!before) {
         tx.insert(projectMembers).values({ projectId, userId, role }).run();
         addedProjects.push(projectId);

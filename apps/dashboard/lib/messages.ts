@@ -31,7 +31,9 @@ export async function loadMessages(locale: string): Promise<Messages> {
   return code === DEFAULT_LOCALE ? english : merge(english, await load(code));
 }
 
-export type Translate = (key: string, values?: Record<string, string | number>) => string;
+export type Translate = ((key: string, values?: Record<string, string | number>) => string) & {
+  has: (key: string) => boolean;
+};
 
 /**
  * A translator for code that runs outside a render (server actions, route handlers), where `getTranslations` has no

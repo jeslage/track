@@ -23,7 +23,7 @@ export function runningEntry(actor?: Actor): EntryWithProject | undefined {
 /** The project an entry can be tracked on: it exists, isn't deleted and isn't archived. */
 function assertTrackable(projectId: string, actor: Actor): ProjectWithClient {
   const project = getProject(projectId, actor); // a project the actor isn't assigned to doesn't exist for it
-  if (!project || project.deletedAt) throw new TrackError("That project doesn't exist.");
+  if (!project || project.deletedAt) throw new TrackError("That project doesn't exist.", { code: "project.notFound" });
   // A project the server knows and this person was taken off (the device remembers what the server last said).
   if (
     actor.assigned !== "all" &&
@@ -31,8 +31,15 @@ function assertTrackable(projectId: string, actor: Actor): ProjectWithClient {
     !actor.assigned.has(projectId) &&
     !actor.led.has(projectId)
   )
-    throw new TrackError(`You aren't on ${projectLabel(project)} (any more). Ask whoever leads it.`);
-  if (project.archived) throw new TrackError(`${projectLabel(project)} is archived.`);
+    throw new TrackError(`You aren't on ${projectLabel(project)} (any more). Ask whoever leads it.`, {
+      code: "entry.notOnProject",
+      params: { project: projectLabel(project) },
+    });
+  if (project.archived)
+    throw new TrackError(`${projectLabel(project)} is archived.`, {
+      code: "entry.projectArchived",
+      params: { project: projectLabel(project) },
+    });
   return project;
 }
 
@@ -40,19 +47,21 @@ function assertTrackable(projectId: string, actor: Actor): ProjectWithClient {
  * An entry the actor may change: its own, or (for a scoped actor) one that doesn't exist, so nothing is revealed
  * about other people's entries. Deleted ones only with `deleted: "maybe"` (undo).
  */
-function ownEntry(id: string, actor: Actor, missing: string, options: { deleted?: "maybe" } = {}): Entry {
+function ownEntry(id: string, actor: Actor, what: "entry" | "timer", options: { deleted?: "maybe" } = {}): Entry {
   const current = getDb()
     .select()
     .from(entries)
     .where(and(eq(entries.id, id), options.deleted ? undefined : isNull(entries.deletedAt)))
     .get();
-  if (!current || !ownsEntry(actor, current)) throw new TrackError(missing);
+  if (!current || !ownsEntry(actor, current))
+    throw new TrackError(`That ${what} doesn't exist.`, { code: `${what}.notFound` });
   return current;
 }
 
 /** Entries can't end before they start. */
 function assertOrdered(startedAt: string, endedAt: string | null) {
-  if (endedAt && new Date(endedAt) < new Date(startedAt)) throw new TrackError("The end is before the start.");
+  if (endedAt && new Date(endedAt) < new Date(startedAt))
+    throw new TrackError("The end is before the start.", { code: "entry.endBeforeStart" });
 }
 
 export function startEntry(
@@ -67,7 +76,11 @@ export function startEntry(
   const who = assertCan(actor, "entry:track");
   assertTrackable(input.projectId, who);
   const running = runningEntry(who);
-  if (running) throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`);
+  if (running)
+    throw new TrackError(`Already tracking ${projectLabel(running.project)}. Stop it first.`, {
+      code: "entry.alreadyTracking",
+      params: { project: projectLabel(running.project) },
+    });
   return insertRow(
     entries,
     {
@@ -94,11 +107,13 @@ export function addEntry(
   const who = assertCan(actor, "entry:track");
   assertTrackable(input.projectId, who);
   assertOrdered(input.startedAt.toISOString(), input.endedAt.toISOString());
-  if (input.endedAt.getTime() > Date.now() + 1000) throw new TrackError("That would end in the future.");
+  if (input.endedAt.getTime() > Date.now() + 1000)
+    throw new TrackError("That would end in the future.", { code: "entry.endsInFuture" });
   const running = runningEntry(who);
   if (running && input.endedAt > new Date(running.startedAt))
     throw new TrackError(
       `That overlaps the running timer (${projectLabel(running.project)}). Stop it first or pick an earlier time.`,
+      { code: "entry.overlapsRunning", params: { project: projectLabel(running.project) } },
     );
   return insertRow(
     entries,
@@ -147,16 +162,17 @@ export function updateEntry(
   actor?: Actor,
 ): Entry {
   const who = assertCan(actor, "entry:track");
-  const current = ownEntry(id, who, "That entry doesn't exist.");
+  const current = ownEntry(id, who, "entry");
   if (set.projectId && set.projectId !== current.projectId) assertTrackable(set.projectId, who);
-  if (set.endedAt && !current.endedAt) throw new TrackError("This entry is still running. Stop it first.");
+  if (set.endedAt && !current.endedAt)
+    throw new TrackError("This entry is still running. Stop it first.", { code: "entry.stillRunning" });
   assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
   return updateRow(entries, id, set);
 }
 
 export function deleteEntry(id: string, actor?: Actor) {
   const who = assertCan(actor, "entry:track");
-  ownEntry(id, who, "That entry doesn't exist.", { deleted: "maybe" });
+  ownEntry(id, who, "entry", { deleted: "maybe" });
   softDelete(entries, id);
 }
 
@@ -164,20 +180,26 @@ export function deleteEntry(id: string, actor?: Actor) {
 export function restoreEntry(id: string, actor?: Actor): Entry {
   const who = assertCan(actor, "entry:track");
   const db = getDb();
-  const current = ownEntry(id, who, "That entry doesn't exist.", { deleted: "maybe" });
+  const current = ownEntry(id, who, "entry", { deleted: "maybe" });
   if (!current.deletedAt) return current;
-  if (!getProject(current.projectId, who)) throw new TrackError("That entry's project isn't yours any more.");
+  if (!getProject(current.projectId, who))
+    throw new TrackError("That entry's project isn't yours any more.", { code: "entry.projectNotYours" });
   const running = current.endedAt ? undefined : runningEntry(who);
-  if (running) throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`);
+  if (running)
+    throw new TrackError(`Can't restore a running timer while ${projectLabel(running.project)} runs.`, {
+      code: "entry.restoreWhileRunning",
+      params: { project: projectLabel(running.project) },
+    });
   return updateRow(entries, id, { deletedAt: null }, db);
 }
 
 export function stopEntry(id: string, endedAt: Date, actor?: Actor): Entry {
   const who = assertCan(actor, "entry:track");
-  const current = ownEntry(id, who, "That timer doesn't exist.");
-  if (current.endedAt) throw new TrackError("That timer is already stopped.");
+  const current = ownEntry(id, who, "timer");
+  if (current.endedAt) throw new TrackError("That timer is already stopped.", { code: "timer.alreadyStopped" });
   assertOrdered(current.startedAt, endedAt.toISOString());
-  if (endedAt.getTime() > Date.now() + 1000) throw new TrackError("The stop time is in the future.");
+  if (endedAt.getTime() > Date.now() + 1000)
+    throw new TrackError("The stop time is in the future.", { code: "timer.stopInFuture" });
   return updateRow(entries, id, { endedAt: endedAt.toISOString() });
 }
 

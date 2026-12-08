@@ -77,7 +77,8 @@
     "added": "{count} hinzugefügt",
     "changed": "{count} geändert",
     "removedCount": "{count} entfernt",
-    "nothing": "nichts zu ändern"
+    "nothing": "nichts zu ändern",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden."
   },
   "timer": {
     "noProject": "Kein Projekt „{ref}“.",

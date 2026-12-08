@@ -1,0 +1,97 @@
+{
+  "permissions": {
+    "entry:track": "track time",
+    "project:create": "create projects",
+    "project:update": "edit projects",
+    "project:delete": "delete projects",
+    "client:manage": "manage clients",
+    "entry:read-all": "see everyone's entries",
+    "project:assign": "assign people to projects",
+    "member:invite": "invite people",
+    "member:manage": "manage members",
+    "org:manage": "manage the organization",
+    "org:update": "change the organization's settings"
+  },
+  "permission": {
+    "denied": "You don't have permission to {action}.",
+    "createExceptLed": "You don't have permission to {action}, except for clients you lead."
+  },
+  "name": {
+    "required": "Enter a name."
+  },
+  "notes": {
+    "tooLong": "Keep the notes under {max, number} characters."
+  },
+  "rate": {
+    "range": "A rate must be more than 0 and less than 100000 per hour."
+  },
+  "email": {
+    "invalid": "Enter a valid email address."
+  },
+  "zone": {
+    "invalid": "''{zone}'' isn''t a time zone. Use a name like Europe/Berlin."
+  },
+  "org": {
+    "missing": "There is no organization yet."
+  },
+  "project": {
+    "notFound": "That project doesn't exist.",
+    "ambiguous": "Several projects are called ''{name}'': {keys}. Use the key (e.g. -p {example}).",
+    "nameTaken": "A project called ''{name}'' already exists.",
+    "plannedRange": "Planned hours must be more than 0 and less than 100000.",
+    "rateNeedsCurrency": "Give the client a currency before setting a project rate.",
+    "hasEntries": "{name} has {count, plural, one {# entry} other {# entries}}. Archive it or merge it into another project.",
+    "mergeSame": "Pick two different projects."
+  },
+  "client": {
+    "notFound": "That client doesn't exist.",
+    "nameTaken": "Client ''{name}'' already exists.",
+    "currencyInvalid": "''{currency}'' isn''t a currency code like EUR or USD.",
+    "rateNeedsCurrency": "Set a currency before setting a rate.",
+    "codeFormat": "Use 2-3 letters or digits, starting with a letter (e.g. MA or ÄB).",
+    "codeReserved": "''{code}'' is reserved for projects without a client.",
+    "codeTaken": "''{code}'' is already used by {name}.",
+    "colorUnknown": "Unknown color ''{color}''. Choose one of: {choices}."
+  },
+  "entry": {
+    "notFound": "That entry doesn't exist.",
+    "notOnProject": "You aren't on {project} (any more). Ask whoever leads it.",
+    "projectArchived": "{project} is archived.",
+    "endBeforeStart": "The end is before the start.",
+    "alreadyTracking": "Already tracking {project}. Stop it first.",
+    "endsInFuture": "That would end in the future.",
+    "overlapsRunning": "That overlaps the running timer ({project}). Stop it first or pick an earlier time.",
+    "stillRunning": "This entry is still running. Stop it first.",
+    "projectNotYours": "That entry's project isn't yours any more.",
+    "restoreWhileRunning": "Can't restore a running timer while {project} runs."
+  },
+  "timer": {
+    "notFound": "That timer doesn't exist.",
+    "alreadyStopped": "That timer is already stopped.",
+    "stopInFuture": "The stop time is in the future."
+  },
+  "member": {
+    "notMember": "That person isn't a member.",
+    "removeSelf": "You can't remove yourself.",
+    "ownerRemove": "The owner can't be removed.",
+    "oneOwner": "There is one owner.",
+    "ownerRole": "The owner's role can't be changed."
+  },
+  "invitation": {
+    "oneOwner": "There is one owner. Invite an admin instead.",
+    "membersOnly": "Only members can invite people.",
+    "accountExists": "There is already an account with that email.",
+    "invitedByOther": "Somebody else already invited that address.",
+    "closed": "That invitation isn't open any more.",
+    "mailLimit": "You've sent {count, plural, one {# invitation mail} other {# invitation mails}} in the last hour. Copy the link and send it yourself, or wait a little."
+  },
+  "assignment": {
+    "clientLeadAdminOnly": "Only an owner or admin can make someone lead of a client.",
+    "clientLeadChangeAdminOnly": "Only an owner or admin can change a client's lead.",
+    "clientLeadRemoveAdminOnly": "Only an owner or admin can remove a client's lead.",
+    "projectLeadAdminOnly": "Only an owner or admin can make or change a project's lead.",
+    "projectLeadRemoveAdminOnly": "Only an owner or admin can remove a project's lead.",
+    "coveredByClient": "That project is already covered by the person's client.",
+    "reachesEverything": "Owners and admins reach everything, so there is nothing to assign."
+  }
+}

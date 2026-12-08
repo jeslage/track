@@ -107,7 +107,10 @@ export function assertCan(
 ): Actor {
   const resolved = resolveActor(actor);
   if (!can(resolved, permission, resource))
-    throw new TrackError(`You don't have permission to ${PERMISSIONS[permission]}.`);
+    throw new TrackError(`You don't have permission to ${PERMISSIONS[permission]}.`, {
+      code: "permission.denied",
+      params: { permission },
+    });
   return resolved;
 }
 
@@ -122,5 +125,8 @@ export const canCreateProject = (actor: Actor, clientId?: string | null): boolea
 export function assertCanCreateProject(actor: Actor | undefined, clientId?: string | null): Actor {
   const resolved = resolveActor(actor);
   if (canCreateProject(resolved, clientId)) return resolved;
-  throw new TrackError(`You don't have permission to ${PERMISSIONS["project:create"]}, except for clients you lead.`);
+  throw new TrackError(`You don't have permission to ${PERMISSIONS["project:create"]}, except for clients you lead.`, {
+    code: "permission.createExceptLed",
+    params: { permission: "project:create" },
+  });
 }

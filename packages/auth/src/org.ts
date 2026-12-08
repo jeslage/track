@@ -154,17 +154,18 @@ export type Invitation = typeof invitation.$inferSelect;
  */
 export function createInvitation(input: { email: string; role: Role }, actor: Actor, db: Db = getDb()): Invitation {
   assertCan(actor, "member:invite");
-  if (input.role === "owner") throw new TrackError("There is one owner. Invite an admin instead.");
+  if (input.role === "owner")
+    throw new TrackError("There is one owner. Invite an admin instead.", { code: "invitation.oneOwner" });
   if (input.role === "admin") assertCan(actor, "member:manage");
   const membership = actor.userId ? membershipOf(actor.userId, db) : undefined;
-  if (!membership) throw new TrackError("Only members can invite people.");
+  if (!membership) throw new TrackError("Only members can invite people.", { code: "invitation.membersOnly" });
   const email = normalizeEmail(input.email);
   // the same characters the mail layer accepts, so the address invited is the address mailed
   if (!/^[^\s@<>"',;()\\]+@[^\s@<>"',;()\\]+\.[^\s@<>"',;()\\]+$/.test(email))
-    throw new TrackError("Enter a valid email address.");
+    throw new TrackError("Enter a valid email address.", { code: "email.invalid" });
   return db.transaction((tx) => {
     if (tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get())
-      throw new TrackError("There is already an account with that email.");
+      throw new TrackError("There is already an account with that email.", { code: "invitation.accountExists" });
     // A new link replaces the earlier one for that address, but not somebody else's (unless you manage members).
     const earlier = tx
       .select()
@@ -172,7 +173,7 @@ export function createInvitation(input: { email: string; role: Role }, actor: Ac
       .where(and(eq(invitation.email, email), eq(invitation.status, "pending")))
       .all();
     if (earlier.some((i) => i.inviterId !== membership.userId) && !can(actor, "member:manage"))
-      throw new TrackError("Somebody else already invited that address.");
+      throw new TrackError("Somebody else already invited that address.", { code: "invitation.invitedByOther" });
     tx.update(invitation)
       .set({ status: "canceled" })
       .where(and(eq(invitation.email, email), eq(invitation.status, "pending")))
@@ -268,10 +269,10 @@ export function acceptInvitation(id: string, userId: string, db: Db = getDb()): 
  */
 export function removeMember(userId: string, actor: Actor, db: Db = getDb()) {
   assertCan(actor, "member:manage");
-  if (userId === actor.userId) throw new TrackError("You can't remove yourself.");
+  if (userId === actor.userId) throw new TrackError("You can't remove yourself.", { code: "member.removeSelf" });
   const target = membershipOf(userId, db);
-  if (!target) throw new TrackError("That person isn't a member.");
-  if (target.role === "owner") throw new TrackError("The owner can't be removed.");
+  if (!target) throw new TrackError("That person isn't a member.", { code: "member.notMember" });
+  if (target.role === "owner") throw new TrackError("The owner can't be removed.", { code: "member.ownerRemove" });
   db.transaction((tx) => {
     tx.delete(session).where(eq(session.userId, userId)).run();
     // What they started doesn't outlive them: a `track login` they approved but nobody collected (no foreign key on
@@ -288,10 +289,10 @@ export function removeMember(userId: string, actor: Actor, db: Db = getDb()) {
 
 export function changeRole(userId: string, role: Role, actor: Actor, db: Db = getDb()) {
   assertCan(actor, "member:manage");
-  if (role === "owner") throw new TrackError("There is one owner.");
+  if (role === "owner") throw new TrackError("There is one owner.", { code: "member.oneOwner" });
   const target = membershipOf(userId, db);
-  if (!target) throw new TrackError("That person isn't a member.");
-  if (target.role === "owner") throw new TrackError("The owner's role can't be changed.");
+  if (!target) throw new TrackError("That person isn't a member.", { code: "member.notMember" });
+  if (target.role === "owner") throw new TrackError("The owner's role can't be changed.", { code: "member.ownerRole" });
   db.update(member).set({ role }).where(eq(member.userId, userId)).run();
   // Becoming an admin reaches every project, which a pull cursor that is past them would never deliver.
   if (reachesEverything(role) && !reachesEverything(target.role)) redeliver(userId, "all", db);
@@ -316,7 +317,7 @@ export function invitationToResend(id: string, actor: Actor, db: Db = getDb()): 
   assertCan(actor, "member:invite");
   const found = pendingInvitation(id, db);
   if (!found || (found.inviterId !== actor.userId && !can(actor, "member:manage")))
-    throw new TrackError("That invitation isn't open any more.");
+    throw new TrackError("That invitation isn't open any more.", { code: "invitation.closed" });
   return found;
 }
 
@@ -345,6 +346,7 @@ export function reserveInvitationMail(actor: Actor, db: Db = getDb()) {
     if (used >= INVITATION_MAILS_PER_HOUR)
       throw new TrackError(
         `You've sent ${INVITATION_MAILS_PER_HOUR} invitation mails in the last hour. Copy the link and send it yourself, or wait a little.`,
+        { code: "invitation.mailLimit", params: { count: INVITATION_MAILS_PER_HOUR } },
       );
     tx.insert(verification)
       .values({
@@ -377,9 +379,13 @@ export function organizationZone(db: Db = getDb()): Zone {
 /** Sets the organization's reporting zone. Moves entries between report months, so it takes `org:update`. */
 export function setOrganizationZone(zone: string, actor: Actor, db: Db = getDb()) {
   assertCan(actor, "org:update");
-  if (!isZone(zone)) throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`);
+  if (!isZone(zone))
+    throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`, {
+      code: "zone.invalid",
+      params: { zone },
+    });
   const org = db.select({ id: organization.id }).from(organization).orderBy(asc(organization.createdAt)).get();
-  if (!org) throw new TrackError("There is no organization yet.");
+  if (!org) throw new TrackError("There is no organization yet.", { code: "org.missing" });
   db.update(organization).set({ timezone: zone }).where(eq(organization.id, org.id)).run();
 }
 
@@ -392,7 +398,10 @@ export function userZone(userId: string, db: Db = getDb()): Zone | undefined {
 /** A person's own display zone; null goes back to following the browser. Nobody else's. */
 export function setUserZone(userId: string, zone: string | null, db: Db = getDb()) {
   if (zone !== null && !isZone(zone))
-    throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`);
+    throw new TrackError(`'${zone}' isn't a time zone. Use a name like Europe/Berlin.`, {
+      code: "zone.invalid",
+      params: { zone },
+    });
   db.update(user).set({ timezone: zone }).where(eq(user.id, userId)).run();
 }
 

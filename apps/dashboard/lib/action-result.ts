@@ -18,6 +18,8 @@ export async function toResult<S extends z.ZodType, T>(
   fn: (value: z.output<S>) => T | Promise<T>,
   /** Turns a schema's message key into text in the person's language (see `lib/validation.ts`). */
   text: (message: string) => string = (m) => m,
+  /** Turns a broken core rule into text in the person's language (see `lib/error-text.ts`); default: its English message. */
+  explain: (e: TrackError) => string = (e) => e.message,
 ): Promise<ActionResult<T>> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
@@ -31,7 +33,7 @@ export async function toResult<S extends z.ZodType, T>(
   try {
     return { ok: true, data: await fn(parsed.data) };
   } catch (e) {
-    if (e instanceof TrackError) return { ok: false, error: e.message };
+    if (e instanceof TrackError) return { ok: false, error: explain(e) };
     throw e;
   }
 }

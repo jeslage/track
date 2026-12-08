@@ -22,6 +22,7 @@ import {
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
 import { accountsEnabled } from "@/lib/auth-mode";
+import { errorText } from "@/lib/error-text";
 import { type MailOutcome, mailInvitation } from "@/lib/invitation-mail";
 import type { Translate } from "@/lib/messages";
 import {
@@ -60,10 +61,10 @@ const nameOf = (userId: string, t: Translate) =>
 export async function inviteAction(
   input: InviteForm,
 ): Promise<ActionResult<Done & { path: string; mail: MailOutcome }>> {
-  return runAction(inviteForm, input, async (v, actor, _zone, t) => {
+  return runAction(inviteForm, input, async (v, actor, _zone, t, tr) => {
     needAccounts(t);
     const invitation = createInvitation({ email: v.email, role: v.role as Role }, actor);
-    const mail = await mailInvitation(invitation, actor);
+    const mail = await mailInvitation(invitation, actor, (e) => errorText(tr("errors"), e), t("members.mailFailed"));
     return { message: t("members.invited", { email: invitation.email }), path: `/invite/${invitation.id}`, mail };
   });
 }
@@ -72,10 +73,10 @@ export async function inviteAction(
 export async function resendInvitationAction(input: {
   id: string;
 }): Promise<ActionResult<Done & { mail: MailOutcome }>> {
-  return runAction(invitationIdInput, input, async (v, actor, _zone, t) => {
+  return runAction(invitationIdInput, input, async (v, actor, _zone, t, tr) => {
     needAccounts(t);
     const invitation = invitationToResend(v.id, actor);
-    const mail = await mailInvitation(invitation, actor);
+    const mail = await mailInvitation(invitation, actor, (e) => errorText(tr("errors"), e), t("members.mailFailed"));
     return {
       message: mail.status === "sent" ? t("members.resent", { email: invitation.email }) : t("members.notSent"),
       mail,
