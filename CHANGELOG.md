@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/jeslage/track/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### Features
+
+* **dashboard:** filter the project list by client ([7d21b0c](https://github.com/jeslage/track/commit/7d21b0c241056bf58448c453c6c56404a395c855))
+* **dashboard:** restyle the entries timeline ([f2eb02e](https://github.com/jeslage/track/commit/f2eb02e817cb9197cf728f27ad566c7a34616155))
+* **menubar:** ask what to do with idle time ([192afbc](https://github.com/jeslage/track/commit/192afbc5c68f9c2043ee590915b840cf9cee2314))
+* **menubar:** glass panel, new header layout and English/German UI ([0e9443a](https://github.com/jeslage/track/commit/0e9443ac437fd21259139858618a4c369d256529))
+* **menubar:** notify when a timer is forgotten ([e62f272](https://github.com/jeslage/track/commit/e62f272bcca6b3080cb2ae94894e980d3cd6d4cd))
+* **menubar:** open the popover from anywhere with ⌘⇧Space ([bc5bbe2](https://github.com/jeslage/track/commit/bc5bbe24a5666a79b95693348d00e71cd77c4844))
+* **menubar:** search projects, key chips and ⌘1–⌘0 in the project list ([3fe2425](https://github.com/jeslage/track/commit/3fe24253ef010701d59c5d99bcc08681a68fc723))
+* **menubar:** settings window with launch at login ([a19fc73](https://github.com/jeslage/track/commit/a19fc7391dcbb715e01b7b009ccd2d777acd245b))
+
+
+### Bug Fixes
+
+* **dashboard:** cap the entries timeline width and loosen the row spacing ([7eeec28](https://github.com/jeslage/track/commit/7eeec28572d049186773ebf6916d4a225b81fbef))
+* **menubar:** drop the window shadow on glass so it has no dark rim ([f357547](https://github.com/jeslage/track/commit/f3575478c257edd9ff5d820943f05b3f6504bc5a))
+
 ## [0.2.0](https://github.com/jeslage/track/compare/v0.1.0...v0.2.0) (2026-12-07)
 
 

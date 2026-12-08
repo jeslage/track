@@ -1,6 +1,6 @@
 {
   "name": "@track/menubar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "macOS menu bar app (Swift). Talks to track only through the CLI's --json output.",
   "scripts": {
