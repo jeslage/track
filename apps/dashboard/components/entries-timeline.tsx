@@ -34,7 +34,7 @@ export function EntriesTimeline({
   return (
     <div className="space-y-8">
       {groupByDay(entries, zone).map((group) => (
-        <section key={group.day} aria-label={group.day}>
+        <section key={group.day} aria-label={group.day} className="max-w-5xl">
           <header className="bg-background/90 sticky top-0 z-10 flex items-baseline justify-between border-b py-2 backdrop-blur">
             <h3 className="font-semibold">{formatDay(zone, dayStart(zone, group.day), DAY)}</h3>
             <div className="flex items-center gap-3">
@@ -143,7 +143,7 @@ function Row({
         className={`${point} ring-background z-20 bottom-0 translate-y-1/2 ${sameBelow ? "" : "ring-2"}`}
         style={{ backgroundColor: color }}
       />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1.5">
         {/* length and times in one quiet line, above the title */}
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs tabular-nums">
           {e.running ? <PingDot className="inline-flex" /> : <Clock aria-hidden className="size-3.5" />}
