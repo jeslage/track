@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { zonedInstant } from "@track/core/pure";
-import { groupByDay } from "../lib/timeline";
+import { colorShares, entryHeight, gapHeight, groupByDay } from "../lib/timeline";
 
 const at = (zone: string, day: string, hm: string) => {
   const [y, m, d] = day.split("-").map(Number);
@@ -71,4 +71,30 @@ describe("groupByDay: the zone decides the day", () => {
   test("Europe/Berlin (UTC+1)", () => expect(groupByDay(e, "Europe/Berlin")[0].day).toBe("2026-11-11"));
   test("Pacific/Auckland (UTC+13)", () => expect(groupByDay(e, "Pacific/Auckland")[0].day).toBe("2026-11-11"));
   test("America/Los_Angeles (UTC-8)", () => expect(groupByDay(e, "America/Los_Angeles")[0].day).toBe("2026-11-10"));
+});
+
+describe("colorShares", () => {
+  test("sums per color, biggest first, drops empty", () => {
+    expect(
+      colorShares([
+        { clientColor: "#a", durationMs: H },
+        { clientColor: "#b", durationMs: 3 * H },
+        { clientColor: "#a", durationMs: H },
+        { clientColor: null, durationMs: 0 },
+      ]),
+    ).toEqual([
+      { color: "#b", ms: 3 * H },
+      { color: "#a", ms: 2 * H },
+    ]);
+  });
+});
+
+describe("rail heights", () => {
+  test("proportional within bounds", () => {
+    expect(entryHeight(60_000)).toBe(64);
+    expect(entryHeight(4 * H)).toBeGreaterThan(entryHeight(2 * H));
+    expect(entryHeight(40 * H)).toBe(240);
+    expect(gapHeight(15 * 60_000)).toBe(28);
+    expect(gapHeight(40 * H)).toBe(56);
+  });
 });
