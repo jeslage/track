@@ -1,7 +1,6 @@
 import { GlobeIcon, LaptopIcon } from "@phosphor-icons/react/dist/ssr";
-import { cookieOnlyHeaders } from "@track/auth";
+import { listLogins } from "@track/auth";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/empty-state";
@@ -10,7 +9,7 @@ import { RevokeOthersButton } from "@/components/revoke-others-button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { accountsEnabled, authMode } from "@/lib/auth-mode";
+import { accountsEnabled } from "@/lib/auth-mode";
 import { describeUserAgent } from "@/lib/devices";
 import { intlTag } from "@/lib/locales";
 import { requireSession } from "@/lib/session";
@@ -37,7 +36,7 @@ export default async function Page() {
   const session = await requireSession("/settings/devices");
   const t = await getTranslations("settings.devices");
   const locale = await getLocale();
-  const sessions = await authMode().auth.api.listSessions({ headers: cookieOnlyHeaders(await headers()) });
+  const sessions = session.actor.userId ? listLogins(session.actor.userId) : [];
   // Only what the page needs. Never the token: it is a working login.
   const devices = sessions
     .map((s) => ({

@@ -7,7 +7,7 @@ process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
 const { getDb, session } = await import("@track/db");
 const { eq } = await import("drizzle-orm");
-const { createAuth, endSession, ownerId, userCount } = await import("../src");
+const { createAuth, endSession, listLogins, ownerId, userCount } = await import("../src");
 
 useBunSqlite();
 getDb(); // creates and migrates the file
@@ -221,4 +221,25 @@ test("the rate limit can't be walked around by sending a different X-Forwarded-F
   }
   expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
   expect(statuses.slice(5).every((s) => s === 429)).toBe(true); // all of them, whatever address they claimed
+});
+
+test("an old login still lists the person's devices (Better Auth's own list refuses it as not fresh)", async () => {
+  const cookie = await signIn();
+  const mine = await auth.api.getSession({ headers: new Headers({ cookie }) });
+  const userId = mine?.user.id as string;
+  const old = new Date(Date.now() - 3 * 86_400_000);
+  getDb().update(session).set({ createdAt: old }).where(eq(session.userId, userId)).run();
+
+  await expect(auth.api.listSessions({ headers: new Headers({ cookie }) })).rejects.toThrow();
+  const logins = listLogins(userId);
+  expect(logins.length).toBeGreaterThan(0);
+  expect(logins.every((l) => !("token" in l))).toBe(true);
+  // someone else's logins are not in it, and an expired one is not either
+  expect(listLogins("nobody")).toEqual([]);
+  getDb()
+    .update(session)
+    .set({ expiresAt: new Date(Date.now() - 1000) })
+    .where(eq(session.userId, userId))
+    .run();
+  expect(listLogins(userId)).toEqual([]);
 });

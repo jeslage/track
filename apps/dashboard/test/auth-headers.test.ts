@@ -24,6 +24,7 @@ test("the dashboard passes Better Auth the cookie, never the request's own heade
 });
 
 test("the files that ask Better Auth about the browser's login use cookieOnlyHeaders", () => {
-  for (const file of ["lib/session.ts", "lib/actions/devices.ts", "app/(app)/settings/devices/page.tsx"])
+  // (The devices page no longer asks Better Auth: it lists the person from `requireSession`, which does, with `listLogins`.)
+  for (const file of ["lib/session.ts", "lib/actions/devices.ts"])
     expect(readFileSync(join(root, file), "utf8"), file).toContain("cookieOnlyHeaders(");
 });

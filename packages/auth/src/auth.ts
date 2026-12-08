@@ -4,7 +4,7 @@ import { account, type Db, deviceCode, getDb, session, user, verification } from
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { bearer, deviceAuthorization } from "better-auth/plugins";
-import { and, asc, count, eq, gt, like, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, like, ne } from "drizzle-orm";
 import { CLIENT_IP_HEADER, withClientIp } from "./client-ip";
 import { acceptInvitation, INVITATION_HEADER, pendingInvitation } from "./org";
 import { hashSessionTokens, hashStoredSessionTokens } from "./session-hash";
@@ -317,6 +317,29 @@ export function createAuth(options: AuthOptions) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** One of a person's logins, as the devices page shows it. Never the token. */
+export type LoginInfo = { id: string; userAgent: string | null; createdAt: Date; updatedAt: Date; expiresAt: Date };
+
+/**
+ * A person's own live logins (this browser, every machine that ran `track login`), newest activity first. Better
+ * Auth's `listSessions` refuses a login older than a day (`SESSION_NOT_FRESH`), which would lock people with a
+ * 180 day login out of the devices page, so this reads the table; the token is not selected, only ids.
+ */
+export function listLogins(userId: string, db: Db = getDb()): LoginInfo[] {
+  return db
+    .select({
+      id: session.id,
+      userAgent: session.userAgent,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      expiresAt: session.expiresAt,
+    })
+    .from(session)
+    .where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
+    .orderBy(desc(session.updatedAt))
+    .all();
+}
 
 /** Ends one login by its id (never by its token, which the database no longer holds). Whoever calls checks it is theirs. */
 export function endSession(id: string, db: Db = getDb()) {
