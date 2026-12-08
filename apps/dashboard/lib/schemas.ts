@@ -69,6 +69,10 @@ export const historyParams = historyBase
   })
   .refine(fromBeforeTo, fromBeforeToIssue);
 
+/** `?client=` of the project overview: a client code (or id), `none` for projects without a client, empty for all. */
+export const projectListParams = z.object({ client: z.string().trim().default("") });
+export const NO_CLIENT = "none";
+
 /** The /reports form, URL and export query. `client` is a client code (or id), or `all`. */
 export const reportParams = z.object({
   client: z.string({ error: "Choose a client" }).trim().min(1, "Choose a client"),

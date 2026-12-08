@@ -8,12 +8,13 @@ import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { AddProjectButton } from "@/components/project-actions";
+import { ProjectClientFilter } from "@/components/project-client-filter";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getCapabilities, getProjects, getRunningTimers } from "@/lib/data";
-import { firstValues } from "@/lib/schemas";
+import { firstValues, NO_CLIENT, projectListParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
@@ -34,10 +35,21 @@ const COLUMNS: ColumnSpec[] = [
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
   const { actor } = await requireSession();
-  const projects = getProjects(actor);
+  const all = getProjects(actor);
   const can = getCapabilities(actor);
   const [running] = getRunningTimers(actor);
-  const sort = parseSort(firstValues(await searchParams), ["key", "name", "client", "progress"], DEFAULT_SORT);
+  const raw = firstValues(await searchParams);
+  const sort = parseSort(raw, ["key", "name", "client", "progress"], DEFAULT_SORT);
+
+  // Only clients that have projects are offered; a client in the URL that isn't one of them is ignored and said so.
+  const clients = [...new Map(all.filter((p) => p.clientSlug).map((p) => [p.clientSlug, p.client])).entries()]
+    .map(([slug, name]) => ({ slug: slug as string, name: name as string }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const hasUnassigned = all.some((p) => !p.clientSlug);
+  const wanted = projectListParams.parse({ client: raw.client }).client;
+  const known = wanted === NO_CLIENT ? hasUnassigned : clients.some((c) => c.slug === wanted);
+  const client = known ? wanted : "";
+  const projects = client ? all.filter((p) => (client === NO_CLIENT ? !p.clientSlug : p.clientSlug === client)) : all;
   const sorted = sortRows(
     projects,
     { key: (p) => p.key, name: (p) => p.name, client: (p) => p.client, progress: (p) => p.usedShare },
@@ -79,7 +91,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Projects" />
       <div className="space-y-4 p-6">
-        {projects.length === 0 ? (
+        {wanted && !known && <p className="text-destructive text-sm">Ignored unknown client "{wanted}".</p>}
+        {all.length === 0 ? (
           <div className="space-y-4">
             <TableToolbar
               start={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
@@ -95,7 +108,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}
-            toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
+            toolbarStart={
+              <>
+                <h1 className="text-xl font-semibold tracking-tight">Projects</h1>
+                {(clients.length > 0 || hasUnassigned) && (
+                  <ProjectClientFilter value={client} clients={clients} hasUnassigned={hasUnassigned} />
+                )}
+              </>
+            }
             toolbarEnd={
               can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined
             }

@@ -5,6 +5,7 @@ import {
   historyParams,
   pageParams,
   periodParams,
+  projectListParams,
   projectTabParam,
   reportParams,
 } from "../lib/schemas";
@@ -99,5 +100,14 @@ describe("projectTabParam", () => {
     expect(projectTabParam.parse("entries")).toBe("entries");
     expect(projectTabParam.parse("nonsense")).toBe("overview");
     expect(projectTabParam.parse(undefined)).toBe("overview");
+  });
+});
+
+describe("projectListParams", () => {
+  test("no client means all", () => {
+    expect(projectListParams.parse({}).client).toBe("");
+  });
+  test("trims the client", () => {
+    expect(projectListParams.parse({ client: " MA " }).client).toBe("MA");
   });
 });
