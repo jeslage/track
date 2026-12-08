@@ -12,8 +12,10 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration, formatMoney, workdayHours } from "@track/core";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
+import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectKey } from "@/components/project-key";
 import { Button } from "@/components/ui/button";
@@ -44,6 +46,7 @@ export async function ReportView({
   link,
   exportHref,
   sort = REPORT_DEFAULT_SORT,
+  filter,
 }: {
   report: Report;
   period: Period;
@@ -51,6 +54,8 @@ export async function ReportView({
   exportHref: string;
   /** Current table order (`parseReportSort`). */
   sort?: Sort;
+  /** Filters shown at the left of the summary's toolbar (the /reports form). */
+  filter?: ReactNode;
 }) {
   const sorted = sortRows(
     report.projects,
@@ -108,84 +113,93 @@ export async function ReportView({
     },
   }));
 
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href={link(period.prev.slice(0, 7))}
-          aria-label="Previous month"
-          className={linkButton({ variant: "outline", size: "icon-sm" })}
-        >
-          <CaretLeftIcon />
-        </Link>
-        <span className="min-w-44 text-center font-medium">
-          {report.client?.name ?? "All clients"} · {period.label}
-        </span>
-        {period.next ? (
-          <Link
-            href={link(period.next.slice(0, 7))}
-            aria-label="Next month"
-            className={linkButton({
-              variant: "outline",
-              size: "icon-sm",
-            })}
-          >
-            <CaretRightIcon />
-          </Link>
-        ) : (
-          <Button variant="outline" size="icon-sm" disabled aria-label="Next month">
-            <CaretRightIcon />
-          </Button>
-        )}
-        <span
-          className="text-muted-foreground text-xs"
-          title="Days and months of a report are cut in the organization's zone"
-        >
-          {period.zone}
-        </span>
-        <a href={exportHref} download className={linkButton(undefined, "ml-auto")}>
-          <DownloadSimpleIcon /> Download CSV
-        </a>
-      </div>
+  const download = (
+    <a href={exportHref} download className={linkButton()}>
+      <DownloadSimpleIcon /> Download CSV
+    </a>
+  );
 
-      <section className="space-y-3">
-        {report.projects.length === 0 ? (
-          <>
-            <h2 className="text-lg font-semibold">Summary</h2>
-            <EmptyState title="Nothing tracked" description={`No entries in ${period.label}.`} />
-          </>
-        ) : (
-          <CellsTable
-            tableId="report"
-            initialVisibility={await readColumnVisibility("report")}
-            columns={columns}
-            rows={rows}
-            sort={sort}
-            defaultSort={REPORT_DEFAULT_SORT}
-            toolbarStart={<h2 className="text-lg font-semibold">Summary</h2>}
-            footerCells={{
-              project: <span className="font-semibold">Total</span>,
-              entries: report.entries.length,
-              hours: <span className="font-semibold">{(report.totalMs / 3_600_000).toFixed(2)}</span>,
-              days: <span className="font-semibold">{days(report.totalMs)}</span>,
-              hm: <span className="font-semibold">{hoursMinutes(report.totalMs)}</span>,
-              billable: withMoney ? (
-                <span className="font-semibold">{(report.billableMs / 3_600_000).toFixed(2)}</span>
-              ) : undefined,
-              // One line per currency: a report of all clients can mix them.
-              amount: withMoney ? (
-                <span className="font-semibold">
-                  {report.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ") || "–"}
-                </span>
-              ) : undefined,
-            }}
-          />
-        )}
-        <p className="text-muted-foreground text-xs">
-          Entries belong to the month they started in and are not split at midnight or month ends, so a late entry can
-          add up differently from the dashboard charts. {formatDuration(report.totalMs)} in total.
-        </p>
-      </section>
+  const start = (
+    <>
+      {filter ?? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={link(period.prev.slice(0, 7))}
+            aria-label="Previous month"
+            className={linkButton({ variant: "outline", size: "icon-sm" })}
+          >
+            <CaretLeftIcon />
+          </Link>
+          <span className="min-w-44 text-center font-medium">
+            {report.client?.name ?? "All clients"} · {period.label}
+          </span>
+          {period.next ? (
+            <Link
+              href={link(period.next.slice(0, 7))}
+              aria-label="Next month"
+              className={linkButton({
+                variant: "outline",
+                size: "icon-sm",
+              })}
+            >
+              <CaretRightIcon />
+            </Link>
+          ) : (
+            <Button variant="outline" size="icon-sm" disabled aria-label="Next month">
+              <CaretRightIcon />
+            </Button>
+          )}
+          <span
+            className="text-muted-foreground text-xs"
+            title="Days and months of a report are cut in the organization's zone"
+          >
+            {period.zone}
+          </span>
+        </div>
+      )}
     </>
+  );
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Summary</h2>
+      {report.projects.length === 0 ? (
+        <>
+          <TableToolbar start={start} end={download} />
+          <EmptyState title="Nothing tracked" description={`No entries in ${period.label}.`} />
+        </>
+      ) : (
+        <CellsTable
+          tableId="report"
+          initialVisibility={await readColumnVisibility("report")}
+          columns={columns}
+          rows={rows}
+          sort={sort}
+          defaultSort={REPORT_DEFAULT_SORT}
+          toolbarStart={start}
+          toolbarEnd={download}
+          footerCells={{
+            project: <span className="font-semibold">Total</span>,
+            entries: report.entries.length,
+            hours: <span className="font-semibold">{(report.totalMs / 3_600_000).toFixed(2)}</span>,
+            days: <span className="font-semibold">{days(report.totalMs)}</span>,
+            hm: <span className="font-semibold">{hoursMinutes(report.totalMs)}</span>,
+            billable: withMoney ? (
+              <span className="font-semibold">{(report.billableMs / 3_600_000).toFixed(2)}</span>
+            ) : undefined,
+            // One line per currency: a report of all clients can mix them.
+            amount: withMoney ? (
+              <span className="font-semibold">
+                {report.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ") || "–"}
+              </span>
+            ) : undefined,
+          }}
+        />
+      )}
+      <p className="text-muted-foreground text-xs">
+        Entries belong to the month they started in and are not split at midnight or month ends, so a late entry can add
+        up differently from the dashboard charts. {formatDuration(report.totalMs)} in total.
+      </p>
+    </section>
   );
 }

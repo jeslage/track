@@ -146,7 +146,7 @@ export function MembersPanel({
               </Field>
             )}
           />
-          <Button type="submit" className="mt-6" disabled={form.formState.isSubmitting}>
+          <Button type="submit" className="self-end" disabled={form.formState.isSubmitting}>
             Create invitation
           </Button>
         </form>

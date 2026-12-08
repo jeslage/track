@@ -42,9 +42,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sort = parseSort(raw, ["key", "name", "client", "progress"], DEFAULT_SORT);
 
   // Only clients that have projects are offered; a client in the URL that isn't one of them is ignored and said so.
-  const clients = [...new Map(all.filter((p) => p.clientSlug).map((p) => [p.clientSlug, p.client])).entries()]
-    .map(([slug, name]) => ({ slug: slug as string, name: name as string }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const clients = [
+    ...new Map(
+      all
+        .filter((p) => p.clientSlug)
+        .map((p) => [
+          p.clientSlug as string,
+          { slug: p.clientSlug as string, name: p.client as string, color: p.color },
+        ]),
+    ).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   const hasUnassigned = all.some((p) => !p.clientSlug);
   const wanted = projectListParams.parse({ client: raw.client }).client;
   const known = wanted === NO_CLIENT ? hasUnassigned : clients.some((c) => c.slug === wanted);
@@ -91,11 +98,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Projects" />
       <div className="space-y-4 p-6">
+        <h1 className="text-lg font-semibold">Projects</h1>
         {wanted && !known && <p className="text-destructive text-sm">Ignored unknown client "{wanted}".</p>}
         {all.length === 0 ? (
           <div className="space-y-4">
             <TableToolbar
-              start={<h1 className="text-xl font-semibold tracking-tight">Projects</h1>}
               end={can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined}
             />
             <EmptyState title="No projects yet" description="Add your first project to start tracking." />
@@ -109,12 +116,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             sort={sort}
             defaultSort={DEFAULT_SORT}
             toolbarStart={
-              <>
-                <h1 className="text-xl font-semibold tracking-tight">Projects</h1>
-                {(clients.length > 0 || hasUnassigned) && (
-                  <ProjectClientFilter value={client} clients={clients} hasUnassigned={hasUnassigned} />
-                )}
-              </>
+              clients.length > 0 || hasUnassigned ? (
+                <ProjectClientFilter value={client} clients={clients} hasUnassigned={hasUnassigned} />
+              ) : undefined
             }
             toolbarEnd={
               can.canCreateProject || can.createInClients.length > 0 ? <AddProjectButton size="lg" /> : undefined

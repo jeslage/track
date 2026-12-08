@@ -13,6 +13,7 @@ import { DELETE_PROJECT_PHRASE, isDeleteProjectPhrase } from "@track/core/pure";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ProjectChoiceLabel } from "@/components/choice-label";
 import { type EditableProject, useProjectEditor } from "@/components/project-editor";
 import {
   AlertDialog,
@@ -84,7 +85,12 @@ export function ProjectActions({
   const [pending, startTransition] = useTransition();
   const targets = editor.targets
     .filter((t) => t.id !== project.id)
-    .map((t) => ({ value: t.id, label: `${t.key} ${t.name}` }));
+    .map((t) => ({
+      value: t.id,
+      key: t.key,
+      text: `${t.key} ${t.name}`,
+      label: <ProjectChoiceLabel projectKey={t.key} name={t.name} color={t.color} />,
+    }));
   const hasEntries = project.entries > 0;
 
   const items = [{ value: KEEP_NONE, label: "Nowhere" }, ...targets];
@@ -196,7 +202,7 @@ export function ProjectActions({
                 </Select>
                 <FieldDescription>
                   {target
-                    ? `The ${entriesLabel} and the directory links will get merged to ${target.label}, then ${project.name} is deleted.`
+                    ? `The ${entriesLabel} and the directory links will get merged to ${target.text}, then ${project.name} is deleted.`
                     : `The ${entriesLabel} ${project.entries === 1 ? "is" : "are"} deleted together with ${project.name}.`}
                 </FieldDescription>
               </Field>
@@ -226,7 +232,7 @@ export function ProjectActions({
                 >
                   {target ? (
                     <>
-                      <ArrowsMergeIcon data-icon="inline-start" /> Merge to {target.label.split(" ")[0]} and delete
+                      <ArrowsMergeIcon data-icon="inline-start" /> Merge to {target.key} and delete
                     </>
                   ) : (
                     `Delete project and ${entriesLabel}`

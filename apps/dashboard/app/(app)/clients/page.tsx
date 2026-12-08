@@ -60,12 +60,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Clients" />
       <div className="space-y-4 p-6">
+        <h1 className="text-lg font-semibold">Clients</h1>
         {clients.length === 0 ? (
           <div className="space-y-4">
-            <TableToolbar
-              start={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
-              end={can.canManageClients ? <AddClientButton size="lg" /> : undefined}
-            />
+            <TableToolbar end={can.canManageClients ? <AddClientButton size="lg" /> : undefined} />
             <EmptyState title="No clients yet" description="Add your first client to organize projects." />
           </div>
         ) : (
@@ -76,7 +74,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             rows={rows}
             sort={sort}
             defaultSort={DEFAULT_SORT}
-            toolbarStart={<h1 className="text-xl font-semibold tracking-tight">Clients</h1>}
             toolbarEnd={can.canManageClients ? <AddClientButton size="lg" /> : undefined}
           />
         )}

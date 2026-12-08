@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactElement, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { ProjectChoiceLabel } from "@/components/choice-label";
 import { DateTimePicker } from "@/components/date-time-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,7 +55,10 @@ export function TimerDialog({
     defaultValues: { project: fixed?.key ?? "", description: "", at: "" },
   });
 
-  const items = projects.map((p) => ({ value: p.key, label: `${p.key} ${p.name}${p.client ? ` · ${p.client}` : ""}` }));
+  const items = projects.map((p) => ({
+    value: p.key,
+    label: <ProjectChoiceLabel projectKey={p.key} name={p.name} client={p.client} color={p.color} />,
+  }));
 
   function onSubmit(values: SwitchTimerInput) {
     startTransition(async () => {

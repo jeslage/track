@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { ClientChoiceLabel } from "@/components/choice-label";
 import { MonthPicker } from "@/components/month-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -18,7 +19,10 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
 
   useEffect(() => form.reset(defaults), [defaults, form]);
 
-  const items = [{ value: "all", label: "All clients" }, ...clients.map((c) => ({ value: c.slug, label: c.name }))];
+  const items = [
+    { value: "all", label: "All clients" },
+    ...clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
+  ];
 
   function onSubmit(values: ReportParams) {
     router.push(`/reports?${new URLSearchParams(values)}`);
@@ -65,8 +69,11 @@ export function ReportForm({ defaults, clients }: { defaults: ReportParams; clie
           </Field>
         )}
       />
-      <div className="pt-[22px]">
-        <Button type="submit">Show report</Button>
+      <div className="flex gap-2 self-end">
+        <Button type="submit">Apply</Button>
+        <Button type="button" variant="ghost" onClick={() => router.push("/reports")}>
+          Reset
+        </Button>
       </div>
     </form>
   );

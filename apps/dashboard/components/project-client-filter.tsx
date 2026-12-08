@@ -1,6 +1,8 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ClientChoiceLabel } from "@/components/choice-label";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NO_CLIENT } from "@/lib/schemas";
 
@@ -13,15 +15,15 @@ export function ProjectClientFilter({
   hasUnassigned,
 }: {
   value: string;
-  clients: { slug: string; name: string }[];
+  clients: { slug: string; name: string; color: string | null }[];
   hasUnassigned: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const items = [
-    { value: ALL, label: "All clients" },
-    ...clients.map((c) => ({ value: c.slug, label: c.name })),
+    { value: ALL, label: "All" },
+    ...clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
     ...(hasUnassigned ? [{ value: NO_CLIENT, label: "No client" }] : []),
   ];
 
@@ -35,17 +37,20 @@ export function ProjectClientFilter({
   }
 
   return (
-    <Select items={items} value={value || ALL} onValueChange={onChange}>
-      <SelectTrigger aria-label="Filter by client" className="w-48">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((i) => (
-          <SelectItem key={i.value} value={i.value}>
-            {i.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Field className="w-56">
+      <FieldLabel htmlFor="client-filter">Client</FieldLabel>
+      <Select items={items} value={value || ALL} onValueChange={onChange}>
+        <SelectTrigger id="client-filter" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((i) => (
+            <SelectItem key={i.value} value={i.value}>
+              {i.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

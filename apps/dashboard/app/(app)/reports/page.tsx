@@ -36,11 +36,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Reports" />
       <div className="space-y-6 p-6">
-        <ReportForm defaults={query} clients={options.clients} />
         {errors.length > 0 && <p className="text-destructive text-sm">{errors.join(". ")}</p>}
 
         {report && (
-          <ReportView report={report} period={period} link={link} exportHref={exportHref} sort={parseReportSort(raw)} />
+          <ReportView
+            report={report}
+            period={period}
+            link={link}
+            exportHref={exportHref}
+            sort={parseReportSort(raw)}
+            filter={<ReportForm defaults={query} clients={options.clients} />}
+          />
         )}
       </div>
     </>

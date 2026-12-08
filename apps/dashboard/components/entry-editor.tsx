@@ -14,8 +14,8 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { ProjectChoiceLabel } from "@/components/choice-label";
 import { DatePicker } from "@/components/date-picker";
-import { ProjectKey } from "@/components/project-key";
 import { TimePicker } from "@/components/time-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -125,11 +125,7 @@ function EntryDialog({
   const items = useMemo(() => {
     // The key chip, then the name: [MA-1] Website · Client
     const label = (key: string, name: string, client?: string | null, color?: string | null) => (
-      <span className="flex min-w-0 items-center gap-2">
-        <ProjectKey value={key} color={color ?? null} className="shrink-0" />
-        <span className="truncate">{name}</span>
-        {client && <span className="truncate text-muted-foreground">· {client}</span>}
-      </span>
+      <ProjectChoiceLabel projectKey={key} name={name} client={client} color={color ?? null} />
     );
     const list = projects.map((p) => ({ value: p.key, label: label(p.key, p.name, p.client, p.color) }));
     if (edit && !list.some((i) => i.value === target.entry.key))

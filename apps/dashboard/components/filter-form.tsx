@@ -2,8 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { ClientChoiceLabel, ProjectChoiceLabel } from "@/components/choice-label";
 import { DateRangePicker } from "@/components/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -46,7 +47,7 @@ export function FilterForm({
     router.push(s ? `${path}?${s}` : path);
   }
 
-  const select = (name: "client" | "project", label: string, choices: { value: string; label: string }[]) => {
+  const select = (name: "client" | "project", label: string, choices: { value: string; label: ReactNode }[]) => {
     const items = [{ value: ALL, label: "All" }, ...choices];
     return (
       <Controller
@@ -101,12 +102,15 @@ export function FilterForm({
       {select(
         "client",
         "Client",
-        options.clients.map((c) => ({ value: c.slug, label: c.name })),
+        options.clients.map((c) => ({ value: c.slug, label: <ClientChoiceLabel name={c.name} color={c.color} /> })),
       )}
       {select(
         "project",
         "Project",
-        projects.map((p) => ({ value: p.key, label: `${p.key} ${p.name}` })),
+        projects.map((p) => ({
+          value: p.key,
+          label: <ProjectChoiceLabel projectKey={p.key} name={p.name} color={p.color} />,
+        })),
       )}
       <div className="flex gap-2 self-end">
         <Button type="submit">Apply</Button>

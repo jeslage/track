@@ -16,7 +16,7 @@ import {
 } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Dot } from "@/components/dot";
+import { ClientChoiceLabel } from "@/components/choice-label";
 import { LineTabsList, LineTabsTrigger } from "@/components/line-tabs";
 import { PropertiesField } from "@/components/properties-field";
 import { RichTextField } from "@/components/rich-text-field";
@@ -178,12 +178,7 @@ function ProjectDialog({
       .filter((c) => c.canCreate || (edit && c.id === project?.clientId))
       .map((c) => ({
         value: c.id,
-        label: (
-          <span className="flex items-center">
-            <Dot color={c.color} />
-            {c.code ? `${c.name} (${c.code})` : c.name}
-          </span>
-        ),
+        label: <ClientChoiceLabel name={c.name} color={c.color} suffix={c.code ? `(${c.code})` : undefined} />,
       })),
   ];
   const clientChanged = edit && client !== (project?.clientId ?? "");

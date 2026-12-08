@@ -528,8 +528,8 @@ export function getHistory(actor: Actor, q: HistoryQuery, zone: Zone, now = new 
 }
 
 export type FilterOptions = {
-  clients: { slug: string; name: string }[];
-  projects: { key: string; name: string; clientSlug: string | null }[];
+  clients: { slug: string; name: string; color: string | null }[];
+  projects: { key: string; name: string; clientSlug: string | null; color: string | null }[];
 };
 
 /** Choices for the client and project selects. */
@@ -537,11 +537,12 @@ export function getFilterOptions(actor: Actor): FilterOptions {
   const clients = listClients(actor);
   const slugById = new Map(clients.map((c) => [c.id, c.code ?? c.id]));
   return {
-    clients: clients.map((c) => ({ slug: c.code ?? c.id, name: c.name })),
+    clients: clients.map((c) => ({ slug: c.code ?? c.id, name: c.name, color: clientColorHex(c.color) ?? null })),
     projects: listProjects(true, actor).map((p) => ({
       key: projectKey(p),
       name: p.name,
       clientSlug: p.clientId ? (slugById.get(p.clientId) ?? null) : null,
+      color: clientColorHex(p.client?.color) ?? null,
     })),
   };
 }
@@ -684,11 +685,16 @@ export function getClientPalette(actor: Actor): { colors: { name: string; hex: s
   return { colors: CLIENT_COLORS.map((c) => ({ name: c.name, hex: c.hex })), suggested: suggestClientColor(actor) };
 }
 
-export type MergeTarget = { id: string; key: string; name: string };
+export type MergeTarget = { id: string; key: string; name: string; color: string | null };
 
 /** Every project (archived too) a project can be merged into. */
 export const getMergeTargets = (actor: Actor): MergeTarget[] =>
-  listProjects(true, actor).map((p) => ({ id: p.id, key: projectKey(p), name: p.name }));
+  listProjects(true, actor).map((p) => ({
+    id: p.id,
+    key: projectKey(p),
+    name: p.name,
+    color: clientColorHex(p.client?.color) ?? null,
+  }));
 
 export type SearchIndex = {
   clients: { slug: string; name: string; code: string | null; color: string | null }[];
