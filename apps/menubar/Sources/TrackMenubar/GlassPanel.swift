@@ -40,7 +40,9 @@ final class GlassPanel: NSPanel {
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     isOpaque = false
     backgroundColor = .clear
-    hasShadow = true
+    // No window shadow on glass: it is drawn from the window's alpha, so it shows as a dark outline around the rim.
+    // The older popover material has no rim of its own, so it keeps one.
+    if #available(macOS 26, *) { hasShadow = false } else { hasShadow = true }
     level = .popUpMenu
     isReleasedWhenClosed = false
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -107,6 +109,7 @@ final class GlassPanel: NSPanel {
     x = min(max(x, visible.minX + Self.screenMargin), visible.maxX - size.width - Self.screenMargin)
     let top = item.minY - Self.gap
     setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+    if hasShadow { invalidateShadow() }  // the shadow follows the content's shape; after a resize the old outline would linger
   }
 
   private func watchForOutsideClicks() {
