@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { type ActionResult, toResult } from "@/lib/action-result";
 import { errorText } from "@/lib/error-text";
+import { intlTag } from "@/lib/locales";
 import { type Translate, translatorFor } from "@/lib/messages";
 import { currentSession } from "@/lib/session";
 import { validationText } from "@/lib/validation";
@@ -25,6 +26,7 @@ export async function runAction<S extends z.ZodType, T>(
     zone: Zone,
     t: Translate,
     tr: (namespace: string) => Translate,
+    tag: string,
   ) => T | Promise<T>,
 ): Promise<ActionResult<T>> {
   const session = await currentSession();
@@ -37,7 +39,7 @@ export async function runAction<S extends z.ZodType, T>(
   const result = await toResult(
     schema,
     input,
-    (value) => fn(value, session.actor, session.zone, t, tr),
+    (value) => fn(value, session.actor, session.zone, t, tr, intlTag(session.locale)),
     (message) => validationText(tv, message),
     (e) => errorText(te, e),
   );

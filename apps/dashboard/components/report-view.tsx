@@ -205,7 +205,7 @@ export async function ReportView({
           }}
         />
       )}
-      <p className="text-muted-foreground text-xs">{t("footnote", { total: formatDuration(report.totalMs) })}</p>
+      <p className="text-muted-foreground text-xs">{t("footnote", { total: formatDuration(report.totalMs, tag) })}</p>
     </section>
   );
 }

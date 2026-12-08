@@ -117,8 +117,8 @@ function EntryDialog({
   const duration = useMemo(() => {
     const a = parseZonedInput(zone, start);
     const b = parseZonedInput(zone, end);
-    return a && b && b >= a ? formatDuration(b.getTime() - a.getTime()) : null;
-  }, [zone, start, end]);
+    return a && b && b >= a ? formatDuration(b.getTime() - a.getTime(), intlTag(locale)) : null;
+  }, [zone, start, end, locale]);
 
   // A form-level error (from the server) is about the last submit: drop it as soon as the user edits.
   useEffect(() => {

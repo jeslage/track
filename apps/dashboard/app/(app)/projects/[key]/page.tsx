@@ -82,7 +82,7 @@ export default async function Page({
       label: t("stats.totalTracked"),
       value: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} size="lg" />,
     },
-    { label: period.label, value: formatDuration(totalMs) },
+    { label: period.label, value: formatDuration(totalMs, tag) },
     {
       label: t("stats.lastTracked"),
       value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE, tag) : t("never"),
@@ -91,7 +91,7 @@ export default async function Page({
 
   return (
     <>
-      <PageCommands page={{ kind: "project", project: { ...p, tracked: formatDuration(p.totalMs) } }} />
+      <PageCommands page={{ kind: "project", project: { ...p, tracked: formatDuration(p.totalMs, tag) } }} />
       <PageHeader title={`${p.key} ${p.name}`} parents={[{ label: t("breadcrumb"), href: "/projects" }]} />
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -120,7 +120,7 @@ export default async function Page({
           <div className="flex flex-wrap items-center gap-2">
             {(p.canEdit || p.canDelete) && (
               <ProjectActions
-                project={{ ...p, tracked: formatDuration(p.totalMs) }}
+                project={{ ...p, tracked: formatDuration(p.totalMs, tag) }}
                 redirectAfter="/projects"
                 size="icon-lg"
               />

@@ -38,8 +38,8 @@ function projectOf(ref: string, actor: Actor, t: Translate) {
 }
 
 /** What was stopped, e.g. "Stopped MA-1 Site after 1h 5m" (or that it was too short to keep). */
-function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>, t: Translate) {
-  const length = formatDuration(durationMs(result.entry));
+function stoppedMessage(label: string, result: ReturnType<typeof finishEntry>, t: Translate, tag: string) {
+  const length = formatDuration(durationMs(result.entry), tag);
   return t(result.discarded ? "timer.discarded" : "timer.stopped", { label, length });
 }
 
@@ -52,16 +52,16 @@ export async function startTimer(input: StartTimerInput): Promise<ActionResult<D
 }
 
 export async function stopTimer(input: StopTimerInput): Promise<ActionResult<Done>> {
-  return runAction(stopTimerInput, input, (v, actor, zone, t) => {
+  return runAction(stopTimerInput, input, (v, actor, zone, t, _tr, tag) => {
     const running = runningEntry(actor);
     if (!running || running.id !== v.id) throw new TrackError(t("timer.notRunning"));
     const result = finishEntry(running.id, at(zone, v.at) ?? new Date(), actor);
-    return { message: stoppedMessage(projectLabel(running.project), result, t) };
+    return { message: stoppedMessage(projectLabel(running.project), result, t, tag) };
   });
 }
 
 export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult<Done>> {
-  return runAction(switchTimerInput, input, (v, actor, zone, t) => {
+  return runAction(switchTimerInput, input, (v, actor, zone, t, _tr, tag) => {
     const project = projectOf(v.project, actor, t);
     const running = runningEntry(actor);
     const { stopped } = switchEntry(
@@ -73,7 +73,7 @@ export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult
       },
       actor,
     );
-    const was = running && stopped ? stoppedMessage(projectLabel(running.project), stopped, t) : "";
+    const was = running && stopped ? stoppedMessage(projectLabel(running.project), stopped, t, tag) : "";
     const tracking = projectLabel(project);
     return {
       message: was ? t("timer.switched", { was, project: tracking }) : t("timer.tracking", { project: tracking }),

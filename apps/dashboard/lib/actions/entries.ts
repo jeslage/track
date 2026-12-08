@@ -42,7 +42,7 @@ function projectOf(ref: string, actor: Actor, t: Translate) {
 }
 
 export async function addEntryAction(input: AddEntryInput): Promise<ActionResult<Done>> {
-  return runAction(addEntryInput, input, (v, actor, zone, t) => {
+  return runAction(addEntryInput, input, (v, actor, zone, t, _tr, tag) => {
     const project = projectOf(v.project, actor, t);
     const entry = addEntry(
       {
@@ -54,7 +54,7 @@ export async function addEntryAction(input: AddEntryInput): Promise<ActionResult
       actor,
     );
     return {
-      message: t("entries.added", { duration: formatDuration(durationMs(entry)), project: projectLabel(project) }),
+      message: t("entries.added", { duration: formatDuration(durationMs(entry), tag), project: projectLabel(project) }),
     };
   });
 }
@@ -85,14 +85,14 @@ export async function editEntryAction(input: EditEntryInput): Promise<ActionResu
 }
 
 export async function deleteEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
-  return runAction(entryIdInput, input, (v, actor, _zone, t) => {
+  return runAction(entryIdInput, input, (v, actor, _zone, t, _tr, tag) => {
     const entry = getEntry(v.id, actor);
     if (!entry) throw new TrackError(t("entries.gone"));
     deleteEntry(entry.id, actor);
     return {
       message: t("entries.deleted", {
         project: projectLabel(entry.project),
-        duration: formatDuration(durationMs(entry)),
+        duration: formatDuration(durationMs(entry), tag),
       }),
     };
   });
@@ -100,8 +100,8 @@ export async function deleteEntryAction(input: EntryIdInput): Promise<ActionResu
 
 /** Undo for `deleteEntryAction`. */
 export async function restoreEntryAction(input: EntryIdInput): Promise<ActionResult<Done>> {
-  return runAction(entryIdInput, input, (v, actor, _zone, t) => {
+  return runAction(entryIdInput, input, (v, actor, _zone, t, _tr, tag) => {
     const entry = restoreEntry(v.id, actor);
-    return { message: t("entries.restored", { duration: formatDuration(durationMs(entry)) }) };
+    return { message: t("entries.restored", { duration: formatDuration(durationMs(entry), tag) }) };
   });
 }

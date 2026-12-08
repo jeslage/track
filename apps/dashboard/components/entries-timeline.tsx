@@ -52,7 +52,7 @@ export async function EntriesTimeline({
                   />
                 ))}
               </div>
-              <span className="text-muted-foreground text-sm tabular-nums">{formatDuration(group.totalMs)}</span>
+              <span className="text-muted-foreground text-sm tabular-nums">{formatDuration(group.totalMs, tag)}</span>
             </div>
           </header>
           <ol className="isolate ml-2 pt-8 pb-5">
@@ -80,7 +80,7 @@ export async function EntriesTimeline({
                       strokeLinecap="round"
                     />
                   </svg>
-                  {t("timeline.idle", { duration: formatDuration(item.ms) })}
+                  {t("timeline.idle", { duration: formatDuration(item.ms, tag) })}
                 </li>
               ) : (
                 <Row
@@ -94,6 +94,7 @@ export async function EntriesTimeline({
                   zone={zone}
                   editable={editable}
                   now={t("now")}
+                  tag={tag}
                 />
               );
             })}
@@ -112,6 +113,7 @@ function Row({
   zone,
   editable,
   now,
+  tag,
 }: {
   entry: TimerEntry;
   /** The entry right above follows without idle time: its start is this entry's end, so it draws that point. */
@@ -123,6 +125,8 @@ function Row({
   zone: Zone;
   editable: boolean;
   now: string;
+  /** `Intl` tag of the viewer's language, for the duration. */
+  tag: string;
 }): ReactNode {
   const color = e.clientColor ?? "var(--muted-foreground)";
   // points sit on the row's edges and straddle the rail (5px = half a dot); the ring cuts the line around them
@@ -155,7 +159,7 @@ function Row({
         {/* length and times in one quiet line, above the title */}
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs tabular-nums">
           {e.running ? <PingDot className="inline-flex" /> : <Clock aria-hidden className="size-3.5" />}
-          <span className="text-foreground font-medium">{formatDuration(e.durationMs)}</span>
+          <span className="text-foreground font-medium">{formatDuration(e.durationMs, tag)}</span>
           <span aria-hidden>·</span>
           <span>
             {formatClock(zone, e.startedAt)} – {e.endedAt ? formatClock(zone, e.endedAt) : now}

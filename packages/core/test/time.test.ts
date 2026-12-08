@@ -39,6 +39,17 @@ test("parseHours", () => {
   expect(parseHours("-2")).toBeUndefined();
 });
 
+test("formatDuration and formatHours follow a language tag", () => {
+  expect(formatDuration(90 * 60_000, "en-GB")).toBe("1h 30m");
+  expect(formatDuration(65 * 60_000, "en-GB")).toBe("1h 05m");
+  expect(formatDuration(65 * 60_000, "de")).toBe("1h 05min");
+  expect(formatDuration(5 * 60_000, "de")).toBe("5min");
+  expect(formatDuration(30_000, "de")).toBe("<1min");
+  expect(formatDuration(0, "de")).toBe("0min");
+  expect(formatHours(450, "de")).toBe("7h 30min");
+  expect(formatHours(0, "de")).toBe("0min");
+});
+
 test("formatHours", () => {
   expect(formatHours(450)).toBe("7h 30m");
   expect(formatHours(2400)).toBe("40h");

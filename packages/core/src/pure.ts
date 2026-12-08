@@ -11,20 +11,35 @@ export function parseDuration(input: string): number | undefined {
   return Math.round((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60_000);
 }
 
-/** 5_400_000 → "1h 30m"; zero → "0m"; under a minute → "<1m". */
-export function formatDuration(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  if (ms <= 0) return "0m";
-  if (minutes < 1) return "<1m";
-  const h = Math.floor(minutes / 60);
-  return h ? `${h}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
+/** `Intl` unit formatters for one language tag: hours, minutes and two-digit minutes (the "05" in "1h 05m"). */
+function unitFormats(tag: string) {
+  // Narrow in every language: compact, "1h 05m" in English, "1h 05min" in German.
+  const unit = (u: "hour" | "minute", minimumIntegerDigits = 1) =>
+    new Intl.NumberFormat(tag, { style: "unit", unit: u, unitDisplay: "narrow", minimumIntegerDigits });
+  return { h: unit("hour"), m: unit("minute"), mm: unit("minute", 2) };
 }
 
-/** Planned time for people: 2400 → "40h", 450 → "7h 30m", 6 → "6m". */
-export function formatHours(minutes: number): string {
+/**
+ * 5_400_000 → "1h 30m"; zero → "0m"; under a minute → "<1m". With an `Intl` language tag the units are the
+ * language's own ("de": "1h 30min"); without one the output is the fixed English form the CLI and mail use.
+ */
+export function formatDuration(ms: number, tag?: string): string {
+  const minutes = Math.floor(ms / 60_000);
+  const f = tag ? unitFormats(tag) : undefined;
+  if (ms <= 0) return f ? f.m.format(0) : "0m";
+  if (minutes < 1) return f ? `<${f.m.format(1)}` : "<1m";
+  const h = Math.floor(minutes / 60);
+  if (!f) return h ? `${h}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
+  return h ? `${f.h.format(h)} ${f.mm.format(minutes % 60)}` : f.m.format(minutes);
+}
+
+/** Planned time for people: 2400 → "40h", 450 → "7h 30m", 6 → "6m". Takes a language tag like `formatDuration`. */
+export function formatHours(minutes: number, tag?: string): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0m";
+  const f = tag ? unitFormats(tag) : undefined;
+  const parts = [h && (f ? f.h.format(h) : `${h}h`), m && (f ? f.m.format(m) : `${m}m`)].filter(Boolean);
+  return parts.join(" ") || (f ? f.m.format(0) : "0m");
 }
 
 /** A planned time, split the way people wrote it. `days` is null when no days were given ("7:30", "40"). */

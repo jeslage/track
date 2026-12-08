@@ -65,7 +65,7 @@ export async function EntriesTable({
     entry,
     date: formatDay(zone, entry.startedAt, DATE, tag),
     time: `${formatClock(zone, entry.startedAt)} – ${entry.endedAt ? formatClock(zone, entry.endedAt) : t("now")}`,
-    duration: formatDuration(entry.durationMs),
+    duration: formatDuration(entry.durationMs, tag),
   }));
 
   return (

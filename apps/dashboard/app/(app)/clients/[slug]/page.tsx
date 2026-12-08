@@ -147,7 +147,7 @@ export default async function Page({
           {p.running && <PingDot className="size-2" />}
         </Link>
       ),
-      period: formatDuration(periodMsByKey.get(p.key) ?? 0),
+      period: formatDuration(periodMsByKey.get(p.key) ?? 0, tag),
       progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
       last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE, tag) : t("never"),
       timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
@@ -156,8 +156,8 @@ export default async function Page({
   const tabHref = (t: string) => `${path}?${new URLSearchParams({ ...periodKeep, tab: t })}`;
 
   const stats = [
-    { label: t("stats.totalTracked"), value: formatDuration(totalMs) },
-    { label: period.label, value: formatDuration(periodMs) },
+    { label: t("stats.totalTracked"), value: formatDuration(totalMs, tag) },
+    { label: period.label, value: formatDuration(periodMs, tag) },
     { label: t("stats.projects"), value: String(c.projects.length) },
     {
       label: t("stats.lastTracked"),

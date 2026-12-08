@@ -1,6 +1,8 @@
 import { formatDuration, formatHours } from "@track/core";
+import { getLocale } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { usageLevel } from "@/lib/hours";
+import { intlTag } from "@/lib/locales";
 import { cn } from "@/lib/utils";
 
 const STYLE = {
@@ -11,7 +13,7 @@ const STYLE = {
 const VARIANT = { ok: "secondary", warn: "secondary", over: "destructive" } as const;
 
 /** Tracked time with the plan and its usage when there is one: "12h 30m / 40h  31%". */
-export function TrackedOfPlanned({
+export async function TrackedOfPlanned({
   trackedMs,
   plannedMinutes,
   share,
@@ -22,11 +24,12 @@ export function TrackedOfPlanned({
   share: number | null;
   size?: "default" | "lg";
 }) {
+  const tag = intlTag(await getLocale());
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span className="tabular-nums">
-        {formatDuration(trackedMs)}
-        {plannedMinutes ? <span className="text-muted-foreground"> / {formatHours(plannedMinutes)}</span> : null}
+        {formatDuration(trackedMs, tag)}
+        {plannedMinutes ? <span className="text-muted-foreground"> / {formatHours(plannedMinutes, tag)}</span> : null}
       </span>
       {plannedMinutes ? <BudgetUsage share={share} size={size} /> : null}
     </span>

@@ -8,6 +8,7 @@ import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
 import { getPeriodStats } from "@/lib/data";
+import { intlTag } from "@/lib/locales";
 import { resolvePeriod } from "@/lib/period";
 import { firstValues, periodParams } from "@/lib/schemas";
 import { requireSession } from "@/lib/session";
@@ -38,10 +39,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       ? t("cards.week")
       : t("cards.month");
   const emptyDescription = t(range === "week" ? "empty.week" : "empty.month");
+  const tag = intlTag(session.locale);
   const cards = [
-    ...(period.includesToday ? [{ label: t("cards.today"), value: formatDuration(stats.todayMs) }] : []),
-    { label: scope, value: formatDuration(stats.totalMs) },
-    { label: t("cards.avgPerTrackedDay"), value: daysTracked ? formatDuration(stats.totalMs / daysTracked) : "–" },
+    ...(period.includesToday ? [{ label: t("cards.today"), value: formatDuration(stats.todayMs, tag) }] : []),
+    { label: scope, value: formatDuration(stats.totalMs, tag) },
+    { label: t("cards.avgPerTrackedDay"), value: daysTracked ? formatDuration(stats.totalMs / daysTracked, tag) : "–" },
   ];
 
   return (
