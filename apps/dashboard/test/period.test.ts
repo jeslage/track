@@ -90,3 +90,12 @@ describe("resolvePeriod: language", () => {
     expect(auckland.days.map((d) => d.label)[0]).toBe("Mo");
   });
 });
+
+describe("parsePeriodPage: language", () => {
+  test("the detail pages' period follows the locale too", async () => {
+    const { parsePeriodPage } = await import("../lib/view-params");
+    const de = parsePeriodPage(Z, { range: "week", date: "2026-11-25" }, "de");
+    expect(de.period.days.map((d) => d.label)[0]).toBe("Mo");
+    expect(parsePeriodPage(Z, { range: "week", date: "2026-11-25" }).period.days.map((d) => d.label)[0]).toBe("Mon");
+  });
+});

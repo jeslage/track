@@ -58,10 +58,11 @@ export default async function Page({
 }) {
   const { actor, zone } = await requireSession();
   const t = await getTranslations("projects.detail");
-  const tag = intlTag(await getLocale());
+  const locale = await getLocale();
+  const tag = intlTag(locale);
   const { key } = await params;
   const sp = await searchParams;
-  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
+  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp, locale);
   const requested = parseProjectTab(sp);
   const decoded = decodeParam(key);
   if (decoded === null) notFound();

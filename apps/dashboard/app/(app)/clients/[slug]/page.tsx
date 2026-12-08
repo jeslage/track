@@ -77,7 +77,7 @@ export default async function Page({
   const tag = intlTag(locale);
   const { slug } = await params;
   const sp = await searchParams;
-  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
+  const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp, locale);
   const requested = parseClientTab(sp);
 
   const decoded = decodeParam(slug);

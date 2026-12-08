@@ -5,11 +5,11 @@ import { resolvePeriod } from "./period";
 import { clientTabParam, firstValues, month, pageParams, periodParams, projectTabParam } from "./schemas";
 
 /** `?range=&date=&page=` of a detail page. Bad values fall back to the current week and page 1. */
-export function parsePeriodPage(zone: Zone, searchParams: Record<string, string | string[]>) {
+export function parsePeriodPage(zone: Zone, searchParams: Record<string, string | string[]>, locale = "en") {
   const raw = firstValues(searchParams);
   const p = periodParams.safeParse(raw);
   const { range, date } = p.success ? p.data : { range: "week" as const, date: undefined };
-  const period = resolvePeriod(zone, range, date);
+  const period = resolvePeriod(zone, range, date, new Date(), locale);
   const page = pageParams.safeParse(raw);
   const sort = parseEntrySort(raw);
   return {
