@@ -4,7 +4,7 @@ import { formatDay } from "@track/core/pure";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -30,6 +30,7 @@ import { DayChart, ProjectChart } from "@/components/week-charts";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import { getCapabilities, getClientDetail, getClientTree, getReport, getRunningTimers } from "@/lib/data";
+import { intlTag } from "@/lib/locales";
 import { getClientTeamView } from "@/lib/members";
 import { decodeParam } from "@/lib/params";
 import { resolvePeriod } from "@/lib/period";
@@ -72,6 +73,8 @@ export default async function Page({
 }) {
   const { actor, zone, reportZone } = await requireSession();
   const t = await getTranslations("clients.detail");
+  const locale = await getLocale();
+  const tag = intlTag(locale);
   const { slug } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
@@ -96,7 +99,7 @@ export default async function Page({
   const reportMonth = parseReportMonth(reportZone, sp);
   const report =
     tab === "reports" && c.id ? getReport(actor, { client: reportClient, month: reportMonth }, reportZone) : undefined;
-  const reportPeriod = resolvePeriod(reportZone, "month", `${reportMonth}-01`);
+  const reportPeriod = resolvePeriod(reportZone, "month", `${reportMonth}-01`, new Date(), locale);
   const rawParams = firstValues(sp);
   const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
   const projectColumns: ColumnSpec[] = [
@@ -146,7 +149,7 @@ export default async function Page({
       ),
       period: formatDuration(periodMsByKey.get(p.key) ?? 0),
       progress: <TrackedOfPlanned trackedMs={p.totalMs} plannedMinutes={p.plannedMinutes} share={p.usedShare} />,
-      last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : t("never"),
+      last: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE, tag) : t("never"),
       timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
     },
   }));
@@ -158,7 +161,7 @@ export default async function Page({
     { label: t("stats.projects"), value: String(c.projects.length) },
     {
       label: t("stats.lastTracked"),
-      value: lastStartedAt ? formatDay(zone, lastStartedAt, DATE) : t("never"),
+      value: lastStartedAt ? formatDay(zone, lastStartedAt, DATE, tag) : t("never"),
     },
   ];
 

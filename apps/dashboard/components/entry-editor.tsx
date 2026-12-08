@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDays, dayKey, formatDuration, parseZonedInput, toZonedInput, type Zone } from "@track/core/pure";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
@@ -35,6 +35,7 @@ import { useZone } from "@/components/zone-context";
 import { addEntryAction, editEntryAction } from "@/lib/actions/entries";
 import type { TimerEntry, TrackableProject } from "@/lib/data";
 import { dayGap, dayToDate, splitInput, withDay, withTime } from "@/lib/day-picker";
+import { intlTag } from "@/lib/locales";
 import { addEntryInput, type EntryForm, entryForm } from "@/lib/schemas";
 
 type Target = { mode: "add"; project?: string } | { mode: "edit"; entry: TimerEntry };
@@ -98,6 +99,7 @@ function EntryDialog({
   onClose: () => void;
 }) {
   const t = useTranslations("entries.editor");
+  const locale = useLocale();
   const zone = useZone();
   const edit = target.mode === "edit";
   const running = edit && target.entry.running;
@@ -261,7 +263,7 @@ function EntryDialog({
               {multiDay && (
                 <p className="text-muted-foreground text-sm">
                   {t("endsOn", {
-                    date: dayToDate(splitInput(end)!.day).toLocaleDateString("en-GB", {
+                    date: dayToDate(splitInput(end)!.day).toLocaleDateString(intlTag(locale), {
                       weekday: "short",
                       day: "numeric",
                       month: "short",

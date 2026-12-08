@@ -2,6 +2,7 @@
 // browser Dates at noon (never read in any zone, so a DST day or the browser's zone can't shift them). What "today"
 // is comes from the person's display zone, passed in as a key.
 import { addMonths, isDayKey } from "@track/core/pure";
+import { intlTag } from "./locales";
 
 /** A day key as a Date at local noon, for the calendar widget only. */
 export function dayToDate(key: string): Date {
@@ -64,17 +65,19 @@ export const joinMonth = (year: number, month: number) => `${String(year).padSta
 export const shiftMonth = (value: string, n: number) => addMonths(`${value}-01`, n).slice(0, 7);
 
 /** "Mon 5 Mar 2026, 14:30" style label for a datetime value, "" when empty. Zone-free: the value is already wall time. */
-export function labelInput(value: string): string {
+export function labelInput(value: string, locale = "en"): string {
   const p = splitInput(value);
   if (!p) return "";
-  const day = dayToDate(p.day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const day = dayToDate(p.day).toLocaleDateString(intlTag(locale), { day: "numeric", month: "short", year: "numeric" });
   return `${day}, ${pad(p.hour)}:${pad(p.minute)}`;
 }
 
 /** "November 2026" for a `YYYY-MM` value. */
-export function labelMonth(value: string): string {
+export function labelMonth(value: string, locale = "en"): string {
   const p = splitMonth(value);
-  return p ? new Date(p[0], p[1] - 1, 1, 12).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "";
+  return p
+    ? new Date(p[0], p[1] - 1, 1, 12).toLocaleDateString(intlTag(locale), { month: "long", year: "numeric" })
+    : "";
 }
 
 /** `value` moved to another day, keeping its time of day. An empty or malformed value gets 00:00. */

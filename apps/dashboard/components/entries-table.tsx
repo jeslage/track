@@ -1,6 +1,6 @@
 import { formatDuration } from "@track/core";
 import { formatClock, formatDay, type Zone } from "@track/core/pure";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
@@ -8,6 +8,7 @@ import { EntriesDataTable } from "@/components/entries-data-table";
 import { readColumnVisibility } from "@/lib/column-visibility";
 import type { TimerEntry } from "@/lib/data";
 import { ENTRY_DEFAULT_SORT } from "@/lib/entry-sort";
+import { intlTag } from "@/lib/locales";
 import type { Sort } from "@/lib/sort";
 
 const DATE: Intl.DateTimeFormatOptions = {
@@ -50,6 +51,7 @@ export async function EntriesTable({
   toolbarEnd?: ReactNode;
 }) {
   const t = await getTranslations("entries");
+  const tag = intlTag(await getLocale());
   if (entries.length === 0) {
     return (
       <div className="space-y-4">
@@ -61,7 +63,7 @@ export async function EntriesTable({
 
   const rows = entries.map((entry) => ({
     entry,
-    date: formatDay(zone, entry.startedAt, DATE),
+    date: formatDay(zone, entry.startedAt, DATE, tag),
     time: `${formatClock(zone, entry.startedAt)} – ${entry.endedAt ? formatClock(zone, entry.endedAt) : t("now")}`,
     duration: formatDuration(entry.durationMs),
   }));

@@ -2,7 +2,7 @@
 
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useNowInput, useZone } from "@/components/zone-context";
+import { calendarLocale } from "@/lib/date-locale";
 import {
   clampInput,
   dateToDay,
@@ -49,6 +50,7 @@ export function DateTimePicker({
 }) {
   const t = useTranslations("entries.pickers");
   const zone = useZone();
+  const locale = useLocale();
   const now = useNowInput();
   const limit = max ?? now;
   const [open, setOpen] = useState(false);
@@ -83,11 +85,16 @@ export function DateTimePicker({
     >
       <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={pickerTrigger}>
         <CalendarBlankIcon />
-        {value ? labelInput(value) : <span className="text-muted-foreground">{placeholder ?? t("pickDateTime")}</span>}
+        {value ? (
+          labelInput(value, locale)
+        ) : (
+          <span className="text-muted-foreground">{placeholder ?? t("pickDateTime")}</span>
+        )}
       </PopoverTrigger>
 
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
+          locale={calendarLocale(locale)}
           mode="single"
           weekStartsOn={1}
           today={dayToDate(today)}

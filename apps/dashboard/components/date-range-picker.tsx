@@ -2,7 +2,7 @@
 
 import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { pickerTrigger } from "@/components/picker-trigger";
@@ -10,11 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useZone } from "@/components/zone-context";
+import { calendarLocale } from "@/lib/date-locale";
 import { dateToDay, dayToDate } from "@/lib/day-picker";
+import { intlTag } from "@/lib/locales";
 import { cn } from "@/lib/utils";
 
-const show = (s: string) =>
-  dayToDate(s).toLocaleDateString("en-GB", {
+const show = (s: string, locale: string) =>
+  dayToDate(s).toLocaleDateString(intlTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -36,6 +38,7 @@ export function DateRangePicker({
 }) {
   const t = useTranslations("entries.pickers");
   const zone = useZone();
+  const locale = useLocale();
   const today = dayToDate(dayKey(zone, new Date()));
   const [open, setOpen] = useState(false);
   const selected: DateRange | undefined = from
@@ -44,11 +47,11 @@ export function DateRangePicker({
 
   const label =
     from && to
-      ? `${show(from)} – ${show(to)}`
+      ? `${show(from, locale)} – ${show(to, locale)}`
       : from
-        ? t("from", { date: show(from) })
+        ? t("from", { date: show(from, locale) })
         : to
-          ? t("until", { date: show(to) })
+          ? t("until", { date: show(to, locale) })
           : null;
 
   return (
@@ -60,6 +63,7 @@ export function DateRangePicker({
 
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
+          locale={calendarLocale(locale)}
           mode="range"
           numberOfMonths={2}
           weekStartsOn={1}

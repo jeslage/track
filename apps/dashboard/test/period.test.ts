@@ -75,3 +75,18 @@ describe("resolvePeriod: zones", () => {
     expect(before.days.map((d) => (d.end.getTime() - d.start.getTime()) / 3_600_000)).toContain(23);
   });
 });
+
+describe("resolvePeriod: language", () => {
+  test("week day labels and the month name follow the locale, in the zone's days", () => {
+    const week = resolvePeriod(Z, "week", undefined, now, "de");
+    expect(week.days.map((d) => d.label)).toEqual(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+    expect(resolvePeriod(Z, "month", undefined, now, "de").label).toBe("November 2026");
+    expect(resolvePeriod(Z, "month", "2026-03-01", now, "de").label).toBe("März 2026");
+    expect(resolvePeriod(Z, "month", "2026-03-01", now, "en").label).toBe("March 2026");
+  });
+
+  test("the same instant gets the same weekday in another zone's week", () => {
+    const auckland = resolvePeriod("Pacific/Auckland", "week", "2026-11-25", now, "de");
+    expect(auckland.days.map((d) => d.label)[0]).toBe("Mo");
+  });
+});

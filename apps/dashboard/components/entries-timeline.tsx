@@ -2,13 +2,14 @@ import { Clock } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
 import { dayStart, formatClock, formatDay, type Zone } from "@track/core/pure";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { EntryActions } from "@/components/entry-actions";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectKey } from "@/components/project-key";
 import type { TimerEntry } from "@/lib/data";
+import { intlTag } from "@/lib/locales";
 import { colorShares, entryHeight, gapHeight, groupByDay } from "@/lib/timeline";
 
 const DAY: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
@@ -31,6 +32,7 @@ export async function EntriesTimeline({
   editable?: boolean;
 }) {
   const t = await getTranslations("entries");
+  const tag = intlTag(await getLocale());
   if (entries.length === 0)
     return <EmptyState title={t("table.emptyTitle")} description={empty ?? t("table.emptyDefault")} />;
 
@@ -39,7 +41,7 @@ export async function EntriesTimeline({
       {groupByDay(entries, zone).map((group) => (
         <section key={group.day} aria-label={group.day} className="max-w-5xl">
           <header className="bg-background/90 sticky top-0 z-10 flex items-baseline justify-between border-b py-2 backdrop-blur">
-            <h3 className="font-semibold">{formatDay(zone, dayStart(zone, group.day), DAY)}</h3>
+            <h3 className="font-semibold">{formatDay(zone, dayStart(zone, group.day), DAY, tag)}</h3>
             <div className="flex items-center gap-3">
               {/* how the day split across clients */}
               <div aria-hidden className="bg-muted flex h-1.5 w-24 overflow-hidden rounded-full">

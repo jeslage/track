@@ -80,6 +80,12 @@ test("month helpers", () => {
   expect(labelInput("")).toBe("");
 });
 
+test("labels follow the language", () => {
+  expect(labelMonth("2026-03", "de")).toBe("März 2026");
+  expect(labelInput("2026-11-30T09:05", "de")).toBe("30. Nov. 2026, 09:05");
+  expect(labelInput("2026-11-30T09:05", "en")).toBe("30 Nov 2026, 09:05");
+});
+
 test("withDay keeps the time, withTime keeps the day (zone-free)", () => {
   expect(withDay("2026-03-05T14:30", "2026-03-06")).toBe("2026-03-06T14:30");
   expect(withDay("", "2026-03-06")).toBe("2026-03-06T00:00");

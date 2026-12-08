@@ -1,5 +1,6 @@
-import { dayKey, dayStart, formatDay, weekdayIndex, type Zone } from "@track/core/pure";
+import { dayKey, dayStart, formatDay, type Zone } from "@track/core/pure";
 import { addDays, addMonths, type Bucket, formatDate, startOfDay, startOfMonth, startOfWeek } from "./buckets";
+import { intlTag } from "./locales";
 
 export type Range = "week" | "month";
 
@@ -19,10 +20,16 @@ export type Period = {
   includesToday: boolean;
 };
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 /** The week (Mon–Sun) or calendar month containing the day `anchor` (`YYYY-MM-DD`, default: today), in a zone. */
-export function resolvePeriod(zone: Zone, range: Range, anchor: string | undefined, now = new Date()): Period {
+export function resolvePeriod(
+  zone: Zone,
+  range: Range,
+  anchor: string | undefined,
+  now = new Date(),
+  locale = "en",
+): Period {
+  const tag = intlTag(locale);
+  const weekday = new Intl.DateTimeFormat(tag, { timeZone: zone, weekday: "short" });
   const at = anchor ? dayStart(zone, anchor) : now;
   const today = startOfDay(zone, now).getTime();
 
@@ -36,18 +43,18 @@ export function resolvePeriod(zone: Zone, range: Range, anchor: string | undefin
       start: d,
       end: addDays(zone, d, 1),
       key,
-      label: range === "week" ? WEEKDAYS[weekdayIndex(key)] : String(Number(key.slice(8))),
+      label: range === "week" ? weekday.format(d) : String(Number(key.slice(8))),
       today: d.getTime() === today,
     });
   }
 
   const includesToday = today >= from.getTime() && today < to.getTime();
   const last = addDays(zone, to, -1);
-  const short = (d: Date) => formatDay(zone, d, { year: undefined });
+  const short = (d: Date) => formatDay(zone, d, { year: undefined }, tag);
   const label =
     range === "week"
       ? `${short(from)} – ${short(last)} ${dayKey(zone, last).slice(0, 4)}`
-      : formatDay(zone, from, { day: undefined, month: "long", year: "numeric" });
+      : formatDay(zone, from, { day: undefined, month: "long", year: "numeric" }, tag);
 
   return {
     range,

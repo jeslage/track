@@ -5,7 +5,7 @@ import { CopyIcon, TrashIcon } from "@phosphor-icons/react";
 import { formatDay, type Role } from "@track/core/pure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -33,12 +33,13 @@ import {
   removeMemberAction,
   resendInvitationAction,
 } from "@/lib/actions/members";
+import { intlTag } from "@/lib/locales";
 import type { InvitationView, MemberView } from "@/lib/members";
 import { type InviteForm, inviteForm } from "@/lib/schemas";
 
 const INVITE_ROLES: readonly Role[] = ["member", "admin"];
 
-const when = (zone: string, iso: string) => formatDay(zone, iso);
+const when = (zone: string, iso: string, locale: string) => formatDay(zone, iso, {}, intlTag(locale));
 
 async function copy(text: string, labels: { copied: string; copyThis: string }) {
   try {
@@ -71,6 +72,7 @@ export function MembersPanel({
   mailOn: boolean;
 }) {
   const t = useTranslations("members");
+  const locale = useLocale();
   const tp = useTranslations("members.panel");
   const roleLabel = (r: Role) => t(`roles.${r}`);
   const roleItems = (roles: readonly Role[]) => roles.map((r) => ({ value: r, label: roleLabel(r) }));
@@ -175,7 +177,7 @@ export function MembersPanel({
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{i.email}</div>
                   <div className="text-muted-foreground text-sm">
-                    {tp("roleExpires", { role: roleLabel(i.role), date: when(zone, i.expiresAt) })}
+                    {tp("roleExpires", { role: roleLabel(i.role), date: when(zone, i.expiresAt, locale) })}
                   </div>
                 </div>
                 {mailOn && (

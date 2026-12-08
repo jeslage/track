@@ -2,18 +2,15 @@
 
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { dayKey } from "@track/core/pure";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useMemo, useState } from "react";
 import { pickerTrigger } from "@/components/picker-trigger";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useZone } from "@/components/zone-context";
 import { joinMonth, labelMonth, splitMonth } from "@/lib/day-picker";
+import { intlTag } from "@/lib/locales";
 import { cn } from "@/lib/utils";
-
-const MONTHS = Array.from({ length: 12 }, (_, i) =>
-  new Date(2000, i, 1, 12).toLocaleDateString("en-GB", { month: "short" }),
-);
 
 /** A month as `YYYY-MM`: a year stepper over a grid of the twelve months. */
 export function MonthPicker({
@@ -31,6 +28,14 @@ export function MonthPicker({
 }) {
   const t = useTranslations("entries.pickers");
   const zone = useZone();
+  const locale = useLocale();
+  const months = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, i) =>
+        new Date(2000, i, 1, 12).toLocaleDateString(intlTag(locale), { month: "short" }),
+      ),
+    [locale],
+  );
   const [open, setOpen] = useState(false);
   const selected = splitMonth(value);
   const thisMonth = splitMonth(dayKey(zone, new Date()).slice(0, 7))!;
@@ -47,7 +52,7 @@ export function MonthPicker({
     >
       <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-44")}>
         <CalendarBlankIcon />
-        {labelMonth(value) || <span className="text-muted-foreground">{t("pickMonth")}</span>}
+        {labelMonth(value, locale) || <span className="text-muted-foreground">{t("pickMonth")}</span>}
       </PopoverTrigger>
       <PopoverContent className="w-64 gap-3 p-3" align="start">
         <div className="flex items-center justify-between">
@@ -72,7 +77,7 @@ export function MonthPicker({
           </Button>
         </div>
         <div className="grid grid-cols-3 gap-1">
-          {MONTHS.map((name, i) => {
+          {months.map((name, i) => {
             const isSelected = selected?.[0] === year && selected[1] === i + 1;
             const isNow = thisMonth[0] === year && thisMonth[1] === i + 1;
             return (

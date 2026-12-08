@@ -2,7 +2,7 @@ import { formatDuration } from "@track/core";
 import { formatDay } from "@track/core/pure";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientBadge } from "@/components/client-badge";
 import { EntriesTable } from "@/components/entries-table";
@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DayChart } from "@/components/week-charts";
 import { accountsEnabled } from "@/lib/auth-mode";
 import { getCapabilities, getProjectDetail, getProjects, getRunningTimers } from "@/lib/data";
+import { intlTag } from "@/lib/locales";
 import { getProjectTeamView } from "@/lib/members";
 import { decodeParam } from "@/lib/params";
 import { requireSession } from "@/lib/session";
@@ -57,6 +58,7 @@ export default async function Page({
 }) {
   const { actor, zone } = await requireSession();
   const t = await getTranslations("projects.detail");
+  const tag = intlTag(await getLocale());
   const { key } = await params;
   const sp = await searchParams;
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, sp);
@@ -82,7 +84,7 @@ export default async function Page({
     { label: period.label, value: formatDuration(totalMs) },
     {
       label: t("stats.lastTracked"),
-      value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE) : t("never"),
+      value: p.lastStartedAt ? formatDay(zone, p.lastStartedAt, DATE, tag) : t("never"),
     },
   ];
 

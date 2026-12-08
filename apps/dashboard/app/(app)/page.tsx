@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // Bad params fall back to the current week instead of failing.
   const parsed = periodParams.safeParse(firstValues(await searchParams));
   const { range, date } = parsed.success ? parsed.data : { range: "week" as const, date: undefined };
-  const period = resolvePeriod(session.zone, range, date);
+  const period = resolvePeriod(session.zone, range, date, new Date(), session.locale);
   const stats = getPeriodStats(period, session.actor);
 
   const daysTracked = stats.days.filter((d) => d.ms > 0).length;

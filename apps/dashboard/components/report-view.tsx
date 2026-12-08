@@ -12,7 +12,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration, formatMoney, workdayHours } from "@track/core";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { ClientBadge } from "@/components/client-badge";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
@@ -24,11 +24,12 @@ import { readColumnVisibility } from "@/lib/column-visibility";
 import { hoursMinutes } from "@/lib/csv";
 import type { Report } from "@/lib/data";
 import { linkButton } from "@/lib/link-button";
+import { intlTag } from "@/lib/locales";
 import type { Period } from "@/lib/period";
 import { parseSort, type Sort, sortRows } from "@/lib/sort";
 
 /** A working day for the Days column ($TRACK_HOURS_PER_DAY, default 8). */
-const days = (ms: number) => (ms / (workdayHours() * 3_600_000)).toFixed(2);
+const days = (ms: number, fmt: (n: number) => string) => fmt(ms / (workdayHours() * 3_600_000));
 
 export const REPORT_DEFAULT_SORT: Sort = { id: "hours", dir: "desc" };
 const REPORT_SORT_IDS = ["project", "client", "entries", "hours", "days", "hm", "billable", "amount"];
@@ -59,6 +60,9 @@ export async function ReportView({
   filter?: ReactNode;
 }) {
   const t = await getTranslations("reports.view");
+  const tag = intlTag(await getLocale());
+  // Two decimals in the reader's own separators; the sort values stay plain numbers.
+  const fmt = new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format;
   const sorted = sortRows(
     report.projects,
     {
@@ -112,12 +116,12 @@ export async function ReportView({
         "–"
       ),
       entries: p.entries,
-      hours: (p.ms / 3_600_000).toFixed(2),
-      days: days(p.ms),
+      hours: fmt(p.ms / 3_600_000),
+      days: days(p.ms, fmt),
       hm: hoursMinutes(p.ms),
-      billable: p.rate ? (p.billableMs / 3_600_000).toFixed(2) : "–",
-      rate: p.rate ? `${formatMoney(p.rate.cents, p.rate.currency)}/h` : "–",
-      amount: p.amountCents !== null && p.rate ? formatMoney(p.amountCents, p.rate.currency) : "–",
+      billable: p.rate ? fmt(p.billableMs / 3_600_000) : "–",
+      rate: p.rate ? `${formatMoney(p.rate.cents, p.rate.currency, tag)}/h` : "–",
+      amount: p.amountCents !== null && p.rate ? formatMoney(p.amountCents, p.rate.currency, tag) : "–",
     },
   }));
 
@@ -186,16 +190,16 @@ export async function ReportView({
           footerCells={{
             project: <span className="font-semibold">{t("total")}</span>,
             entries: report.entries.length,
-            hours: <span className="font-semibold">{(report.totalMs / 3_600_000).toFixed(2)}</span>,
-            days: <span className="font-semibold">{days(report.totalMs)}</span>,
+            hours: <span className="font-semibold">{fmt(report.totalMs / 3_600_000)}</span>,
+            days: <span className="font-semibold">{days(report.totalMs, fmt)}</span>,
             hm: <span className="font-semibold">{hoursMinutes(report.totalMs)}</span>,
             billable: withMoney ? (
-              <span className="font-semibold">{(report.billableMs / 3_600_000).toFixed(2)}</span>
+              <span className="font-semibold">{fmt(report.billableMs / 3_600_000)}</span>
             ) : undefined,
             // One line per currency: a report of all clients can mix them.
             amount: withMoney ? (
               <span className="font-semibold">
-                {report.amounts.map((a) => formatMoney(a.cents, a.currency)).join(" + ") || "–"}
+                {report.amounts.map((a) => formatMoney(a.cents, a.currency, tag)).join(" + ") || "–"}
               </span>
             ) : undefined,
           }}

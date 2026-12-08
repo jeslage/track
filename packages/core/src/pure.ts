@@ -342,9 +342,14 @@ export function parseZonedInput(zone: Zone, input: string): Date | undefined {
   return zonedInstant(zone, y, mo, d, h, mi, s);
 }
 
-/** A date for people ("5 Mar 2026"), the day an instant falls on in a zone. */
-export function formatDay(zone: Zone, at: Date | number | string, options: Intl.DateTimeFormatOptions = {}): string {
-  return new Intl.DateTimeFormat("en-GB", {
+/** A date for people ("5 Mar 2026"), the day an instant falls on in a zone. `locale` is an Intl tag (default en-GB). */
+export function formatDay(
+  zone: Zone,
+  at: Date | number | string,
+  options: Intl.DateTimeFormatOptions = {},
+  locale = "en-GB",
+): string {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: zone,
     day: "numeric",
     month: "short",

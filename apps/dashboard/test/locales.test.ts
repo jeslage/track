@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isLocale, negotiateLocale, pickLocale } from "@/lib/locales";
+import { intlTag, isLocale, negotiateLocale, pickLocale } from "@/lib/locales";
 
 describe("locales", () => {
   test("negotiates by quality and base language", () => {
@@ -23,4 +23,9 @@ describe("locales", () => {
     expect(isLocale("")).toBe(false);
     expect(isLocale(undefined)).toBe(false);
   });
+});
+
+test("English dates keep their en-GB form, other languages use their own code", () => {
+  expect(intlTag("en")).toBe("en-GB");
+  expect(intlTag("de")).toBe("de");
 });

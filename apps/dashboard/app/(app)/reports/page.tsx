@@ -1,6 +1,6 @@
 import { dayKey } from "@track/core/pure";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ReportForm } from "@/components/report-form";
 import { parseReportSort, ReportView } from "@/components/report-view";
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const report = getReport(actor, query, reportZone);
   if (!report) errors.push(t("unknownClient", { client: query.client }));
 
-  const period = resolvePeriod(reportZone, "month", `${query.month}-01`);
+  const period = resolvePeriod(reportZone, "month", `${query.month}-01`, new Date(), await getLocale());
   const link = (month: string) => `/reports?${new URLSearchParams({ client: query.client, month })}`;
   const exportHref = `/reports/export?${new URLSearchParams(query)}`;
 

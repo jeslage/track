@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { accountsEnabled, authMode } from "@/lib/auth-mode";
 import { describeUserAgent } from "@/lib/devices";
+import { intlTag } from "@/lib/locales";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A moment on the viewer's clock, e.g. "27 Nov 2026, 16:41". */
 const when = (locale: string, zone: string, d: Date) =>
-  new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+  new Intl.DateTimeFormat(intlTag(locale), {
     timeZone: zone,
     dateStyle: "medium",
     timeStyle: "short",

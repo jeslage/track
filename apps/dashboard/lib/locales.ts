@@ -15,6 +15,9 @@ export function isLocale(code: unknown): code is string {
   return typeof code === "string" && LOCALES.some((l) => l.code === code);
 }
 
+/** The `Intl` tag for a language: English dates keep their day-first en-GB form, the rest use the code itself. */
+export const intlTag = (code: string): string => (code === "en" ? "en-GB" : code);
+
 /** A known code, or the default. */
 export function resolveLocale(code: unknown): string {
   return isLocale(code) ? code : DEFAULT_LOCALE;
