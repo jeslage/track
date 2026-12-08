@@ -1,0 +1,78 @@
+/* German. The key is the English text, so a missing entry shows English. Keep the placeholders (%@, %lld) of the key. */
+
+/* Popover */
+"track not found" = "track nicht gefunden";
+"Install it with `bun run install-bin`, or set TRACK_BIN, then reopen this menu." = "Installiere es mit `bun run install-bin` oder setze TRACK_BIN und öffne dieses Menü dann erneut.";
+"Today %@" = "Heute %@";
+"Not tracking" = "Keine Erfassung läuft";
+"Pick a project to start" = "Wähle ein Projekt zum Starten";
+"Search projects (key, name or client)" = "Projekte suchen (Kürzel, Name oder Kunde)";
+"Clear search" = "Suche löschen";
+"Stop" = "Stopp";
+"Stop timer" = "Timer stoppen";
+"You were away for %@" = "Du warst %@ weg";
+"No activity since %@, and the timer kept running." = "Keine Aktivität seit %@, der Timer lief weiter.";
+"Keep" = "Behalten";
+"Stop at %@" = "Um %@ stoppen";
+"Remove %@" = "%@ entfernen";
+"Running for a long time. Forgot to stop?" = "Läuft schon sehr lange. Stoppen vergessen?";
+"When did you stop? e.g. 17:30 (empty = now)" = "Wann hast du aufgehört? z. B. 17:30 (leer = jetzt)";
+"Cancel" = "Abbrechen";
+"Start" = "Starten";
+"Switch to" = "Wechseln zu";
+"No projects yet. Create one with `track project add`." = "Noch keine Projekte. Lege eins mit `track project add` an.";
+"No other projects." = "Keine weiteren Projekte.";
+"No project matches “%@”." = "Kein Projekt passt zu „%@“.";
+"Profile %@" = "Profil %@";
+"Open dashboard" = "Dashboard öffnen";
+"Settings…" = "Einstellungen …";
+"Quit" = "Beenden";
+
+/* Times */
+"0m" = "0 Min.";
+"<1m" = "<1 Min.";
+"%lldm" = "%lld Min.";
+"%lldh %02lldm" = "%lld Std. %02lld Min.";
+"just now" = "gerade eben";
+"%lldm ago" = "vor %lld Min.";
+"%lldh ago" = "vor %lld Std.";
+"%lldd ago" = "vor %lld T.";
+
+/* Sync */
+"Your login was revoked. Run `track login` in a terminal." = "Deine Anmeldung wurde widerrufen. Führe `track login` in einem Terminal aus.";
+"1 change waiting to sync" = "1 Änderung wartet auf die Synchronisierung";
+"%lld changes waiting to sync" = "%lld Änderungen warten auf die Synchronisierung";
+"Synced %@" = "Synchronisiert %@";
+"Synced" = "Synchronisiert";
+
+/* Notifications */
+"%@ %@ is still running" = "%@ %@ läuft noch";
+"Running for %@. Stop it and say when work really ended." = "Läuft seit %@. Stoppe den Timer und gib an, wann die Arbeit wirklich endete.";
+"Stop now" = "Jetzt stoppen";
+"Stop at…" = "Stoppen um …";
+"When did you stop? e.g. 17:30" = "Wann hast du aufgehört? z. B. 17:30";
+"Track isn't running." = "Es läuft kein Timer.";
+"The timer" = "Der Timer";
+"%@ stopped." = "%@ gestoppt.";
+"%@ stopped at %@." = "%@ um %@ gestoppt.";
+
+/* Messages */
+"Removed %@ of idle time." = "%@ Leerlaufzeit entfernt.";
+"%@ was too short to keep, discarded." = "%@ war zu kurz zum Behalten und wurde verworfen.";
+
+/* CLI errors */
+"track not found. Install it with `bun run install-bin` or set TRACK_BIN." = "track nicht gefunden. Installiere es mit `bun run install-bin` oder setze TRACK_BIN.";
+"Unexpected output from track: %@" = "Unerwartete Ausgabe von track: %@";
+"track did not answer in time." = "track hat nicht rechtzeitig geantwortet.";
+
+/* Settings window */
+"Track Settings" = "Track-Einstellungen";
+"General" = "Allgemein";
+"Launch Track at login" = "Track beim Anmelden starten";
+"Only available when Track runs as an app (Track.app)." = "Nur verfügbar, wenn Track als App (Track.app) läuft.";
+"macOS needs your approval: allow Track in System Settings > General > Login Items." = "macOS braucht deine Zustimmung: Erlaube Track unter Systemeinstellungen > Allgemein > Anmeldeobjekte.";
+"Shortcut" = "Tastenkürzel";
+"Open Track from anywhere" = "Track von überall öffnen";
+"In use by another app" = "Von einer anderen App belegt";
+"Pick a project in the list" = "Projekt in der Liste wählen";
+"Version" = "Version";

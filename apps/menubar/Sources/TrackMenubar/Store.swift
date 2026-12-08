@@ -14,6 +14,12 @@ final class Store {
   var syncState: SyncState { snapshot.syncState }
   /// The CLI profile in use, when it isn't the default.
   var profile: String? { snapshot.profile }
+  /// The question after a long break, until it is answered or the timer it is about ends.
+  var idlePrompt: IdlePrompt? {
+    guard let prompt = pendingIdle, prompt.timerStartedAt == snapshot.running?.startedAt else { return nil }
+    return prompt
+  }
+  private var pendingIdle: IdlePrompt?
   /// A failure from the CLI or a note such as "too short, discarded"; cleared by the next successful action.
   private(set) var message: Message?
 
@@ -68,13 +74,41 @@ final class Store {
     watcher = next
   }
 
-  func startTimer(project: String, description: String) async {
+  func startTimer(project: String) async {
     let switching = snapshot.running != nil
     await act { client in
       switching
-        ? try await client.switchTo(project: project, description: description)
-        : try await client.start(project: project, description: description)
+        ? try await client.switchTo(project: project)
+        : try await client.start(project: project)
     }
+  }
+
+  func askAboutIdle(_ prompt: IdlePrompt) { pendingIdle = prompt; onUpdate?() }
+
+  func keepIdleTime() { pendingIdle = nil; onUpdate?() }
+
+  /// Ends the timer where the break began.
+  func stopAtIdleStart(_ prompt: IdlePrompt) async {
+    pendingIdle = nil
+    await act { client in try await client.stop(at: Self.iso(prompt.awaySince)) }
+  }
+
+  /// Cuts the break out: the timer ends where it began and the same project starts again now.
+  func discardIdleTime(_ prompt: IdlePrompt) async {
+    guard let running = snapshot.running else { return }
+    pendingIdle = nil
+    await act { client in
+      _ = try await client.stop(at: Self.iso(prompt.awaySince))
+      return try await client.start(project: running.key, description: running.description)
+    }
+    if message == nil { message = Message(text: tr("Removed %@ of idle time.", Format.long(ms: Int(prompt.duration * 1000))), isError: false) }
+  }
+
+  /// The CLI reads an ISO time exactly, unlike "HH:mm", which means a time on the day the timer started.
+  private static func iso(_ date: Date) -> String {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter.string(from: date)
   }
 
   /// `at` is what the person typed ("17:30", empty = now); the CLI validates it.
@@ -94,7 +128,7 @@ final class Store {
       let fresh = result.snapshot
       snapshot = StatusSnapshot(running: fresh.running, todayMs: fresh.todayMs, sync: fresh.sync, profile: snapshot.profile)
       message = result.stopped.flatMap { stopped in
-        stopped.discarded ? Message(text: "\(stopped.key) was too short to keep, discarded.", isError: false) : nil
+        stopped.discarded ? Message(text: tr("%@ was too short to keep, discarded.", stopped.key), isError: false) : nil
       }
       projects = (try? await client.projects().filter { !$0.archived }) ?? projects
     } catch {

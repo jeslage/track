@@ -7,8 +7,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let store = Store()
   let form = MenuForm()
   private(set) var statusItem: NSStatusItem!
-  private(set) var popover = NSPopover()
+  private(set) var panel: GlassPanel!
   private var tick: Timer?
+  private let reminders = Reminders()
+  private(set) var hotkey: Hotkey?
+  private var idle: IdleWatcher?
+  private var settingsWindow: NSWindow?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -20,17 +24,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)  // no jitter while counting
     }
 
-    let content = NSHostingController(rootView: MenuView(store: store, form: form))
-    content.sizingOptions = [.preferredContentSize]
-    popover.contentViewController = content
-    popover.behavior = .transient  // closes when you click elsewhere
+    panel = GlassPanel(content: MenuView(store: store, form: form))
 
-    store.onUpdate = { [weak self] in self?.updateLabel() }
+    reminders.onOpen = { [weak self] in
+      guard let self, !self.panel.isVisible else { return }
+      self.togglePopover()
+    }
+    reminders.onStop = { [weak self] at in
+      guard let self else { return tr("Track isn't running.") }
+      let name = self.store.snapshot.running.map { "\($0.key) \($0.project)" } ?? tr("The timer")
+      await self.store.stopTimer(at: at)
+      if let message = self.store.message, message.isError { return message.text }
+      return at.isEmpty ? tr("%@ stopped.", name) : tr("%@ stopped at %@.", name, at)
+    }
+    // After a long break with a timer running, the popover opens by itself (without taking focus) and asks.
+    idle = IdleWatcher(running: { [weak self] in self?.store.snapshot.running }) { [weak self] prompt in
+      guard let self else { return }
+      self.store.askAboutIdle(prompt)
+      self.showPopover(activate: false)
+    }
+    idle?.start()
+    store.onUpdate = { [weak self] in
+      self?.updateLabel()
+      self?.reminders.check(self?.store.snapshot.running)
+    }
     // The label counts seconds; ticking is local (no process is spawned for it).
     tick = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.updateLabel() }
     }
     updateLabel()
+    form.openSettings = { [weak self] in self?.showSettings() }
+    hotkey = Hotkey { [weak self] in self?.togglePopover() }
+    hotkey?.register()
+    form.hotkeyLabel = hotkey?.registered == true ? Hotkey.label : nil
     store.start()
     SelfTest.runIfRequested(self)
   }
@@ -58,12 +84,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @objc func togglePopover() {
-    if popover.isShown {
-      popover.performClose(nil)
-    } else if let button = statusItem.button {
-      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-      NSApp.activate(ignoringOtherApps: true)  // so the text fields can take focus
-      Task { await store.refresh() }
+    if panel.isVisible {
+      panel.close()
+    } else {
+      showPopover(activate: true)
     }
+  }
+
+  /// `activate: false` shows it without taking the keyboard focus from the app you are working in.
+  func showPopover(activate: Bool) {
+    guard !panel.isVisible, let button = statusItem.button else { return }
+    form.search = ""
+    form.focusTick += 1
+    panel.show(below: button, activate: activate)
+    Task { await store.refresh() }
+  }
+
+  /// The settings window, created on first use. The app has no dock icon, so it has to be activated to come forward.
+  func showSettings() {
+    panel.close()
+    if settingsWindow == nil {
+      let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(login: form.login, hotkeyLabel: form.hotkeyLabel)))
+      window.title = tr("Track Settings")
+      window.styleMask = [.titled, .closable]
+      window.isReleasedWhenClosed = false
+      window.center()
+      settingsWindow = window
+    }
+    settingsWindow?.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
   }
 }

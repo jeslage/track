@@ -48,3 +48,29 @@ export function groupByDay<E extends TimelineEntry>(entries: E[], zone: Zone, mi
   }
   return [...groups.values()];
 }
+
+export type ColorShare = { color: string | null; ms: number };
+
+/** A day's time per client color, biggest first, for the day header's split bar. Zero-length time is left out. */
+export function colorShares(entries: { clientColor: string | null; durationMs: number }[]): ColorShare[] {
+  const by = new Map<string | null, number>();
+  for (const e of entries) by.set(e.clientColor, (by.get(e.clientColor) ?? 0) + e.durationMs);
+  return [...by]
+    .filter(([, ms]) => ms > 0)
+    .map(([color, ms]) => ({ color, ms }))
+    .sort((a, b) => b.ms - a.ms);
+}
+
+/** Pixels per hour on the rail, and the bounds that keep short entries readable and a forgotten timer from taking over. */
+const PX_PER_HOUR = 28;
+const ENTRY_PX = { min: 64, max: 240 };
+const GAP_PX = { min: 28, max: 56 };
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** Height of an entry's segment on the rail: proportional to its duration, within bounds. */
+export const entryHeight = (ms: number) =>
+  Math.round(clamp((ms / 3_600_000) * PX_PER_HOUR, ENTRY_PX.min, ENTRY_PX.max));
+
+/** Height of an idle gap on the rail: proportional too, but capped so the day stays compact. */
+export const gapHeight = (ms: number) => Math.round(clamp((ms / 3_600_000) * PX_PER_HOUR, GAP_PX.min, GAP_PX.max));

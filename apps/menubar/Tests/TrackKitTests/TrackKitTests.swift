@@ -195,3 +195,166 @@ let statusSynced = """
   #expect(Format.ago(since: t, now: t.addingTimeInterval(2 * 86_400)) == "2d ago")
   #expect(Format.ago(since: t, now: t.addingTimeInterval(-60)) == "just now")  // a clock a bit off never says "-1m ago"
 }
+
+private func timer(startedAt: Date, forgotten: Bool) -> RunningTimer {
+  RunningTimer(key: "MA-1", project: "Feedback", description: nil, startedAt: startedAt, elapsedMs: 0, forgotten: forgotten, client: nil)
+}
+
+@Test func remindsOncePerForgottenTimer() {
+  var reminder = ForgottenReminder()
+  let first = Date(timeIntervalSince1970: 1_000)
+  let second = Date(timeIntervalSince1970: 2_000)
+  let results = [
+    reminder.shouldRemind(for: nil),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: false)),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: true)),
+    reminder.shouldRemind(for: timer(startedAt: first, forgotten: true)),
+    // a different timer that is forgotten too is a new reminder
+    reminder.shouldRemind(for: timer(startedAt: second, forgotten: true)),
+  ]
+  #expect(results == [false, false, true, false, true])
+  // a restored state (app relaunch) doesn't repeat it
+  var restored = ForgottenReminder(lastNotified: reminder.lastNotified)
+  let again = restored.shouldRemind(for: timer(startedAt: second, forgotten: true))
+  #expect(!again)
+}
+
+@Test func reminderTextNamesTheTimer() {
+  let start = Date(timeIntervalSince1970: 0)
+  let running = timer(startedAt: start, forgotten: true)
+  #expect(ForgottenReminder.title(for: running) == "MA-1 Feedback is still running")
+  #expect(ForgottenReminder.body(for: running, now: Date(timeIntervalSince1970: 12 * 3600 + 300)).contains("12h 05m"))
+}
+
+private func project(_ key: String, _ name: String, client: String? = nil) -> ProjectInfo {
+  ProjectInfo(key: key, name: name, client: client.map { ClientInfo(name: $0, color: nil) }, archived: false)
+}
+
+private let searchable = [
+  project("MA-1", "Feedback", client: "MA for animals"),
+  project("MA-12", "Café redesign", client: "MA for animals"),
+  project("INT-3", "Admin"),
+  project("ACME-2", "Maintenance", client: "Acme"),
+]
+
+private func keys(_ query: String) -> [String] { ProjectSearch.filter(searchable, query: query).map(\.key) }
+
+@Test func searchMatchesTheShortcode() {
+  #expect(keys("ma-1") == ["MA-1", "MA-12"])  // exact key first, then the longer one
+  #expect(keys("ma1") == ["MA-1", "MA-12"])  // the dash is optional
+  #expect(keys("ma12") == ["MA-12"])
+  #expect(keys("12") == ["MA-12"])  // a bare number matches the key's number
+  #expect(keys("INT") == ["INT-3", "ACME-2"])  // the key first, then "Maintenance" which merely contains it
+}
+
+@Test func searchMatchesNameAndClientIgnoringCaseAndAccents() {
+  #expect(keys("CAFE") == ["MA-12"])
+  #expect(keys("animals") == ["MA-1", "MA-12"])
+  #expect(keys("feed ma") == ["MA-1"])  // every word has to match
+  #expect(keys("nothing").isEmpty)
+}
+
+@Test func searchRanksKeyPrefixBeforeNameMatches() {
+  // "ma": the keys MA-1 and MA-12 start with it, "Maintenance" starts with it, ACME-2 only contains it in the client
+  #expect(keys("ma") == ["MA-1", "MA-12", "ACME-2"])
+  #expect(keys("  ") == searchable.map(\.key))  // blank query: unchanged
+}
+
+// Idle detection ----------------------------------------------------------------------------------------------
+
+private let t0 = Date(timeIntervalSince1970: 1_000_000)
+private func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
+
+@Test func idleThresholdComesFromTheEnvironment() {
+  #expect(IdleMonitor.threshold(environment: [:]) == 600)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "5"]) == 300)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "0"]) == 0)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "soon"]) == 600)
+  #expect(IdleMonitor.threshold(environment: ["TRACK_IDLE_MINUTES": "-3"]) == 600)
+}
+
+@Test func asksAboutALongBreakOnceTheyAreBack() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // working, then no input from minute 0 on
+  let polls = [
+    monitor.observe(now: at(0), idleSeconds: 2, running: running),
+    monitor.observe(now: at(11), idleSeconds: 11 * 60, running: running),  // away since minute 0
+    monitor.observe(now: at(25), idleSeconds: 25 * 60, running: running),
+  ]
+  #expect(polls.allSatisfy { $0 == nil })
+  // back at minute 30, a second after the first input
+  let prompt = monitor.observe(now: at(30), idleSeconds: 1, running: running)
+  #expect(prompt?.awaySince == at(0).addingTimeInterval(0))
+  #expect(prompt?.returnedAt == at(30).addingTimeInterval(-1))
+  #expect(prompt?.timerStartedAt == running.startedAt)
+  // asked once only
+  #expect(monitor.observe(now: at(31), idleSeconds: 1, running: running) == nil)
+}
+
+@Test func shortBreaksAndOtherTimersAreLeftAlone() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // 5 minutes without input never reaches the threshold
+  #expect(monitor.observe(now: at(5), idleSeconds: 300, running: running) == nil)
+  #expect(monitor.observe(now: at(6), idleSeconds: 1, running: running) == nil)
+  // away while no timer runs, then one is started: nothing to ask
+  #expect(monitor.observe(now: at(20), idleSeconds: 1200, running: nil) == nil)
+  #expect(monitor.observe(now: at(21), idleSeconds: 1, running: running) == nil)
+  // a timer that started during the break (CLI, another device) has no idle time in it
+  #expect(monitor.observe(now: at(50), idleSeconds: 1200, running: running) == nil)
+  #expect(monitor.observe(now: at(60), idleSeconds: 1, running: timer(startedAt: at(55), forgotten: false)) == nil)
+}
+
+@Test func aForgottenTimerAsksItsOwnQuestionAndIdleDetectionCanBeOff() {
+  var monitor = IdleMonitor(threshold: 600)
+  let forgotten = timer(startedAt: at(-900), forgotten: true)
+  #expect(monitor.observe(now: at(20), idleSeconds: 1200, running: forgotten) == nil)
+  #expect(monitor.observe(now: at(21), idleSeconds: 1, running: forgotten) == nil)
+
+  var off = IdleMonitor(threshold: 0)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  #expect(off.observe(now: at(20), idleSeconds: 1200, running: running) == nil)
+  #expect(off.observe(now: at(21), idleSeconds: 1, running: running) == nil)
+}
+
+@Test func sleepCountsAsABreakFromTheLastInput() {
+  var monitor = IdleMonitor(threshold: 600)
+  let running = timer(startedAt: at(-60), forgotten: false)
+  // typing until minute 0, lid closed at minute 1; the poll timer doesn't run while asleep
+  monitor.noteSleep(now: at(1), idleSeconds: 60)
+  // awake again at minute 90, input resets the counter
+  let prompt = monitor.observe(now: at(90), idleSeconds: 3, running: running)
+  #expect(prompt?.awaySince == at(0))
+  #expect((prompt?.duration ?? 0) > 80 * 60)
+  // a short nap isn't asked about
+  var nap = IdleMonitor(threshold: 600)
+  nap.noteSleep(now: at(1), idleSeconds: 0)
+  #expect(nap.observe(now: at(4), idleSeconds: 2, running: running) == nil)
+}
+
+// Translations (Resources/<lang>.lproj/Localizable.strings): the English text is the key, so a value must keep its
+// placeholders, and a missing language never breaks a string.
+private func placeholders(_ text: String) -> [String] {
+  let pattern = try! NSRegularExpression(pattern: "%(?:\\d+\\$)?0?\\d*(?:@|lld|d)")
+  let range = NSRange(text.startIndex..., in: text)
+  return pattern.matches(in: text, range: range).map { String(text[Range($0.range, in: text)!]) }.sorted()
+}
+
+@Test func germanStringsKeepTheirPlaceholders() throws {
+  let url = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("Resources/de.lproj/Localizable.strings")
+  let table = try #require(NSDictionary(contentsOf: url) as? [String: String])
+  #expect(table.count > 40)
+  for (key, value) in table {
+    #expect(!value.isEmpty, "empty translation for \(key)")
+    #expect(placeholders(key) == placeholders(value), "placeholders differ in \(key)")
+  }
+}
+
+@Test func untranslatedStringsReadAsEnglish() {
+  // Under `swift test` the main bundle has no tables, which is the same as a language without a file.
+  #expect(tr("Synced %@", "5m ago") == "Synced 5m ago")
+  #expect(tr("%lldh %02lldm", 1, 5) == "1h 05m")
+}

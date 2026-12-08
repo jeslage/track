@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <p className="text-destructive text-sm">Ignored unknown {history.unknown.join(" and ")}.</p>
           )}
 
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div className="flex max-w-5xl flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <FilterForm path="/entries" defaults={filters} options={getFilterOptions(actor)} />
             {getCapabilities(actor).canTrack && <AddEntryButton />}
           </div>
