@@ -1,11 +1,13 @@
 "use server";
 
-import { setOrganizationZone, setUserTheme, setUserZone } from "@track/auth";
+import { setOrganizationZone, setUserLocale, setUserTheme, setUserZone } from "@track/auth";
 import { deleteMeta, setMeta, TrackError, ZONE_META_KEY } from "@track/core";
 import { cookies } from "next/headers";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
-import { type ThemeInput, themeInput, type ZoneInput, zoneInput } from "@/lib/schemas";
+import { LOCALE_COOKIE, LOCALE_META_KEY } from "@/lib/locale-cookie";
+import { LOCALES } from "@/lib/locales";
+import { type LocaleInput, localeInput, type ThemeInput, themeInput, type ZoneInput, zoneInput } from "@/lib/schemas";
 import { THEME_COOKIE, THEME_META_KEY } from "@/lib/theme-cookie";
 import { DEFAULT_THEME, themeById } from "@/lib/themes";
 
@@ -49,6 +51,26 @@ export async function setThemeAction(input: ThemeInput): Promise<ActionResult<Do
   });
   if (result.ok) {
     (await cookies()).set(THEME_COOKIE, input.theme, { path: "/", maxAge: 31536000, sameSite: "lax" });
+  }
+  return result;
+}
+
+/**
+ * The language this person sees. With accounts it is theirs (empty = automatic, the browser's); without, the
+ * machine's (`meta`). The cookie keeps pages with no signed-in account in step.
+ */
+export async function setLocaleAction(input: LocaleInput): Promise<ActionResult<Done>> {
+  const result = await runAction(localeInput, input, (v, actor) => {
+    if (actor.userId) setUserLocale(actor.userId, v.locale || null);
+    else if (v.locale) setMeta(LOCALE_META_KEY, v.locale);
+    else deleteMeta(LOCALE_META_KEY);
+    const name = LOCALES.find((l) => l.code === v.locale)?.name;
+    return { message: name ? `Language: ${name}` : "Language follows your browser" };
+  });
+  if (result.ok) {
+    const jar = await cookies();
+    if (input.locale) jar.set(LOCALE_COOKIE, input.locale, { path: "/", maxAge: 31536000, sameSite: "lax" });
+    else jar.delete(LOCALE_COOKIE);
   }
   return result;
 }

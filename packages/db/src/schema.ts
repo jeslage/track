@@ -175,6 +175,8 @@ export const user = sqliteTable("user", {
   timezone: text("timezone"),
   /** The dashboard color theme this person chose (an id from the dashboard's list); null is the default. Ours. */
   theme: text("theme"),
+  /** The dashboard language this person chose (a code from the dashboard's list); null follows their browser. Ours. */
+  locale: text("locale"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" })
     .$onUpdate(() => new Date())

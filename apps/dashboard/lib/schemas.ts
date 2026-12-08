@@ -11,6 +11,7 @@ import {
   propertiesError,
 } from "@track/core/pure";
 import { z } from "zod";
+import { isLocale } from "@/lib/locales";
 import { isTheme } from "@/lib/themes";
 
 // Shared by the forms (client) and the pages / route handlers (server).
@@ -329,6 +330,12 @@ export const themeInput = z.object({
   theme: z.string().refine(isTheme, "Choose a theme from the list"),
 });
 export type ThemeInput = z.infer<typeof themeInput>;
+
+// Language (Settings > Preferences). Empty = automatic (the browser's).
+export const localeInput = z.object({
+  locale: z.string().refine((v) => v === "" || isLocale(v), "Choose a language from the list"),
+});
+export type LocaleInput = z.infer<typeof localeInput>;
 
 // Forgot and reset password (mail).
 

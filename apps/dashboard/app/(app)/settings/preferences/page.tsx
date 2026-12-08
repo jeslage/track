@@ -1,17 +1,23 @@
-import { organizationZone, userZone } from "@track/auth";
+import { organizationZone, userLocale, userZone } from "@track/auth";
 import { can, getMeta, ZONE_META_KEY } from "@track/core";
 import { isZone } from "@track/core/pure";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { LocaleForm } from "@/components/locale-form";
 import { ThemeForm } from "@/components/theme-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ZoneForm } from "@/components/zone-form";
 import { accountsEnabled } from "@/lib/auth-mode";
+import { LOCALE_META_KEY } from "@/lib/locale-cookie";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = { title: "Preferences" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("settings.tabs");
+  return { title: t("preferences") };
+}
 
 /** How times are shown: your own zone, and (for those who may) the zone the organization's reports are cut in. */
 export default async function Page() {
@@ -25,15 +31,31 @@ export default async function Page() {
         const v = getMeta(ZONE_META_KEY);
         return isZone(v) ? v : undefined;
       })();
+  const t = await getTranslations("settings");
+  const storedLocale = accounts
+    ? session.actor.userId
+      ? userLocale(session.actor.userId)
+      : undefined
+    : getMeta(LOCALE_META_KEY);
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Theme</CardTitle>
-          <CardDescription>
-            The colors of the dashboard. Each theme has a light and a dark version; the sun and moon button in the
-            header picks between them.
-          </CardDescription>
+          <CardTitle>{t("language.title")}</CardTitle>
+          <CardDescription>{t("language.description")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LocaleForm
+            current={storedLocale ?? ""}
+            automaticLabel={t(accounts ? "language.automatic" : "language.automaticLocal")}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("theme.title")}</CardTitle>
+          <CardDescription>{t("theme.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ThemeForm current={session.theme} />
@@ -42,12 +64,9 @@ export default async function Page() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Time zone</CardTitle>
+          <CardTitle>{t("timeZone.title")}</CardTitle>
           <CardDescription>
-            Times, days and the week on your dashboard, and the times you type into forms, use this zone.
-            {accounts
-              ? " Automatic follows your browser."
-              : " Automatic follows this computer; `track config timezone` sets the same thing for the terminal."}
+            {t(accounts ? "timeZone.descriptionAccounts" : "timeZone.descriptionLocal")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -55,7 +74,7 @@ export default async function Page() {
             kind="display"
             current={stored ?? ""}
             effective={session.zone}
-            automaticLabel={accounts ? "Automatic (my browser)" : "Automatic (this computer)"}
+            automaticLabel={t(accounts ? "timeZone.automaticBrowser" : "timeZone.automaticComputer")}
           />
         </CardContent>
       </Card>
@@ -63,11 +82,8 @@ export default async function Page() {
       {accounts && can(session.actor, "org:update") && (
         <Card>
           <CardHeader>
-            <CardTitle>Organization time zone</CardTitle>
-            <CardDescription>
-              Reports and CSV exports cut days and months in this zone, so everyone sees the same monthly totals.
-              Changing it can move entries from one report month to another.
-            </CardDescription>
+            <CardTitle>{t("orgZone.title")}</CardTitle>
+            <CardDescription>{t("orgZone.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <ZoneForm kind="organization" current={organizationZone()} effective={session.reportZone} />

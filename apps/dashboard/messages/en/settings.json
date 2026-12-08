@@ -1,0 +1,73 @@
+{
+  "title": "Settings",
+  "tabs": {
+    "account": "Account",
+    "preferences": "Preferences",
+    "devices": "Devices"
+  },
+  "theme": {
+    "title": "Theme",
+    "description": "The colors of the dashboard. Each theme has a light and a dark version; the sun and moon button in the header picks between them."
+  },
+  "timeZone": {
+    "title": "Time zone",
+    "label": "Time zone",
+    "automatic": "Automatic",
+    "automaticBrowser": "Automatic (my browser)",
+    "automaticComputer": "Automatic (this computer)",
+    "current": "Currently {zone}.",
+    "descriptionAccounts": "Times, days and the week on your dashboard, and the times you type into forms, use this zone. Automatic follows your browser.",
+    "descriptionLocal": "Times, days and the week on your dashboard, and the times you type into forms, use this zone. Automatic follows this computer; `track config timezone` sets the same thing for the terminal."
+  },
+  "orgZone": {
+    "title": "Organization time zone",
+    "description": "Reports and CSV exports cut days and months in this zone, so everyone sees the same monthly totals. Changing it can move entries from one report month to another."
+  },
+  "profile": {
+    "title": "Profile",
+    "description": "What the people you work with see: on entries, in Members and in invitation mails.",
+    "name": "Name",
+    "saved": "Name saved"
+  },
+  "password": {
+    "title": "Password",
+    "descriptionMail": "To change it, we email a link to your address. You choose the new password there.",
+    "descriptionNoMail": "Changing your password needs mail on this server, so it can be verified.",
+    "info": "The link works once and for an hour. When you use it, you are signed out everywhere, this browser and every machine that ran <code>track login</code>, and sign in again with the new password.",
+    "sending": "Sending…",
+    "sendAgain": "Send it again",
+    "emailMe": "Email me a link",
+    "toast": "Link sent to {email}",
+    "sentTitle": "Link sent",
+    "sentDescription": "A link is on its way to <strong>{email}</strong>. It can take a minute; if it doesn't arrive, check your spam folder, and you can ask again after two minutes.",
+    "failedTitle": "Couldn't send the link",
+    "noMail": "Ask whoever runs this server to make you a reset link (<code>bun run server:reset-password</code> on the server)."
+  },
+  "account": {
+    "title": "Account",
+    "description": "Your role is set by the owner. To change your email address, ask the owner to remove you and invite the new one.",
+    "email": "Email",
+    "role": "Role",
+    "organization": "Organization"
+  },
+  "devices": {
+    "title": "Devices",
+    "description": "Everything signed in as {email}: this browser, and each machine that ran <code>track login</code>. Logging a device out stops its sync at once.",
+    "empty": "No devices",
+    "thisBrowser": "This browser",
+    "activity": "Logged in {created} · last active {active} · valid until {expires}",
+    "logOut": "Log out",
+    "logOutDevice": "Log out {name}",
+    "logOutOthers": "Log out all other devices",
+    "logOutOthersTitle": "{count, plural, one {Log out the other device?} other {Log out the # other devices?}}",
+    "logOutOthersDescription": "Their sync stops at once, and each machine that ran <code>track login</code> has to log in again. This browser stays signed in."
+  },
+  "language": {
+    "title": "Language",
+    "description": "The language of the dashboard. Automatic follows your browser.",
+    "label": "Language",
+    "automatic": "Automatic (my browser)",
+    "automaticLocal": "Automatic (this computer)",
+    "save": "Save"
+  }
+}

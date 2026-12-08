@@ -401,6 +401,16 @@ export function userTheme(userId: string, db: Db = getDb()): string | undefined 
   return db.select({ theme: user.theme }).from(user).where(eq(user.id, userId)).get()?.theme ?? undefined;
 }
 
+/** The dashboard language a person chose (a code; the dashboard validates it), or undefined for automatic. */
+export function userLocale(userId: string, db: Db = getDb()): string | undefined {
+  return db.select({ locale: user.locale }).from(user).where(eq(user.id, userId)).get()?.locale ?? undefined;
+}
+
+/** A person's own language; null goes back to automatic. Nobody else's. */
+export function setUserLocale(userId: string, locale: string | null, db: Db = getDb()) {
+  db.update(user).set({ locale }).where(eq(user.id, userId)).run();
+}
+
 /** A person's own theme; null goes back to the default. Nobody else's. */
 export function setUserTheme(userId: string, theme: string | null, db: Db = getDb()) {
   db.update(user).set({ theme }).where(eq(user.id, userId)).run();
