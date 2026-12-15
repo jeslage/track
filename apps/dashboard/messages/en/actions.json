@@ -35,6 +35,8 @@
     "orgNoAccounts": "Reports follow your own zone when there are no accounts.",
     "orgChoose": "Choose a time zone from the list.",
     "theme": "Theme: {name}",
+    "dashboardSaved": "Dashboard saved",
+    "dashboardReset": "Dashboard reset to the default",
     "language": "Language: {name}",
     "languageAuto": "Language follows your browser"
   },

@@ -11,6 +11,7 @@ import {
   propertiesError,
 } from "@track/core/pure";
 import { z } from "zod";
+import { isRowKind, isWidgetId, MAX_ROWS } from "@/lib/dashboard-layout";
 import { isLocale } from "@/lib/locales";
 import { isTheme } from "@/lib/themes";
 
@@ -340,6 +341,24 @@ export const themeInput = z.object({
   theme: z.string().refine(isTheme, "validation.chooseTheme"),
 });
 export type ThemeInput = z.infer<typeof themeInput>;
+
+// The dashboard's layout (edit mode). The action normalizes it again, so this only guards the shape and size.
+export const dashboardLayoutInput = z.object({
+  v: z.literal(1),
+  rows: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        kind: z.string().refine(isRowKind, "validation.invalidLayout"),
+        slots: z
+          .array(z.string().refine(isWidgetId, "validation.invalidLayout").nullable())
+          .min(1, "validation.invalidLayout")
+          .max(3, "validation.invalidLayout"),
+      }),
+    )
+    .max(MAX_ROWS, "validation.invalidLayout"),
+});
+export type DashboardLayoutInput = z.infer<typeof dashboardLayoutInput>;
 
 // Language (Settings > Preferences). Empty = automatic (the browser's).
 export const localeInput = z.object({

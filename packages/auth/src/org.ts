@@ -410,6 +410,16 @@ export function userTheme(userId: string, db: Db = getDb()): string | undefined 
   return db.select({ theme: user.theme }).from(user).where(eq(user.id, userId)).get()?.theme ?? undefined;
 }
 
+/** The dashboard layout a person arranged (JSON; the dashboard validates it), or undefined for the default. */
+export function userDashboard(userId: string, db: Db = getDb()): string | undefined {
+  return db.select({ dashboard: user.dashboard }).from(user).where(eq(user.id, userId)).get()?.dashboard ?? undefined;
+}
+
+/** A person's own dashboard layout; null goes back to the default. Nobody else's. */
+export function setUserDashboard(userId: string, dashboard: string | null, db: Db = getDb()) {
+  db.update(user).set({ dashboard }).where(eq(user.id, userId)).run();
+}
+
 /** The dashboard language a person chose (a code; the dashboard validates it), or undefined for automatic. */
 export function userLocale(userId: string, db: Db = getDb()): string | undefined {
   return db.select({ locale: user.locale }).from(user).where(eq(user.id, userId)).get()?.locale ?? undefined;

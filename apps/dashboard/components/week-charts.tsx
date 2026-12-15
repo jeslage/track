@@ -153,44 +153,49 @@ type Slice = { name: string; hours: number; fill: string };
 function Breakdown({ data }: { data: Slice[] }) {
   const config = Object.fromEntries(data.map((d) => [d.name, { label: d.name, color: d.fill }])) satisfies ChartConfig;
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <ChartContainer config={config} className="h-56 w-56 shrink-0">
-        <PieChart>
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                hideLabel
-                hideIndicator
-                formatter={(v, _name, item) => (
-                  <span className="flex w-full items-center gap-2">
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.payload?.fill }} />
-                    <span className="text-muted-foreground">{item.payload?.name}</span>
-                    <span className="ml-auto font-mono tabular-nums">{fmt(Number(v))}</span>
-                  </span>
-                )}
-              />
-            }
-          />
-          <Pie
-            data={data}
-            dataKey="hours"
-            nameKey="name"
-            innerRadius={55}
-            paddingAngle={3}
-            cornerRadius={4}
-            strokeWidth={2}
-          />
-        </PieChart>
-      </ChartContainer>
-      <ul className="w-full space-y-1.5 text-sm">
-        {data.map((d) => (
-          <li key={d.name} className="flex items-center gap-2">
-            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: d.fill }} />
-            <span className="truncate">{d.name}</span>
-            <span className="text-muted-foreground ml-auto tabular-nums">{fmt(d.hours)}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="@container">
+      <div className="flex flex-col items-center gap-4 @md:flex-row">
+        <ChartContainer config={config} className="h-56 w-56 shrink-0">
+          <PieChart>
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  hideLabel
+                  hideIndicator
+                  formatter={(v, _name, item) => (
+                    <span className="flex w-full items-center gap-2">
+                      <span
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.payload?.fill }}
+                      />
+                      <span className="text-muted-foreground">{item.payload?.name}</span>
+                      <span className="ml-auto font-mono tabular-nums">{fmt(Number(v))}</span>
+                    </span>
+                  )}
+                />
+              }
+            />
+            <Pie
+              data={data}
+              dataKey="hours"
+              nameKey="name"
+              innerRadius={55}
+              paddingAngle={3}
+              cornerRadius={4}
+              strokeWidth={2}
+            />
+          </PieChart>
+        </ChartContainer>
+        <ul className="w-full space-y-1.5 text-sm">
+          {data.map((d) => (
+            <li key={d.name} className="flex items-center gap-2">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: d.fill }} />
+              <span className="truncate">{d.name}</span>
+              <span className="text-muted-foreground ml-auto tabular-nums">{fmt(d.hours)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

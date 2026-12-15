@@ -500,6 +500,36 @@ test("preferences: a machine without accounts keeps its zone in meta, and a bad 
   }
 });
 
+test("dashboard layout: saved in meta without accounts, repeats kept, refused when malformed, reset to the default", async () => {
+  const preferences = await import("@/lib/actions/preferences");
+  const { defaultLayout, parseLayout, DASHBOARD_META_KEY } = await import("@/lib/dashboard-layout");
+  try {
+    const layout = { v: 1 as const, rows: [{ id: "a", kind: "two" as const, slots: ["byClient" as const, null] }] };
+    expect(ok(await preferences.saveDashboardAction(layout)).message).toBeTruthy();
+    expect(parseLayout(core.getMeta(DASHBOARD_META_KEY))).toEqual(layout);
+    // A widget may be placed several times.
+    const twice = {
+      v: 1 as const,
+      rows: [
+        { id: "b", kind: "two" as const, slots: ["perDay" as const, "perDay" as const] },
+        { id: "b2", kind: "full" as const, slots: ["perDay" as const] },
+      ],
+    };
+    ok(await preferences.saveDashboardAction(twice));
+    const stored = parseLayout(core.getMeta(DASHBOARD_META_KEY));
+    expect(stored.rows.flatMap((r) => r.slots).filter((w) => w === "perDay")).toHaveLength(3);
+    // Malformed input changes nothing.
+    const bad = { v: 1, rows: [{ id: "c", kind: "four", slots: [null] }] };
+    failed(await preferences.saveDashboardAction(bad as never));
+    expect(parseLayout(core.getMeta(DASHBOARD_META_KEY))).toEqual(stored);
+    ok(await preferences.resetDashboardAction());
+    expect(core.getMeta(DASHBOARD_META_KEY)).toBeUndefined();
+    expect(parseLayout(core.getMeta(DASHBOARD_META_KEY))).toEqual(defaultLayout());
+  } finally {
+    core.deleteMeta(DASHBOARD_META_KEY);
+  }
+});
+
 test("project notes are saved as Markdown, cleared with an empty value, and capped", async () => {
   const { project } = await makeProject("Notes project");
   const form = (notes: string) => ({

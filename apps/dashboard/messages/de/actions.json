@@ -34,6 +34,8 @@
     "orgZoneSet": "Berichte werden in {zone} geschnitten",
     "orgNoAccounts": "Ohne Konten folgen Berichte deiner eigenen Zeitzone.",
     "orgChoose": "Wähle eine Zeitzone aus der Liste.",
+    "dashboardSaved": "Dashboard gespeichert",
+    "dashboardReset": "Dashboard auf den Standard zurückgesetzt",
     "theme": "Design: {name}",
     "language": "Sprache: {name}",
     "languageAuto": "Die Sprache folgt deinem Browser"

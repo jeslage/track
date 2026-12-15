@@ -147,4 +147,8 @@ export const migrations: { name: string; statements: string[] }[] = [
     name: "0015_dapper_sway",
     statements: ["ALTER TABLE `user` ADD `locale` text;"],
   },
+  {
+    name: "0016_goofy_gunslinger",
+    statements: ["ALTER TABLE `user` ADD `dashboard` text;"],
+  },
 ];

@@ -1,10 +1,19 @@
 import "server-only";
-import { actorFor, cookieOnlyHeaders, organizationZone, userLocale, userTheme, userZone } from "@track/auth";
+import {
+  actorFor,
+  cookieOnlyHeaders,
+  organizationZone,
+  userDashboard,
+  userLocale,
+  userTheme,
+  userZone,
+} from "@track/auth";
 import { type Actor, getMeta, LOCAL_ACTOR, localZone, resolveZone, type Zone } from "@track/core";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { accountsEnabled, authMode } from "@/lib/auth-mode";
+import { DASHBOARD_META_KEY } from "@/lib/dashboard-layout";
 import { LOCALE_COOKIE, LOCALE_META_KEY } from "@/lib/locale-cookie";
 import { pickLocale } from "@/lib/locales";
 import { THEME_COOKIE, THEME_META_KEY } from "@/lib/theme-cookie";
@@ -23,6 +32,8 @@ export type Session = {
   reportZone: Zone;
   /** The color theme (an id from `lib/themes.ts`) this person sees. */
   theme: string;
+  /** The dashboard layout this person arranged (the stored JSON; null = the default, see `parseLayout`). */
+  dashboard: string | null;
   /** The language (a code from `lib/locales.ts`) this person sees. */
   locale: string;
   /** Identifies this browser's login among the owner's devices. */
@@ -43,7 +54,16 @@ export const currentSession = cache(async (): Promise<Session | null> => {
       (await cookies()).get(LOCALE_COOKIE)?.value,
       (await headers()).get("accept-language"),
     );
-    return { actor: LOCAL_ACTOR, email: null, zone, reportZone: zone, theme, locale, sessionId: null };
+    return {
+      actor: LOCAL_ACTOR,
+      email: null,
+      zone,
+      reportZone: zone,
+      theme,
+      dashboard: getMeta(DASHBOARD_META_KEY) ?? null,
+      locale,
+      sessionId: null,
+    };
   }
   const found = await authMode().auth.api.getSession({ headers: cookieOnlyHeaders(await headers()) });
   // Signed in but no longer a member (removed): the same as signed out.
@@ -58,6 +78,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
     zone,
     reportZone: organizationZone(),
     theme: resolveTheme(userTheme(found.user.id) ?? (await cookies()).get(THEME_COOKIE)?.value),
+    dashboard: userDashboard(found.user.id) ?? null,
     locale: pickLocale(
       userLocale(found.user.id),
       (await cookies()).get(LOCALE_COOKIE)?.value,

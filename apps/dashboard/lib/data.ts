@@ -21,12 +21,22 @@ import {
   userNames,
   type Zone,
 } from "@track/core";
-import { addDays, addMonths, type Bucket, bucketTotals, overlapMs, parseDate } from "./buckets";
+import {
+  addDays,
+  addMonths,
+  type Bucket,
+  bucketTotals,
+  overlapMs,
+  parseDate,
+  startOfDay,
+  startOfWeek,
+} from "./buckets";
 import { ENTRY_DEFAULT_SORT, sortEntries } from "./entry-sort";
 import { type Page, paginate, paginateDays } from "./paginate";
 import type { Period } from "./period";
 import type { Sort } from "./sort";
 import { entryDay } from "./timeline";
+import { type DailyTotal, dailyTotals } from "./widget-stats";
 
 export type RunningTimer = {
   id: string;
@@ -743,4 +753,35 @@ export function getSearchIndex(actor: Actor): SearchIndex {
       archived: Boolean(p.archived),
     })),
   };
+}
+
+/** Your own tracked time per day, from the Monday `weeks - 1` weeks before this one up to and including today. */
+export function getDailyTotals(actor: Actor, zone: Zone, weeks: number, now = new Date()): DailyTotal[] {
+  const from = startOfWeek(zone, addDays(zone, now, -7 * (weeks - 1)));
+  const to = addDays(zone, startOfDay(zone, now), 1);
+  // An entry that began the day before the window can run into it.
+  const spans = entriesBetween(addDays(zone, from, -1), to, actor, { mine: true });
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+  return dailyTotals(spans, zone, from, days, now);
+}
+
+/** Your entries that started today, newest first. */
+export function getTodayEntries(actor: Actor, zone: Zone, now = new Date()): TimerEntry[] {
+  return getEntries(actor, { from: startOfDay(zone, now) }, now, { mine: true });
+}
+
+/** Your most recent entries (looking back 90 days), newest first. */
+export function getLatestEntries(actor: Actor, limit = 6, now = new Date()): TimerEntry[] {
+  return getEntries(actor, { from: new Date(now.getTime() - 90 * 86_400_000) }, now, { mine: true }).slice(0, limit);
+}
+
+export type BudgetRow = ProjectNode & { client: string | null };
+
+/** Projects with a budget that you may see it for (it is blank without `entry:read-all`), the most used first. */
+export function getBudgetProjects(actor: Actor, limit = 6, now = new Date()): BudgetRow[] {
+  return getClientTree(actor, now)
+    .flatMap((c) => c.projects.map((p) => ({ ...p, client: c.id ? c.name : null })))
+    .filter((p) => !p.archived && p.plannedMinutes !== null && p.usedShare !== null)
+    .sort((a, b) => (b.usedShare ?? 0) - (a.usedShare ?? 0))
+    .slice(0, limit);
 }

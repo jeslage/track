@@ -28,5 +28,102 @@
     "nextWeek": "Nächste Woche",
     "nextMonth": "Nächster Monat",
     "today": "Heute"
+  },
+  "widgets": {
+    "timer": {
+      "title": "Timer",
+      "description": "Timer starten, stoppen und wechseln, mit deinen letzten Projekten."
+    },
+    "stats": {
+      "title": "Summen",
+      "description": "Heute, die Summe des Zeitraums und der Durchschnitt pro erfasstem Tag."
+    },
+    "perDay": {
+      "title": "Erfasst pro Tag",
+      "description": "Stunden pro Tag im Zeitraum, nach Kunde gestapelt."
+    },
+    "byClient": {
+      "title": "Nach Kunde",
+      "description": "Wie sich die Zeit des Zeitraums auf Kunden verteilt."
+    },
+    "byProject": {
+      "title": "Nach Projekt",
+      "description": "Zeit pro Projekt im Zeitraum."
+    },
+    "topProjects": {
+      "title": "Top-Projekte",
+      "description": "Die Projekte mit der meisten Zeit im Zeitraum, mit ihrem Anteil."
+    },
+    "recent": {
+      "title": "Letzte Projekte",
+      "description": "Deine letzten Projekte, mit einem Klick starten oder stoppen."
+    },
+    "heatmap": {
+      "title": "Jahres-Heatmap",
+      "description": "Erfasste Zeit pro Tag im letzten Jahr."
+    },
+    "weekdays": {
+      "title": "Wochentage",
+      "description": "Deine durchschnittliche Zeit pro Wochentag in den letzten 12 Wochen."
+    },
+    "budgets": {
+      "title": "Budgets",
+      "description": "Projekte mit geplantem Budget, die am meisten genutzten zuerst."
+    },
+    "today": {
+      "title": "Heute",
+      "description": "Die Einträge von heute auf einer Zeitleiste, mit Pausen."
+    },
+    "latest": {
+      "title": "Letzte Einträge",
+      "description": "Deine neuesten Einträge."
+    }
+  },
+  "edit": {
+    "customize": "Anpassen",
+    "done": "Speichern",
+    "cancel": "Abbrechen",
+    "reset": "Auf Standard zurücksetzen",
+    "addWidget": "Widget hinzufügen",
+    "addWidgetDescription": "Wähle ein Widget für das Dashboard.",
+    "addRow": "Zeile hinzufügen",
+    "columns": "{count, plural, one {1 Spalte} other {# Spalten}}",
+    "deleteRow": "Zeile löschen",
+    "dragWidget": "{title} verschieben",
+    "removeWidget": "{title} entfernen",
+    "emptySlot": "Widget hier ablegen",
+    "addHere": "Widget hier hinzufügen",
+    "notAvailable": "Hier gibt es noch nichts anzuzeigen.",
+    "hint": "Ziehe Widgets am Griff in einen anderen Platz. Änderungen gelten erst nach dem Speichern.",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardDescription": "Das Dashboard bleibt so, wie es vor dem Bearbeiten war.",
+    "keepEditing": "Weiter bearbeiten",
+    "discard": "Verwerfen",
+    "resetTitle": "Dashboard zurücksetzen?",
+    "resetDescription": "Deine Anordnung wird durch die Standardanordnung ersetzt.",
+    "resetConfirm": "Zurücksetzen",
+    "saving": "Speichern …",
+    "dragRow": "Zeile {number} verschieben",
+    "rowLabel": "Zeile {number}"
+  },
+  "w": {
+    "less": "Weniger",
+    "more": "Mehr",
+    "heatCell": "{date}: {duration}",
+    "weekdayCell": "{day}: durchschnittlich {duration}",
+    "noBudgets": "Noch kein Projekt hat ein Budget.",
+    "noEntriesToday": "Heute noch nichts erfasst.",
+    "idle": "{duration} Pause",
+    "now": "jetzt",
+    "viewAll": "Alle anzeigen",
+    "noRecent": "Noch keine Projekte erfasst.",
+    "noLatest": "Noch keine Einträge.",
+    "sample": {
+      "design": "Design-Review",
+      "standup": "Stand-up",
+      "build": "Feature-Arbeit",
+      "review": "Code-Review",
+      "docs": "Dokumentation"
+    }
   }
 }

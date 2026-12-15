@@ -28,5 +28,102 @@
     "nextWeek": "Next week",
     "nextMonth": "Next month",
     "today": "Today"
+  },
+  "widgets": {
+    "timer": {
+      "title": "Timer",
+      "description": "Start, stop and switch your timer, with your recent projects."
+    },
+    "stats": {
+      "title": "Totals",
+      "description": "Today, the period total and the average per tracked day."
+    },
+    "perDay": {
+      "title": "Tracked per day",
+      "description": "Hours per day for the period, stacked by client."
+    },
+    "byClient": {
+      "title": "By client",
+      "description": "How the period's time splits across clients."
+    },
+    "byProject": {
+      "title": "By project",
+      "description": "Time per project for the period."
+    },
+    "topProjects": {
+      "title": "Top projects",
+      "description": "The projects you tracked most in the period, with their share."
+    },
+    "recent": {
+      "title": "Recent projects",
+      "description": "Your latest projects, one click to start or stop."
+    },
+    "heatmap": {
+      "title": "Year heatmap",
+      "description": "Tracked time per day over the last year."
+    },
+    "weekdays": {
+      "title": "Weekday pattern",
+      "description": "Your average tracked time per weekday over the last 12 weeks."
+    },
+    "budgets": {
+      "title": "Budgets",
+      "description": "Projects with a planned budget, the most used first."
+    },
+    "today": {
+      "title": "Today",
+      "description": "Today's entries on a timeline, with idle gaps."
+    },
+    "latest": {
+      "title": "Latest entries",
+      "description": "Your most recent entries."
+    }
+  },
+  "edit": {
+    "customize": "Customize",
+    "done": "Save",
+    "cancel": "Cancel",
+    "reset": "Reset to default",
+    "addWidget": "Add widget",
+    "addWidgetDescription": "Pick a widget to add to the dashboard.",
+    "addRow": "Add row",
+    "columns": "{count, plural, one {1 column} other {# columns}}",
+    "deleteRow": "Delete row",
+    "dragWidget": "Drag {title}",
+    "removeWidget": "Remove {title}",
+    "emptySlot": "Drop a widget here",
+    "addHere": "Add widget here",
+    "notAvailable": "No data to show here yet.",
+    "hint": "Drag widgets by their handle to another slot. Changes only apply once you save.",
+    "discardTitle": "Discard your changes?",
+    "discardDescription": "The dashboard goes back to how it was before you started editing.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "resetTitle": "Reset the dashboard?",
+    "resetDescription": "This replaces your arrangement with the default one.",
+    "resetConfirm": "Reset",
+    "saving": "Saving…",
+    "dragRow": "Drag row {number}",
+    "rowLabel": "Row {number}"
+  },
+  "w": {
+    "less": "Less",
+    "more": "More",
+    "heatCell": "{date}: {duration}",
+    "weekdayCell": "{day}: {duration} on average",
+    "noBudgets": "No project has a budget yet.",
+    "noEntriesToday": "Nothing tracked today yet.",
+    "idle": "{duration} idle",
+    "now": "now",
+    "viewAll": "View all",
+    "noRecent": "No projects tracked yet.",
+    "noLatest": "No entries yet.",
+    "sample": {
+      "design": "Design review",
+      "standup": "Stand-up",
+      "build": "Feature work",
+      "review": "Code review",
+      "docs": "Documentation"
+    }
   }
 }

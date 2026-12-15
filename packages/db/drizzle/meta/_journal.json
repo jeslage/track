@@ -113,6 +113,13 @@
       "when": 1796741463163,
       "tag": "0015_dapper_sway",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797350141900,
+      "tag": "0016_goofy_gunslinger",
+      "breakpoints": true
     }
   ]
 }

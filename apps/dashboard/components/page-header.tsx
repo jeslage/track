@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CommandMenuTrigger } from "@/components/command-menu";
 import { PingDot } from "@/components/ping-dot";
 import {
@@ -19,10 +19,13 @@ export function PageHeader({
   title,
   parents = [],
   live = false,
+  actions,
 }: {
   title: string;
   parents?: Crumb[];
   live?: boolean;
+  /** Buttons at the top right, before the search. */
+  actions?: ReactNode;
 }) {
   return (
     <header className="flex h-14 items-center gap-2 border-b px-4">
@@ -47,6 +50,7 @@ export function PageHeader({
         </BreadcrumbList>
       </Breadcrumb>
       <div className="ml-auto flex items-center gap-2">
+        {actions}
         <CommandMenuTrigger />
       </div>
     </header>

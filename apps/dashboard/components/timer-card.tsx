@@ -12,20 +12,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCapabilities, getLastTracked, getRecentProjects, getRunningTimers, getTrackableProjects } from "@/lib/data";
 
-/** Two columns on desktop with a divider between them (stacked, with a line, on narrow screens). */
+/** Two columns with a divider between them when the card is wide (stacked, with a line, when it is narrow). */
 function Split({ children, aside }: { children: ReactNode; aside: ReactNode }) {
   return (
     <Card className="gap-0 py-0">
-      <div className={aside ? "relative grid lg:grid-cols-2" : undefined}>
-        <div className="flex flex-col gap-4 py-6">{children}</div>
-        {aside && (
-          <>
-            {/* a soft, inset divider: horizontal when stacked, vertical (not full height) side by side */}
-            <div className="border-border/40 mx-6 border-t lg:hidden" aria-hidden />
-            <div aria-hidden className="bg-border/40 absolute inset-y-8 left-1/2 hidden w-px lg:block" />
-            {aside}
-          </>
-        )}
+      <div className="@container">
+        <div className={aside ? "relative grid @2xl:grid-cols-2" : undefined}>
+          <div className="flex flex-col gap-4 py-6">{children}</div>
+          {aside && (
+            <>
+              {/* a soft, inset divider: horizontal when stacked, vertical (not full height) side by side */}
+              <div className="border-border/40 mx-6 border-t @2xl:hidden" aria-hidden />
+              <div aria-hidden className="bg-border/40 absolute inset-y-8 left-1/2 hidden w-px @2xl:block" />
+              {aside}
+            </>
+          )}
+        </div>
       </div>
     </Card>
   );

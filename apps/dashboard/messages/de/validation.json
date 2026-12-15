@@ -29,6 +29,7 @@
   "letterOrDigit": "Mindestens ein Buchstabe oder eine Ziffer",
   "chooseZone": "Wähle eine Zeitzone aus der Liste",
   "chooseTheme": "Wähle ein Design aus der Liste",
+  "invalidLayout": "Dieses Dashboard-Layout ist ungültig",
   "chooseLanguage": "Wähle eine Sprache aus der Liste",
   "passwordsDiffer": "Die beiden Passwörter stimmen nicht überein",
   "lettersOnly": "Verwende nur Buchstaben, Ziffern oder Symbole"

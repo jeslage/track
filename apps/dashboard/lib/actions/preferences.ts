@@ -1,13 +1,24 @@
 "use server";
 
-import { setOrganizationZone, setUserLocale, setUserTheme, setUserZone } from "@track/auth";
+import { setOrganizationZone, setUserDashboard, setUserLocale, setUserTheme, setUserZone } from "@track/auth";
 import { deleteMeta, setMeta, TrackError, ZONE_META_KEY } from "@track/core";
 import { cookies } from "next/headers";
+import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
+import { DASHBOARD_META_KEY, normalizeLayout } from "@/lib/dashboard-layout";
 import { LOCALE_COOKIE, LOCALE_META_KEY } from "@/lib/locale-cookie";
 import { LOCALES } from "@/lib/locales";
-import { type LocaleInput, localeInput, type ThemeInput, themeInput, type ZoneInput, zoneInput } from "@/lib/schemas";
+import {
+  type DashboardLayoutInput,
+  dashboardLayoutInput,
+  type LocaleInput,
+  localeInput,
+  type ThemeInput,
+  themeInput,
+  type ZoneInput,
+  zoneInput,
+} from "@/lib/schemas";
 import { THEME_COOKIE, THEME_META_KEY } from "@/lib/theme-cookie";
 import { DEFAULT_THEME, themeById } from "@/lib/themes";
 
@@ -73,4 +84,26 @@ export async function setLocaleAction(input: LocaleInput): Promise<ActionResult<
     else jar.delete(LOCALE_COOKIE);
   }
   return result;
+}
+
+/**
+ * Saves the arranged dashboard. With accounts it is this person's; without, the machine's (`meta`). The input is
+ * normalized again on the server, so a stored layout never holds an unknown widget or a widget in a row too wide for it.
+ */
+export async function saveDashboardAction(input: DashboardLayoutInput): Promise<ActionResult<Done>> {
+  return runAction(dashboardLayoutInput, input, (v, actor, _zone, t) => {
+    const json = JSON.stringify(normalizeLayout(v));
+    if (actor.userId) setUserDashboard(actor.userId, json);
+    else setMeta(DASHBOARD_META_KEY, json);
+    return { message: t("preferences.dashboardSaved") };
+  });
+}
+
+/** Back to the default dashboard. */
+export async function resetDashboardAction(): Promise<ActionResult<Done>> {
+  return runAction(z.object({}), {}, (_v, actor, _zone, t) => {
+    if (actor.userId) setUserDashboard(actor.userId, null);
+    else deleteMeta(DASHBOARD_META_KEY);
+    return { message: t("preferences.dashboardReset") };
+  });
 }

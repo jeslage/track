@@ -29,6 +29,7 @@
   "letterOrDigit": "Use at least one letter or digit",
   "chooseZone": "Choose a time zone from the list",
   "chooseTheme": "Choose a theme from the list",
+  "invalidLayout": "This dashboard layout isn't valid",
   "chooseLanguage": "Choose a language from the list",
   "passwordsDiffer": "The two passwords differ",
   "lettersOnly": "Use letters, digits or symbols only"
