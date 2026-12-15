@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/jeslage/track/compare/v0.4.1...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* **dashboard:** add timer card to the dashboard home page ([b5acaf0](https://github.com/jeslage/track/commit/b5acaf05a27c10e4a885930a0a4451bffff8c9c1))
+* **dashboard:** customizable home page with draggable widgets ([ee1ab29](https://github.com/jeslage/track/commit/ee1ab2963777ca094d3c5deb3a2f3635f3ed3813))
+
 ## [0.4.1](https://github.com/jeslage/track/compare/v0.4.0...v0.4.1) (2026-12-08)
 
 
