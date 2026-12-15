@@ -12,18 +12,26 @@ import {
   startEntry,
   switchEntry,
   TrackError,
+  updateEntry,
   type Zone,
 } from "@track/core";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/actions/run";
+import { getLastTracked } from "@/lib/data";
 import type { Translate } from "@/lib/messages";
 import {
+  type ResumeTimerInput,
+  resumeTimerInput,
   type StartTimerInput,
   type StopTimerInput,
   type SwitchTimerInput,
   startTimerInput,
   stopTimerInput,
   switchTimerInput,
+  type TimerDescriptionInput,
+  type TimerStartInput,
+  timerDescriptionInput,
+  timerStartInput,
 } from "@/lib/schemas";
 
 type Done = { message: string };
@@ -78,5 +86,41 @@ export async function switchTimer(input: SwitchTimerInput): Promise<ActionResult
     return {
       message: was ? t("timer.switched", { was, project: tracking }) : t("timer.tracking", { project: tracking }),
     };
+  });
+}
+
+/** The running timer, or a "no longer running" error when the page was stale. */
+function runningOf(id: string, actor: Actor, t: Translate) {
+  const running = runningEntry(actor);
+  if (!running || running.id !== id) throw new TrackError(t("timer.notRunning"));
+  return running;
+}
+
+export async function setTimerDescription(input: TimerDescriptionInput): Promise<ActionResult<Done>> {
+  return runAction(timerDescriptionInput, input, (v, actor, _zone, t) => {
+    const running = runningOf(v.id, actor, t);
+    if (v.description === (running.description ?? "")) return { message: t("timer.unchanged") };
+    updateEntry(running.id, { description: v.description || null }, actor);
+    return { message: t("timer.described", { project: projectLabel(running.project) }) };
+  });
+}
+
+export async function shiftTimerStart(input: TimerStartInput): Promise<ActionResult<Done>> {
+  return runAction(timerStartInput, input, (v, actor, zone, t) => {
+    const running = runningOf(v.id, actor, t);
+    const start = parseZonedInput(zone, v.start);
+    if (!start) throw new TrackError(t("timer.notRunning"));
+    updateEntry(running.id, { startedAt: start.toISOString() }, actor);
+    return { message: t("timer.startMoved", { project: projectLabel(running.project) }) };
+  });
+}
+
+export async function resumeLastTimer(input: ResumeTimerInput = {}): Promise<ActionResult<Done>> {
+  return runAction(resumeTimerInput, input, (_v, actor, _zone, t) => {
+    const last = getLastTracked(actor);
+    if (!last) throw new TrackError(t("timer.nothingToResume"));
+    const project = projectOf(last.key, actor, t);
+    startEntry({ projectId: project.id, description: last.description ?? "", startedAt: new Date() }, actor);
+    return { message: t("timer.tracking", { project: projectLabel(project) }) };
   });
 }

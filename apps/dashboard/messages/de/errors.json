@@ -61,6 +61,7 @@
     "alreadyTracking": "{project} läuft bereits. Stoppe es zuerst.",
     "endsInFuture": "Das würde in der Zukunft enden.",
     "overlapsRunning": "Das überschneidet sich mit dem laufenden Timer ({project}). Stoppe ihn zuerst oder wähle eine frühere Zeit.",
+    "startInFuture": "Die Startzeit liegt in der Zukunft.",
     "stillRunning": "Dieser Zeiteintrag läuft noch. Stoppe ihn zuerst.",
     "projectNotYours": "Das Projekt dieses Zeiteintrags gehört dir nicht mehr.",
     "restoreWhileRunning": "Ein laufender Timer lässt sich nicht wiederherstellen, solange {project} läuft."

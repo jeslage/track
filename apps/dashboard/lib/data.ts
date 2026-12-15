@@ -668,6 +668,31 @@ export function getRecentProjects(actor: Actor, limit = 5, now = new Date()): Re
   return out;
 }
 
+/** Share of the running timer's project budget already used (1 = 100%); null when idle, without a budget, or without the right to see it. */
+export function getRunningUsage(actor: Actor, now = new Date()): number | null {
+  const running = runningEntry(actor);
+  if (!running || !can(actor, "entry:read-all", { projectId: running.projectId })) return null;
+  const totalMs = getEntries(actor, {}, now)
+    .filter((e) => e.projectId === running.projectId)
+    .reduce((sum, e) => sum + e.durationMs, 0);
+  return plannedUsage(totalMs, running.project.plannedMinutes);
+}
+
+export type LastTracked = {
+  key: string;
+  name: string;
+  client: string | null;
+  color: string | null;
+  description: string | null;
+};
+
+/** Your most recent finished entry on a project you can still track on (what "Resume last" starts), or null. */
+export function getLastTracked(actor: Actor, now = new Date()): LastTracked | null {
+  const active = new Set(listProjects(false, actor).map((p) => p.id));
+  const e = getEntries(actor, {}, now, { mine: true }).find((x) => !x.running && active.has(x.projectId));
+  return e ? { key: e.key, name: e.project, client: e.client, color: e.clientColor, description: e.description } : null;
+}
+
 export type ClientChoice = { id: string; name: string; code: string | null; color: string | null; canCreate: boolean };
 
 /** Clients for the project form's select: `canCreate` says whether the person may put a new project under it. */

@@ -29,7 +29,10 @@ export function StopTimerDialog({
   open,
   onOpenChange,
   trigger,
+  forgotten = true,
 }: {
+  /** Whether the timer counts as forgotten (changes the wording of the dialog). */
+  forgotten?: boolean;
   id: string;
   label: string;
   open?: boolean;
@@ -63,7 +66,7 @@ export function StopTimerDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("stopDialog.title", { label })}</DialogTitle>
-          <DialogDescription>{t("stopDialog.description")}</DialogDescription>
+          <DialogDescription>{t(forgotten ? "stopDialog.description" : "stopDialog.descriptionAt")}</DialogDescription>
         </DialogHeader>
         <Field data-invalid={!!error}>
           <FieldLabel htmlFor="stop-at">{t("stopDialog.when")}</FieldLabel>

@@ -61,6 +61,7 @@
     "alreadyTracking": "Already tracking {project}. Stop it first.",
     "endsInFuture": "That would end in the future.",
     "overlapsRunning": "That overlaps the running timer ({project}). Stop it first or pick an earlier time.",
+    "startInFuture": "The start time is in the future.",
     "stillRunning": "This entry is still running. Stop it first.",
     "projectNotYours": "That entry's project isn't yours any more.",
     "restoreWhileRunning": "Can't restore a running timer while {project} runs."

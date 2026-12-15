@@ -167,6 +167,8 @@ export function updateEntry(
   if (set.endedAt && !current.endedAt)
     throw new TrackError("This entry is still running. Stop it first.", { code: "entry.stillRunning" });
   assertOrdered(set.startedAt ?? current.startedAt, set.endedAt ?? current.endedAt);
+  if (!current.endedAt && set.startedAt && new Date(set.startedAt).getTime() > Date.now() + 1000)
+    throw new TrackError("The start time is in the future.", { code: "entry.startInFuture" });
   return updateRow(entries, id, set);
 }
 

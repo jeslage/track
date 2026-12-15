@@ -6,6 +6,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ClientEditorProvider } from "@/components/client-editor";
 import { CommandMenuProvider } from "@/components/command-menu";
 import { EntryEditorProvider } from "@/components/entry-editor";
+import { HideOnPath } from "@/components/hide-on-path";
 import { ProjectEditorProvider } from "@/components/project-editor";
 import { StartTimer } from "@/components/start-timer";
 import { StatusBar } from "@/components/status-bar";
@@ -79,7 +80,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   <div className="flex-1 [&>*:not(header)]:mx-auto [&>*:not(header)]:max-w-6xl">{children}</div>
                   <AutoRefresh />
                   {accountsEnabled() && <ZoneCookie zone={session.zone} />}
-                  <StatusBar />
+                  {/* the dashboard has its own timer card */}
+                  <HideOnPath path="/">
+                    <StatusBar />
+                  </HideOnPath>
                 </SidebarInset>
               </SidebarProvider>
             </CommandMenuProvider>

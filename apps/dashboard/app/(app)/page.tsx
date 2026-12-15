@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { PeriodNav } from "@/components/period-nav";
 import { StatStrip } from "@/components/stat-strip";
+import { TimerCard } from "@/components/timer-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
 import { getPeriodStats } from "@/lib/data";
@@ -50,6 +51,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title={t("title")} />
       <div className="space-y-6 p-6">
+        <TimerCard actor={session.actor} />
+
         <PeriodNav period={period} />
 
         <StatStrip stats={cards} />

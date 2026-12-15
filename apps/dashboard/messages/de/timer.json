@@ -13,7 +13,8 @@
     "title": "{label} stoppen",
     "description": "Dieser Timer läuft schon sehr lange. Vergessen zu stoppen?",
     "when": "Wann hast du aufgehört zu arbeiten?",
-    "leaveEmpty": "Leer lassen für jetzt."
+    "leaveEmpty": "Leer lassen für jetzt.",
+    "descriptionAt": "Gib an, wann die Arbeit an diesem Timer endete."
   },
   "dialog": {
     "startFixed": "Zeit auf {label} erfassen.",
@@ -23,5 +24,24 @@
     "chooseProject": "Projekt auswählen",
     "endedAt": "{label} endete um",
     "forgottenHint": "Er läuft schon sehr lange. Leer lassen für jetzt."
+  },
+  "card": {
+    "idleTitle": "Kein Timer läuft",
+    "idleHint": "Mach dort weiter, wo du aufgehört hast, oder starte etwas Neues.",
+    "resume": "{label} fortsetzen",
+    "resumeNote": "Fortsetzen: {label} · {note}",
+    "noteLabel": "Woran arbeitest du?",
+    "notePlaceholder": "Notiz hinzufügen",
+    "stopAt": "Stoppen um…",
+    "earlier": "Früher gestartet",
+    "earlierTitle": "Start verschieben",
+    "earlierDescription": "Wann hast du tatsächlich angefangen?",
+    "minutesAgo": "vor {minutes} Min.",
+    "apply": "Start verschieben",
+    "discard": "Verwerfen",
+    "discarded": "{label} verworfen",
+    "undo": "Rückgängig",
+    "recent": "Zuletzt erfasste Projekte",
+    "more": "Weitere Aktionen"
   }
 }

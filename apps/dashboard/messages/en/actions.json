@@ -86,6 +86,10 @@
     "tracking": "Tracking {project}",
     "stopped": "Stopped {label} after {length}",
     "discarded": "Discarded {label}: only {length}, too short to keep",
-    "switched": "{was}. Tracking {project}"
+    "switched": "{was}. Tracking {project}",
+    "unchanged": "Nothing to change.",
+    "described": "Updated the note on {project}",
+    "startMoved": "Moved the start of {project}",
+    "nothingToResume": "There is nothing to resume yet."
   }
 }

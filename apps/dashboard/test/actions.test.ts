@@ -233,6 +233,49 @@ test("timer: start, refuse a second start, stale stop, switch, stop", async () =
   expect(core.runningEntry()).toBeUndefined();
 });
 
+test("timer card: edit the note, resume the last entry, move the start (never into the future)", async () => {
+  const a = await makeProject("Card A");
+  const leftover = core.runningEntry();
+  if (leftover) core.finishEntry(leftover.id, new Date(), core.LOCAL_ACTOR);
+
+  ok(await timer.startTimer({ project: a.key, description: "first" }));
+  const running = core.runningEntry();
+  if (!running) throw new Error("nothing running");
+
+  // The note: a stale id is refused, the same text changes nothing, a new one is saved (empty clears it).
+  expect(failed(await timer.setTimerDescription({ id: "stale", description: "x" })).error).toBe(
+    "That timer is no longer running.",
+  );
+  expect(ok(await timer.setTimerDescription({ id: running.id, description: "first" })).message).toBe(
+    "Nothing to change.",
+  );
+  ok(await timer.setTimerDescription({ id: running.id, description: "  second  " }));
+  expect(core.runningEntry()?.description).toBe("second");
+
+  // Resume: refused while a timer runs, then starts again on the last entry's project and note.
+  expect(failed(await timer.resumeLastTimer({})).error).toContain("Already tracking");
+  ok(await timer.stopTimer({ id: running.id, at: "" }));
+  ok(await timer.resumeLastTimer({}));
+  const resumed = core.runningEntry();
+  if (!resumed) throw new Error("nothing resumed");
+  expect(resumed.projectId).toBe(a.project.id);
+  expect(resumed.description).toBe("second");
+  ok(await timer.setTimerDescription({ id: resumed.id, description: "" }));
+  expect(core.runningEntry()?.description).toBeNull();
+
+  // The start is typed on the person's clock (Berlin here) and may not be in the future.
+  const earlier = toZonedInput(ZONE, new Date(Date.now() - 30 * 60_000));
+  ok(await timer.shiftTimerStart({ id: resumed.id, start: earlier }));
+  const moved = core.runningEntry();
+  expect(toZonedInput(ZONE, moved?.startedAt ?? "")).toBe(earlier);
+  const later = toZonedInput(ZONE, new Date(Date.now() + 2 * 3_600_000));
+  expect(failed(await timer.shiftTimerStart({ id: resumed.id, start: later })).error).toBe(
+    "The start time is in the future.",
+  );
+  expect(core.runningEntry()?.startedAt).toBe(moved?.startedAt);
+  core.finishEntry(resumed.id, new Date(), core.LOCAL_ACTOR);
+});
+
 test("entries: add, an untouched edit keeps its seconds, edit, delete and undo", async () => {
   const { project, key } = await makeProject("Entry project");
   const added = ok(

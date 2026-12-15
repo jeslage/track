@@ -104,6 +104,24 @@ export type StopTimerInput = z.infer<typeof stopTimerInput>;
 export const switchTimerInput = startTimerInput.extend({ at: optionalDateTime });
 export type SwitchTimerInput = z.infer<typeof switchTimerInput>;
 
+/** Change the note on the running timer. `id` guards against a stale page. */
+export const timerDescriptionInput = z.object({
+  id: z.string().min(1),
+  description: z.string().trim().max(500, "validation.under500"),
+});
+export type TimerDescriptionInput = z.infer<typeof timerDescriptionInput>;
+
+/** Move the running timer's start ("I actually started earlier"); `start` is on the person's clock. */
+export const timerStartInput = z.object({
+  id: z.string().min(1),
+  start: z.string().min(1, "validation.enterStart").pipe(localDateTime),
+});
+export type TimerStartInput = z.infer<typeof timerStartInput>;
+
+/** Start again on the project and note of the last finished entry. */
+export const resumeTimerInput = z.object({});
+export type ResumeTimerInput = z.infer<typeof resumeTimerInput>;
+
 const requiredDateTime = (message: string) => z.string().min(1, message).pipe(localDateTime);
 const endNotBeforeStart = (v: { start: string; end: string }) => !v.end || v.end >= v.start; // wall times in one zone sort as text
 const endIssue = { message: "validation.notBeforeStart", path: ["end"] };

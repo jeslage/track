@@ -13,7 +13,8 @@
     "title": "Stop {label}",
     "description": "This timer has been running a long time. Forgot to stop it?",
     "when": "When did you stop working?",
-    "leaveEmpty": "Leave empty for now."
+    "leaveEmpty": "Leave empty for now.",
+    "descriptionAt": "Enter when work on this timer ended."
   },
   "dialog": {
     "startFixed": "Track time on {label}.",
@@ -23,5 +24,24 @@
     "chooseProject": "Choose a project",
     "endedAt": "{label} ended at",
     "forgottenHint": "It has been running a long time. Leave empty for now."
+  },
+  "card": {
+    "idleTitle": "No timer running",
+    "idleHint": "Pick up where you left off, or start something new.",
+    "resume": "Resume {label}",
+    "resumeNote": "Resume: {label} · {note}",
+    "noteLabel": "What are you working on?",
+    "notePlaceholder": "Add a note",
+    "stopAt": "Stop at…",
+    "earlier": "Started earlier",
+    "earlierTitle": "Move the start",
+    "earlierDescription": "When did you actually start?",
+    "minutesAgo": "{minutes} min ago",
+    "apply": "Move start",
+    "discard": "Discard",
+    "discarded": "Discarded {label}",
+    "undo": "Undo",
+    "recent": "Recent projects",
+    "more": "More actions"
   }
 }

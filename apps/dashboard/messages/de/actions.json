@@ -86,6 +86,10 @@
     "tracking": "{project} läuft",
     "stopped": "{label} nach {length} gestoppt",
     "discarded": "{label} verworfen: nur {length}, zu kurz zum Behalten",
-    "switched": "{was}. {project} läuft"
+    "switched": "{was}. {project} läuft",
+    "unchanged": "Nichts zu ändern.",
+    "described": "Notiz auf {project} geändert",
+    "startMoved": "Start von {project} verschoben",
+    "nothingToResume": "Es gibt noch nichts zum Fortsetzen."
   }
 }
