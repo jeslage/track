@@ -93,5 +93,11 @@
     "described": "Notiz auf {project} geändert",
     "startMoved": "Start von {project} verschoben",
     "nothingToResume": "Es gibt noch nichts zum Fortsetzen."
+  },
+  "pinned": {
+    "pinned": "An dein Dashboard angeheftet",
+    "unpinned": "Nicht mehr angeheftet",
+    "noProject": "Dieses Projekt gibt es nicht.",
+    "tooMany": "Du kannst bis zu {max} Projekte anheften."
   }
 }

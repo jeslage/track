@@ -177,6 +177,8 @@ export const user = sqliteTable("user", {
   theme: text("theme"),
   /** The dashboard layout this person arranged (JSON, validated by the dashboard); null is the default. Ours. */
   dashboard: text("dashboard"),
+  /** The projects this person pinned to their dashboard (JSON list of project ids, validated by the dashboard); null is none. Ours, not synced. */
+  pinned: text("pinned"),
   /** The dashboard language this person chose (a code from the dashboard's list); null follows their browser. Ours. */
   locale: text("locale"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

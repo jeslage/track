@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  BriefcaseIcon,
   DevicesIcon,
   FileTextIcon,
-  FolderSimpleIcon,
   SlidersIcon,
   SquaresFourIcon,
   TimerIcon,
@@ -18,7 +18,7 @@ import { Tabs } from "@/components/ui/tabs";
 /** Icons by tab value (same ones as the sidebar); a function can't cross from a server page, so they live here. */
 const ICONS: Record<string, ReactNode> = {
   overview: <SquaresFourIcon />,
-  projects: <FolderSimpleIcon />,
+  projects: <BriefcaseIcon />,
   entries: <TimerIcon />,
   reports: <FileTextIcon />,
   team: <UsersThreeIcon />,

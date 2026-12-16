@@ -77,6 +77,10 @@
     "latest": {
       "title": "Letzte Einträge",
       "description": "Deine neuesten Einträge."
+    },
+    "pinned": {
+      "title": "Angeheftete Projekte",
+      "description": "Projekte, die du oft startest, per Klick starten oder stoppen."
     }
   },
   "edit": {
@@ -124,6 +128,7 @@
       "build": "Feature-Arbeit",
       "review": "Code-Review",
       "docs": "Dokumentation"
-    }
+    },
+    "noPinned": "Noch keine angehefteten Projekte. Hefte eines auf seiner Projektseite an."
   }
 }

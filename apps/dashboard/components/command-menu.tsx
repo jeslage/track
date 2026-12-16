@@ -4,11 +4,11 @@ import {
   ArchiveIcon,
   ArrowsLeftRightIcon,
   ArrowUUpLeftIcon,
+  BriefcaseIcon,
   BuildingsIcon,
   DesktopIcon,
   DevicesIcon,
   FileTextIcon,
-  FolderSimpleIcon,
   MagnifyingGlassIcon,
   MoonIcon,
   PencilSimpleIcon,
@@ -93,7 +93,7 @@ export function useCommandMenu(): Menu {
 const PAGES = [
   { href: "/", id: "dashboard", icon: SquaresFourIcon, key: "d" },
   { href: "/entries", id: "entries", icon: TimerIcon, key: "e" },
-  { href: "/projects", id: "projects", icon: FolderSimpleIcon, key: "p" },
+  { href: "/projects", id: "projects", icon: BriefcaseIcon, key: "p" },
   { href: "/clients", id: "clients", icon: BuildingsIcon, key: "c" },
   { href: "/reports", id: "reports", icon: FileTextIcon, key: "r" },
 ];

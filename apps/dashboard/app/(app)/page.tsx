@@ -34,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const editing = params.edit === "1";
   const widgets = await renderWidgets(editing ? WIDGET_IDS : placedWidgets(layout), {
     actor: session.actor,
+    pinned: session.pinned,
     period,
     range,
     zone: session.zone,

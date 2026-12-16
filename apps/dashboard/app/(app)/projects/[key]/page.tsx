@@ -12,6 +12,7 @@ import { PageCommands } from "@/components/page-commands";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
+import { PinButton } from "@/components/pin-button";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
@@ -56,7 +57,7 @@ export default async function Page({
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
-  const { actor, zone } = await requireSession();
+  const { actor, zone, pinned } = await requireSession();
   const t = await getTranslations("projects.detail");
   const locale = await getLocale();
   const tag = intlTag(locale);
@@ -125,6 +126,7 @@ export default async function Page({
                 size="icon-lg"
               />
             )}
+            <PinButton projectId={p.id} pinned={pinned.includes(p.id)} />
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>
         </div>

@@ -360,6 +360,10 @@ export const dashboardLayoutInput = z.object({
 });
 export type DashboardLayoutInput = z.infer<typeof dashboardLayoutInput>;
 
+// Pin or unpin one project on the dashboard.
+export const togglePinInput = z.object({ projectId: z.string().min(1).max(64) });
+export type TogglePinInput = z.infer<typeof togglePinInput>;
+
 // Language (Settings > Preferences). Empty = automatic (the browser's).
 export const localeInput = z.object({
   locale: z.string().refine((v) => v === "" || isLocale(v), "validation.chooseLanguage"),

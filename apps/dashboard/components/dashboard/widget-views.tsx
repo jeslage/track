@@ -1,7 +1,20 @@
 // How each widget looks, given its data. The dashboard feeds them the person's own numbers (`renderWidgets`), the "Add
 // widget" drawer feeds the same views made-up ones (`renderPreviews`), so a preview is always what you would get.
 
-import { PlayIcon } from "@phosphor-icons/react/dist/ssr";
+import {
+  BriefcaseIcon,
+  BuildingsIcon,
+  CalendarDotsIcon,
+  ChartBarIcon,
+  ClockCounterClockwiseIcon,
+  GaugeIcon,
+  ListChecksIcon,
+  PlayIcon,
+  PushPinIcon,
+  SquaresFourIcon,
+  SunIcon,
+  TrophyIcon,
+} from "@phosphor-icons/react/dist/ssr";
 import { formatDuration, formatHours } from "@track/core";
 import { formatClock, formatDay } from "@track/core/pure";
 import Link from "next/link";
@@ -108,7 +121,7 @@ export async function statsView(ctx: ViewContext, stats: PeriodStats) {
 export async function perDayView(ctx: ViewContext, stats: PeriodStats) {
   const t = await getTranslations("dashboard");
   return (
-    <WidgetCard title={t("charts.trackedPerDay")} description={ctx.period.label}>
+    <WidgetCard title={t("charts.trackedPerDay")} icon={<ChartBarIcon />} description={ctx.period.label}>
       <DayChart days={stats.days} clients={stats.clients} />
     </WidgetCard>
   );
@@ -117,7 +130,7 @@ export async function perDayView(ctx: ViewContext, stats: PeriodStats) {
 export async function byClientView(ctx: ViewContext, stats: PeriodStats) {
   const t = await getTranslations("dashboard");
   return (
-    <WidgetCard title={t("charts.byClient")} description={ctx.period.label}>
+    <WidgetCard title={t("charts.byClient")} icon={<BuildingsIcon />} description={ctx.period.label}>
       {stats.clients.length === 0 ? (
         <EmptyState title={t("empty.title")} description={emptyText(t, ctx.range)} />
       ) : (
@@ -130,7 +143,7 @@ export async function byClientView(ctx: ViewContext, stats: PeriodStats) {
 export async function byProjectView(ctx: ViewContext, stats: PeriodStats) {
   const t = await getTranslations("dashboard");
   return (
-    <WidgetCard title={t("charts.byProject")} description={ctx.period.label}>
+    <WidgetCard title={t("charts.byProject")} icon={<BriefcaseIcon />} description={ctx.period.label}>
       {stats.projects.length === 0 ? (
         <EmptyState title={t("empty.title")} description={emptyText(t, ctx.range)} />
       ) : (
@@ -146,7 +159,7 @@ export async function topProjectsView(ctx: ViewContext, stats: PeriodStats) {
   const top = stats.projects.slice(0, 5);
   const max = top[0]?.ms ?? 0;
   return (
-    <WidgetCard title={t("widgets.topProjects.title")} description={ctx.period.label}>
+    <WidgetCard title={t("widgets.topProjects.title")} icon={<TrophyIcon />} description={ctx.period.label}>
       {top.length === 0 ? (
         <EmptyState title={t("empty.title")} description={emptyText(t, ctx.range)} />
       ) : (
@@ -172,7 +185,7 @@ export async function topProjectsView(ctx: ViewContext, stats: PeriodStats) {
 export async function recentView(projects: RecentProject[], running: RunningTimer | undefined, canTrack: boolean) {
   const t = await getTranslations("dashboard");
   return (
-    <WidgetCard title={t("widgets.recent.title")}>
+    <WidgetCard title={t("widgets.recent.title")} icon={<ClockCounterClockwiseIcon />}>
       {projects.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("w.noRecent")}</p>
       ) : (
@@ -196,13 +209,47 @@ export async function recentView(projects: RecentProject[], running: RunningTime
   );
 }
 
+export async function pinnedView(projects: RecentProject[], running: RunningTimer | undefined, canTrack: boolean) {
+  const t = await getTranslations("dashboard");
+  return (
+    <WidgetCard title={t("widgets.pinned.title")} icon={<PushPinIcon />}>
+      {projects.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t("w.noPinned")}</p>
+      ) : (
+        <ul className="space-y-2">
+          {projects.map((p) => (
+            <li key={p.key} className="flex items-center gap-2">
+              <Link
+                href={`/projects/${p.key}`}
+                title={p.client ? `${p.client}: ${p.name}` : p.name}
+                className="group/pinned flex min-w-0 flex-1 items-center gap-2"
+              >
+                <ProjectKey value={p.key} color={p.color} className="w-14 shrink-0 text-center whitespace-nowrap" />
+                <span className="min-w-0 flex-1 truncate text-sm group-hover/pinned:underline">{p.name}</span>
+                {p.client && (
+                  <span className="text-muted-foreground hidden truncate text-xs @md:inline">{p.client}</span>
+                )}
+              </Link>
+              {canTrack && <ProjectTimerButton size="icon-xs" project={p} running={running} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </WidgetCard>
+  );
+}
+
 export async function heatmapView(ctx: ViewContext, daily: DailyTotal[]) {
   const t = await getTranslations("dashboard");
   const tag = intlTag(ctx.locale);
   const max = Math.max(0, ...daily.map((d) => d.ms));
   const date = new Intl.DateTimeFormat(tag, { timeZone: "UTC", dateStyle: "medium" });
   return (
-    <WidgetCard title={t("widgets.heatmap.title")} description={t("widgets.heatmap.description")}>
+    <WidgetCard
+      title={t("widgets.heatmap.title")}
+      icon={<SquaresFourIcon />}
+      description={t("widgets.heatmap.description")}
+    >
       {/* One column per week, cells filling the card's width (a square each), so nothing has to scroll. */}
       <div className="grid auto-cols-fr grid-flow-col grid-rows-7 gap-px @md:gap-0.5 @xl:gap-[3px]">
         {heatWeeks(daily).flatMap((week, w) =>
@@ -244,7 +291,7 @@ export async function weekdaysView(ctx: ViewContext, daily: DailyTotal[]) {
     new Intl.DateTimeFormat(tag, { timeZone: "UTC", weekday: "short" }).format(new Date(Date.UTC(2024, 0, 1 + i))),
   );
   return (
-    <WidgetCard title={t("widgets.weekdays.title")}>
+    <WidgetCard title={t("widgets.weekdays.title")} icon={<CalendarDotsIcon />}>
       <div className="grid h-40 grid-cols-7 items-end gap-2">
         {avg.map((ms, i) => (
           <div
@@ -271,7 +318,7 @@ export async function budgetsView(ctx: ViewContext, rows: BudgetView[]) {
   const t = await getTranslations("dashboard");
   const tag = intlTag(ctx.locale);
   return (
-    <WidgetCard title={t("widgets.budgets.title")}>
+    <WidgetCard title={t("widgets.budgets.title")} icon={<GaugeIcon />}>
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("w.noBudgets")}</p>
       ) : (
@@ -302,7 +349,11 @@ export async function todayView(ctx: ViewContext, entries: ViewEntry[]) {
   const tag = intlTag(ctx.locale);
   const [group] = groupByDay(entries, ctx.zone);
   return (
-    <WidgetCard title={t("widgets.today.title")} description={group ? formatDuration(group.totalMs, tag) : undefined}>
+    <WidgetCard
+      title={t("widgets.today.title")}
+      icon={<SunIcon />}
+      description={group ? formatDuration(group.totalMs, tag) : undefined}
+    >
       {!group ? (
         <p className="text-muted-foreground text-sm">{t("w.noEntriesToday")}</p>
       ) : (
@@ -336,6 +387,7 @@ export async function latestView(ctx: ViewContext, entries: ViewEntry[]) {
   return (
     <WidgetCard
       title={t("widgets.latest.title")}
+      icon={<ListChecksIcon />}
       action={
         <Link href="/entries" className="text-muted-foreground text-xs hover:underline">
           {t("w.viewAll")}

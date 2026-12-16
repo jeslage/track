@@ -1,4 +1,4 @@
-import { ChartBarHorizontalIcon, FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
+import { BriefcaseIcon, ChartBarHorizontalIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -31,7 +31,7 @@ const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 
 const columns = (t: (key: string) => string): ColumnSpec[] => [
   { id: "key", label: t("list.columns.key"), icon: <HashIcon />, sortable: true, className: "w-px font-mono" },
-  { id: "name", label: t("list.columns.name"), icon: <FolderIcon />, sortable: true, hideable: false },
+  { id: "name", label: t("list.columns.name"), icon: <BriefcaseIcon />, sortable: true, hideable: false },
   { id: "client", label: t("list.columns.client"), icon: <UserIcon />, sortable: true, className: "w-px" },
   {
     id: "progress",

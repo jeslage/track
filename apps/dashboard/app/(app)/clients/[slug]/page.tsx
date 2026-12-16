@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, ChartBarHorizontalIcon, ClockIcon, FolderIcon } from "@phosphor-icons/react/dist/ssr";
+import { BriefcaseIcon, CalendarBlankIcon, ChartBarHorizontalIcon, ClockIcon } from "@phosphor-icons/react/dist/ssr";
 import { formatDuration } from "@track/core";
 import { formatDay } from "@track/core/pure";
 import type { Metadata } from "next";
@@ -103,7 +103,7 @@ export default async function Page({
   const rawParams = firstValues(sp);
   const projectSort = parseSort(rawParams, ["project", "period", "progress", "last"], PROJECT_DEFAULT_SORT);
   const projectColumns: ColumnSpec[] = [
-    { id: "project", label: t("columns.project"), icon: <FolderIcon />, sortable: true, hideable: false },
+    { id: "project", label: t("columns.project"), icon: <BriefcaseIcon />, sortable: true, hideable: false },
     {
       id: "period",
       label: period.label,

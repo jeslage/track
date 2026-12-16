@@ -82,5 +82,9 @@
     "billable": "Billable",
     "save": "Save",
     "add": "Add"
+  },
+  "pin": {
+    "pin": "Pin to dashboard",
+    "unpin": "Unpin from dashboard"
   }
 }

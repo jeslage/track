@@ -1,4 +1,4 @@
-import { FolderIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
+import { BriefcaseIcon, HashIcon, UserIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -30,7 +30,7 @@ const columns = (t: (key: string) => string): ColumnSpec[] => [
   {
     id: "projects",
     label: t("list.columns.projects"),
-    icon: <FolderIcon />,
+    icon: <BriefcaseIcon />,
     sortable: true,
     className: "w-px text-right",
   },

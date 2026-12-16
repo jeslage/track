@@ -1,11 +1,11 @@
 import {
+  BriefcaseIcon,
   CalendarBlankIcon,
   CaretLeftIcon,
   CaretRightIcon,
   ClockIcon,
   CurrencyCircleDollarIcon,
   DownloadSimpleIcon,
-  FolderIcon,
   ListBulletsIcon,
   TimerIcon,
   UserIcon,
@@ -81,7 +81,7 @@ export async function ReportView({
   // Money columns only when some project in the report has a rate you may see.
   const withMoney = report.projects.some((p) => p.rate);
   const columns: ColumnSpec[] = [
-    { id: "project", label: t("columns.project"), icon: <FolderIcon />, sortable: true, hideable: false },
+    { id: "project", label: t("columns.project"), icon: <BriefcaseIcon />, sortable: true, hideable: false },
     ...(report.client ? [] : [{ id: "client", label: t("columns.client"), icon: <UserIcon />, sortable: true }]),
     { id: "entries", label: t("columns.entries"), icon: <ListBulletsIcon />, sortable: true, className: num },
     { id: "hours", label: t("columns.hours"), icon: <ClockIcon />, sortable: true, className: num },

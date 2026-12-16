@@ -678,6 +678,26 @@ export function getRecentProjects(actor: Actor, limit = 5, now = new Date()): Re
   return out;
 }
 
+/**
+ * The pinned projects that can still be tracked on, in pin order, as the same rows "recent" uses. An id that is gone,
+ * archived or out of this person's reach is skipped (the stored list is never cleaned up).
+ */
+export function getPinnedProjects(actor: Actor, ids: readonly string[]): RecentProject[] {
+  const active = new Map(listProjects(false, actor).map((p) => [p.id, p]));
+  const out: RecentProject[] = [];
+  for (const id of ids) {
+    const p = active.get(id);
+    if (!p) continue;
+    out.push({
+      key: projectKey(p),
+      name: p.name,
+      client: p.client?.name ?? null,
+      color: clientColorHex(p.client?.color) ?? null,
+    });
+  }
+  return out;
+}
+
 /** Share of the running timer's project budget already used (1 = 100%); null when idle, without a budget, or without the right to see it. */
 export function getRunningUsage(actor: Actor, now = new Date()): number | null {
   const running = runningEntry(actor);

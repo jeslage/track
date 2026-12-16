@@ -11,6 +11,7 @@ export const WIDGET_IDS = [
   "byProject",
   "topProjects",
   "recent",
+  "pinned",
   "heatmap",
   "weekdays",
   "budgets",

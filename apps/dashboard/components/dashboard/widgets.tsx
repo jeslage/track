@@ -8,6 +8,7 @@ import {
   heatmapView,
   latestView,
   perDayView,
+  pinnedView,
   recentView,
   statsView,
   timerPreview,
@@ -24,6 +25,7 @@ import {
   getDailyTotals,
   getLatestEntries,
   getPeriodStats,
+  getPinnedProjects,
   getRecentProjects,
   getRunningTimers,
   getTodayEntries,
@@ -38,7 +40,7 @@ import {
   sampleToday,
 } from "@/lib/widget-samples";
 
-export type WidgetContext = ViewContext & { actor: Actor };
+export type WidgetContext = ViewContext & { actor: Actor; pinned: readonly string[] };
 
 type Nodes = Partial<Record<WidgetId, ReactNode>>;
 
@@ -83,6 +85,13 @@ export async function renderWidgets(ids: readonly WidgetId[], ctx: WidgetContext
       case "recent":
         out.recent = await recentView(
           getRecentProjects(ctx.actor, 5),
+          getRunningTimers(ctx.actor)[0],
+          getCapabilities(ctx.actor).canTrack,
+        );
+        break;
+      case "pinned":
+        out.pinned = await pinnedView(
+          getPinnedProjects(ctx.actor, ctx.pinned),
           getRunningTimers(ctx.actor)[0],
           getCapabilities(ctx.actor).canTrack,
         );
@@ -144,6 +153,9 @@ export async function renderPreviews(ctx: ViewContext, now = new Date()): Promis
         break;
       case "recent":
         out.recent = await recentView(SAMPLE_RECENT, undefined, false);
+        break;
+      case "pinned":
+        out.pinned = await pinnedView(SAMPLE_RECENT, undefined, false);
         break;
       case "heatmap":
         out.heatmap = await heatmapView(ctx, sampleDaily(ctx.zone, 53, now));

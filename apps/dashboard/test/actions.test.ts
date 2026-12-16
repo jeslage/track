@@ -530,6 +530,35 @@ test("dashboard layout: saved in meta without accounts, repeats kept, refused wh
   }
 });
 
+test("pinned projects: toggled in meta without accounts, refused for a missing project, capped, unpin always works", async () => {
+  const pinnedActions = await import("@/lib/actions/pinned");
+  const { PINNED_META_KEY, MAX_PINNED, parsePinned } = await import("@/lib/pinned");
+  const stored = () => parsePinned(core.getMeta(PINNED_META_KEY));
+  try {
+    const { project } = await makeProject("Pin me");
+    const pinned = ok(await pinnedActions.togglePinAction({ projectId: project.id }));
+    expect(pinned.pinned).toBe(true);
+    expect(stored()).toEqual([project.id]);
+    // A project that doesn't exist can't be pinned.
+    failed(await pinnedActions.togglePinAction({ projectId: "nope" }));
+    expect(stored()).toEqual([project.id]);
+    // Unpinning works, and also for an id that no longer resolves.
+    core.setMeta(PINNED_META_KEY, JSON.stringify([project.id, "gone"]));
+    expect(ok(await pinnedActions.togglePinAction({ projectId: "gone" })).pinned).toBe(false);
+    expect(stored()).toEqual([project.id]);
+    // The limit.
+    const ids = [project.id];
+    for (let i = 1; i < MAX_PINNED; i++) ids.push((await makeProject(`Pin ${i}`)).project.id);
+    core.setMeta(PINNED_META_KEY, JSON.stringify(ids));
+    const extra = (await makeProject("One too many")).project;
+    failed(await pinnedActions.togglePinAction({ projectId: extra.id }));
+    expect(stored()).toHaveLength(MAX_PINNED);
+    expect(ok(await pinnedActions.togglePinAction({ projectId: project.id })).pinned).toBe(false);
+  } finally {
+    core.deleteMeta(PINNED_META_KEY);
+  }
+});
+
 test("project notes are saved as Markdown, cleared with an empty value, and capped", async () => {
   const { project } = await makeProject("Notes project");
   const form = (notes: string) => ({

@@ -82,5 +82,9 @@
     "billable": "Abrechenbar",
     "save": "Speichern",
     "add": "Hinzufügen"
+  },
+  "pin": {
+    "pin": "An Dashboard anheften",
+    "unpin": "Vom Dashboard lösen"
   }
 }

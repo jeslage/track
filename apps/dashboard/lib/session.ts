@@ -5,6 +5,7 @@ import {
   organizationZone,
   userDashboard,
   userLocale,
+  userPinned,
   userTheme,
   userZone,
 } from "@track/auth";
@@ -16,6 +17,7 @@ import { accountsEnabled, authMode } from "@/lib/auth-mode";
 import { DASHBOARD_META_KEY } from "@/lib/dashboard-layout";
 import { LOCALE_COOKIE, LOCALE_META_KEY } from "@/lib/locale-cookie";
 import { pickLocale } from "@/lib/locales";
+import { PINNED_META_KEY, parsePinned } from "@/lib/pinned";
 import { THEME_COOKIE, THEME_META_KEY } from "@/lib/theme-cookie";
 import { resolveTheme } from "@/lib/themes";
 import { ZONE_COOKIE } from "@/lib/zone-cookie";
@@ -34,6 +36,8 @@ export type Session = {
   theme: string;
   /** The dashboard layout this person arranged (the stored JSON; null = the default, see `parseLayout`). */
   dashboard: string | null;
+  /** Ids of the projects this person pinned to the dashboard, in order. */
+  pinned: string[];
   /** The language (a code from `lib/locales.ts`) this person sees. */
   locale: string;
   /** Identifies this browser's login among the owner's devices. */
@@ -61,6 +65,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
       reportZone: zone,
       theme,
       dashboard: getMeta(DASHBOARD_META_KEY) ?? null,
+      pinned: parsePinned(getMeta(PINNED_META_KEY)),
       locale,
       sessionId: null,
     };
@@ -79,6 +84,7 @@ export const currentSession = cache(async (): Promise<Session | null> => {
     reportZone: organizationZone(),
     theme: resolveTheme(userTheme(found.user.id) ?? (await cookies()).get(THEME_COOKIE)?.value),
     dashboard: userDashboard(found.user.id) ?? null,
+    pinned: parsePinned(userPinned(found.user.id)),
     locale: pickLocale(
       userLocale(found.user.id),
       (await cookies()).get(LOCALE_COOKIE)?.value,

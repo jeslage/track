@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  BriefcaseIcon,
   CalendarBlankIcon,
   ClockIcon,
-  FolderIcon,
   TextAlignLeftIcon,
   TimerIcon,
   UserIcon,
@@ -48,7 +48,7 @@ function columns(opts: {
     cols.push({
       id: "project",
       enableHiding: false,
-      meta: { label: opts.labels.project, icon: <FolderIcon />, className: "w-px" },
+      meta: { label: opts.labels.project, icon: <BriefcaseIcon />, className: "w-px" },
       enableSorting: true,
       cell: ({
         row: {

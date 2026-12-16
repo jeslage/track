@@ -77,6 +77,10 @@
     "latest": {
       "title": "Latest entries",
       "description": "Your most recent entries."
+    },
+    "pinned": {
+      "title": "Pinned projects",
+      "description": "Projects you start often, one click to start or stop."
     }
   },
   "edit": {
@@ -124,6 +128,7 @@
       "build": "Feature work",
       "review": "Code review",
       "docs": "Documentation"
-    }
+    },
+    "noPinned": "No pinned projects yet. Pin one from its project page."
   }
 }

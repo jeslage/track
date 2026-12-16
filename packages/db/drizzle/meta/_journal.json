@@ -120,6 +120,13 @@
       "when": 1797350141900,
       "tag": "0016_goofy_gunslinger",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797413899320,
+      "tag": "0017_quick_lady_bullseye",
+      "breakpoints": true
     }
   ]
 }

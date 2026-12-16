@@ -1,11 +1,11 @@
 "use client";
 
 import {
+  BriefcaseIcon,
   BuildingsIcon,
   CaretUpDownIcon,
   DevicesIcon,
   FileTextIcon,
-  FolderSimpleIcon,
   GearSixIcon,
   SignOutIcon,
   SlidersIcon,
@@ -52,7 +52,7 @@ const ITEM =
 const items = [
   { href: "/", key: "dashboard", icon: SquaresFourIcon },
   { href: "/entries", key: "entries", icon: TimerIcon },
-  { href: "/projects", key: "projects", icon: FolderSimpleIcon },
+  { href: "/projects", key: "projects", icon: BriefcaseIcon },
   { href: "/clients", key: "clients", icon: BuildingsIcon },
   { href: "/reports", key: "reports", icon: FileTextIcon },
 ];

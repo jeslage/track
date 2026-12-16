@@ -420,6 +420,16 @@ export function setUserDashboard(userId: string, dashboard: string | null, db: D
   db.update(user).set({ dashboard }).where(eq(user.id, userId)).run();
 }
 
+/** The projects a person pinned (JSON list of project ids; the dashboard validates it), or undefined for none. */
+export function userPinned(userId: string, db: Db = getDb()): string | undefined {
+  return db.select({ pinned: user.pinned }).from(user).where(eq(user.id, userId)).get()?.pinned ?? undefined;
+}
+
+/** A person's own pinned projects; null clears them. Nobody else's. */
+export function setUserPinned(userId: string, pinned: string | null, db: Db = getDb()) {
+  db.update(user).set({ pinned }).where(eq(user.id, userId)).run();
+}
+
 /** The dashboard language a person chose (a code; the dashboard validates it), or undefined for automatic. */
 export function userLocale(userId: string, db: Db = getDb()): string | undefined {
   return db.select({ locale: user.locale }).from(user).where(eq(user.id, userId)).get()?.locale ?? undefined;

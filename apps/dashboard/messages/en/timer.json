@@ -43,5 +43,6 @@
     "undo": "Undo",
     "recent": "Recent projects",
     "more": "More actions"
-  }
+  },
+  "pinned": "Pinned projects"
 }

@@ -93,5 +93,11 @@
     "described": "Updated the note on {project}",
     "startMoved": "Moved the start of {project}",
     "nothingToResume": "There is nothing to resume yet."
+  },
+  "pinned": {
+    "pinned": "Pinned to your dashboard",
+    "unpinned": "Unpinned",
+    "noProject": "That project doesn't exist.",
+    "tooMany": "You can pin up to {max} projects."
   }
 }

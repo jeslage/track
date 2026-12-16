@@ -43,5 +43,6 @@
     "undo": "Rückgängig",
     "recent": "Zuletzt erfasste Projekte",
     "more": "Weitere Aktionen"
-  }
+  },
+  "pinned": "Angeheftete Projekte"
 }
