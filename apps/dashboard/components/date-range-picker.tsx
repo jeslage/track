@@ -27,20 +27,29 @@ export function DateRangePicker({
   from,
   to,
   onChange,
+  onClose,
   invalid,
   id,
+  className,
 }: {
   from: string;
   to: string;
   onChange: (from: string, to: string) => void;
+  /** Called when the popover closes, i.e. when the person is done picking. */
+  onClose?: () => void;
   invalid?: boolean;
   id?: string;
+  className?: string;
 }) {
   const t = useTranslations("entries.pickers");
   const zone = useZone();
   const locale = useLocale();
   const today = dayToDate(dayKey(zone, new Date()));
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next && open) onClose?.();
+  };
   const selected: DateRange | undefined = from
     ? { from: dayToDate(from), to: to ? dayToDate(to) : undefined }
     : undefined;
@@ -56,7 +65,7 @@ export function DateRangePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-72")}>
+      <PopoverTrigger id={id} type="button" aria-invalid={invalid} className={cn(pickerTrigger, "w-72", className)}>
         <CalendarBlankIcon />
         {label ?? t("anyDate")}
       </PopoverTrigger>
@@ -73,7 +82,16 @@ export function DateRangePicker({
           onSelect={(range) => onChange(range?.from ? dateToDay(range.from) : "", range?.to ? dateToDay(range.to) : "")}
         />
         <div className="flex justify-end gap-2 border-t p-2">
-          <Button type="button" variant="ghost" size="sm" disabled={!label} onClick={() => onChange("", "")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={!label}
+            onClick={() => {
+              onChange("", "");
+              setOpen(false);
+            }}
+          >
             <XIcon /> {t("clear")}
           </Button>
           <Button type="button" size="sm" onClick={() => setOpen(false)}>

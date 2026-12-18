@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Zeiteinträge",
-    "history": "Verlauf",
     "ignoredUnknown": "Unbekannte Angaben ignoriert: {items}.",
     "noMatch": "Keine passenden Zeiteinträge."
   },
@@ -54,7 +53,9 @@
     "project": "Projekt",
     "all": "Alle",
     "apply": "Anwenden",
-    "reset": "Zurücksetzen"
+    "reset": "Zurücksetzen",
+    "filters": "Filter",
+    "filtersDescription": "Zeiteinträge nach Kunde oder Projekt eingrenzen."
   },
   "pagination": {
     "label": "Seitennavigation",
@@ -96,5 +97,14 @@
     "apply": "Übernehmen",
     "remove": "Entfernen",
     "invalidLink": "Verwende eine Web- oder E-Mail-Adresse"
+  },
+  "views": {
+    "label": "Ansicht",
+    "timeline": "Zeitleiste",
+    "daily": "Zusammenfassung"
+  },
+  "daily": {
+    "entries": "{count, plural, one {# Eintrag} other {# Einträge}}",
+    "running": "läuft"
   }
 }

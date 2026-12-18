@@ -74,3 +74,82 @@ export const entryHeight = (ms: number) =>
 
 /** Height of an idle gap on the rail: proportional too, but capped so the day stays compact. */
 export const gapHeight = (ms: number) => Math.round(clamp((ms / 3_600_000) * PX_PER_HOUR, GAP_PX.min, GAP_PX.max));
+
+/** What the per-day, per-project summary needs of an entry. */
+export type SummaryEntry = TimelineEntry & {
+  projectId: string;
+  key: string;
+  project: string;
+  client: string | null;
+  clientColor: string | null;
+  description: string | null;
+  running: boolean;
+  /** Whose it is, when it isn't yours. */
+  person: string | null;
+};
+
+export type ProjectDaySum = {
+  projectId: string;
+  key: string;
+  project: string;
+  client: string | null;
+  clientColor: string | null;
+  person: string | null;
+  totalMs: number;
+  count: number;
+  /** Trimmed, without duplicates, oldest entry first. */
+  descriptions: string[];
+  /** At least one entry is still running, so the total is "so far". */
+  running: boolean;
+};
+
+export type DaySummary = { day: string; totalMs: number; rows: ProjectDaySum[] };
+
+/**
+ * Entries summed per day and project in `zone` (an entry counts on the day it started, like the timeline). Days come
+ * newest first; within a day the biggest project comes first.
+ * Other people's time on the same project is a row of its own, so it never ends up in your hours.
+ */
+export function sumByDayProject(entries: SummaryEntry[], zone: Zone): DaySummary[] {
+  const days = new Map<string, { day: string; totalMs: number; rows: Map<string, ProjectDaySum> }>();
+  // Oldest first, so descriptions read in the order the work happened.
+  const ordered = [...entries].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  for (const e of ordered) {
+    const day = entryDay(zone, e);
+    let d = days.get(day);
+    if (!d) {
+      d = { day, totalMs: 0, rows: new Map() };
+      days.set(day, d);
+    }
+    const rowKey = `${e.projectId}\u0000${e.person ?? ""}`;
+    let row = d.rows.get(rowKey);
+    if (!row) {
+      row = {
+        projectId: e.projectId,
+        key: e.key,
+        project: e.project,
+        client: e.client,
+        clientColor: e.clientColor,
+        person: e.person,
+        totalMs: 0,
+        count: 0,
+        descriptions: [],
+        running: false,
+      };
+      d.rows.set(rowKey, row);
+    }
+    row.totalMs += e.durationMs;
+    row.count += 1;
+    row.running ||= e.running;
+    d.totalMs += e.durationMs;
+    const text = e.description?.trim();
+    if (text && !row.descriptions.includes(text)) row.descriptions.push(text);
+  }
+  return [...days.values()]
+    .sort((a, b) => b.day.localeCompare(a.day))
+    .map(({ day, totalMs, rows }) => ({
+      day,
+      totalMs,
+      rows: [...rows.values()].sort((a, b) => b.totalMs - a.totalMs || a.key.localeCompare(b.key)),
+    }));
+}

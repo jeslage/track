@@ -56,12 +56,12 @@ export function EntryActions({ entry }: { entry: TimerEntry }) {
   );
 }
 
-/** "Add entry" button; `project` (a key) preselects the project. */
-export function AddEntryButton({ project }: { project?: string }) {
+/** "Add entry" button; `project` (a key) preselects the project, `size` defaults to large. */
+export function AddEntryButton({ project, size = "lg" }: { project?: string; size?: "default" | "lg" }) {
   const t = useTranslations("entries.actions");
   const editor = useEntryEditor();
   return (
-    <Button size="lg" onClick={() => editor.add(project)}>
+    <Button size={size} onClick={() => editor.add(project)}>
       <PlusIcon data-icon="inline-start" /> {t("add")}
     </Button>
   );

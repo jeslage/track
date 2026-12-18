@@ -63,8 +63,11 @@ export type HistoryFilters = z.output<typeof historyFilters>;
 export type HistoryFiltersInput = z.input<typeof historyFilters>;
 
 /** The /entries URL: the filters plus the page number (the timeline has a fixed order, so no `sort`; an old one is ignored). */
+export const historyViews = ["timeline", "daily"] as const;
 export const historyParams = historyBase
   .extend({
+    /** `timeline`: every entry on a rail; `daily`: time summed per day and project. An unknown value means the timeline. */
+    view: z.enum(historyViews).catch("timeline"),
     page: z.coerce.number().int().min(1).default(1),
   })
   .refine(fromBeforeTo, fromBeforeToIssue);

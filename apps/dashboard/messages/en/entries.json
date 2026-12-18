@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Time entries",
-    "history": "History",
     "ignoredUnknown": "Ignored unknown {items}.",
     "noMatch": "No entries match."
   },
@@ -54,7 +53,9 @@
     "project": "Project",
     "all": "All",
     "apply": "Apply",
-    "reset": "Reset"
+    "reset": "Reset",
+    "filters": "Filters",
+    "filtersDescription": "Narrow the entries down by client or project."
   },
   "pagination": {
     "label": "Pagination",
@@ -96,5 +97,14 @@
     "apply": "Apply",
     "remove": "Remove",
     "invalidLink": "Use a web or mail address"
+  },
+  "views": {
+    "label": "View",
+    "timeline": "Timeline",
+    "daily": "Summary"
+  },
+  "daily": {
+    "entries": "{count, plural, one {# entry} other {# entries}}",
+    "running": "running"
   }
 }

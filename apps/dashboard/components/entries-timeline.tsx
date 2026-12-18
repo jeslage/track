@@ -43,6 +43,7 @@ export async function EntriesTimeline({
           <header className="bg-background/90 sticky top-0 z-10 flex items-baseline justify-between border-b py-2 backdrop-blur">
             <h3 className="font-semibold">{formatDay(zone, dayStart(zone, group.day), DAY, tag)}</h3>
             <div className="flex items-center gap-3">
+              <span className="text-muted-foreground text-sm tabular-nums">{formatDuration(group.totalMs, tag)}</span>
               {/* how the day split across clients */}
               <div aria-hidden className="bg-muted flex h-1.5 w-24 overflow-hidden rounded-full">
                 {colorShares(group.items.flatMap((i) => (i.kind === "entry" ? [i.entry] : []))).map((s) => (
@@ -52,7 +53,6 @@ export async function EntriesTimeline({
                   />
                 ))}
               </div>
-              <span className="text-muted-foreground text-sm tabular-nums">{formatDuration(group.totalMs, tag)}</span>
             </div>
           </header>
           <ol className="isolate ml-2 pt-8 pb-5">
