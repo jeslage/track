@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/jeslage/track/compare/v0.5.0...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* **dashboard:** pinned projects with a dashboard widget ([bf26096](https://github.com/jeslage/track/commit/bf26096d6f1aba006922762d1fcb92e01f975fec))
+
 ## [0.5.0](https://github.com/jeslage/track/compare/v0.4.1...v0.5.0) (2026-12-15)
 
 
