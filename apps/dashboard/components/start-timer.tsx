@@ -72,15 +72,15 @@ export async function StartTimer() {
         {list(t("pinned"), <PushPinIcon />, pinned)}
         {list(t("recent"), <ClockCounterClockwiseIcon />, recent)}
         {running ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2">
             <TimerDialog
               mode="switch"
               projects={getTrackableProjects(actor)}
               forgotten={running.forgotten ? { label: `${running.key} ${running.project}` } : undefined}
               trigger={
-                <Button variant="secondary" className="flex-1 basis-auto">
-                  <ArrowsLeftRightIcon data-icon="inline-start" />
-                  {t("switch")}
+                <Button variant="secondary" size="icon" title={t("switch")}>
+                  <ArrowsLeftRightIcon />
+                  <span className="sr-only">{t("switch")}</span>
                 </Button>
               }
             />
@@ -89,7 +89,7 @@ export async function StartTimer() {
               forgotten={running.forgotten}
               label={`${running.key} ${running.project}`}
               size="default"
-              className="flex-1 basis-auto"
+              className="min-w-0 flex-1"
             />
           </div>
         ) : (
