@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/jeslage/track/compare/v0.6.0...v0.7.0) (2026-12-18)
+
+
+### Features
+
+* **dashboard:** icon-only switch button beside stop in the sidebar timer ([d819c2d](https://github.com/jeslage/track/commit/d819c2d9ac8c90fe036d37319042a0ec0ab907f7))
+* **dashboard:** summary view on the time entries page ([baf2b95](https://github.com/jeslage/track/commit/baf2b9576ebdac04ba8a47d708f7311a79ee984e))
+
 ## [0.6.0](https://github.com/jeslage/track/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
