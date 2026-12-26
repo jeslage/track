@@ -4,7 +4,16 @@
 import { addDays as addDayKeys, dayKey, type Zone, zonedInstant } from "@track/core/pure";
 import { addDays, startOfDay, startOfWeek } from "@/lib/buckets";
 import type { PeriodStats } from "@/lib/data";
-import { type DailyTotal, dailyTotals, type ViewEntry } from "@/lib/widget-stats";
+import {
+  averageDay,
+  type DailyTotal,
+  type DayBlock,
+  dailyTotals,
+  dayAxis,
+  type Schedule,
+  type ViewEntry,
+  weekGroups,
+} from "@/lib/widget-stats";
 
 const H = 3_600_000;
 const M = 60_000;
@@ -51,6 +60,38 @@ export function sampleStats(days: { label: string; today: boolean }[]): PeriodSt
       ms: Math.round(totalMs * clientShare[i]),
       color: c.color,
     })).sort((a, b) => b.ms - a.ms),
+  };
+}
+
+/** The period's days as blocks of work: weekdays from about 08:30, a lunch break, the sample projects taking turns. */
+export function sampleSchedule(days: { key: string; label: string; today: boolean }[]): Schedule {
+  const series = SAMPLE_PROJECTS.map((p) => ({ id: p.key, key: p.key, name: p.name, color: p.color, ms: 0 }));
+  const scheduled = days.map((d, i) => {
+    const blocks: DayBlock[] = [];
+    if (i % 7 < 5 && pseudo(i + 3) > 0.12) {
+      let at = 8 * 60 + 15 + Math.round(pseudo(i) * 90); // arrives between 08:15 and 09:45
+      const parts = 2 + (i % 3); // 2 to 4 stretches, a lunch break after the first two
+      for (let j = 0; j < parts; j++) {
+        const length = 45 + Math.round(pseudo(i * 5 + j) * 135);
+        blocks.push({ from: at, to: at + length, series: Math.floor(pseudo(i * 3 + j + 7) * SAMPLE_PROJECTS.length) });
+        at += length + (j === 1 ? 45 : 10);
+      }
+    }
+    for (const b of blocks) series[b.series].ms += (b.to - b.from) * M;
+    return {
+      key: d.key,
+      label: d.label,
+      today: d.today,
+      ms: blocks.reduce((a, b) => a + (b.to - b.from) * M, 0),
+      blocks,
+    };
+  });
+  return {
+    series,
+    days: scheduled,
+    weeks: weekGroups(days.map((d) => d.key)),
+    average: averageDay(scheduled),
+    axis: dayAxis(scheduled.flatMap((d) => d.blocks)),
   };
 }
 

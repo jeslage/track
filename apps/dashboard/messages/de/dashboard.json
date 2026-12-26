@@ -42,6 +42,10 @@
       "title": "Erfasst pro Tag",
       "description": "Stunden pro Tag im Zeitraum, nach Kunde gestapelt."
     },
+    "schedule": {
+      "title": "Tagesverlauf",
+      "description": "Wann du jeden Tag gearbeitet hast, von Beginn bis Ende, nach Projekt eingefärbt und nach Kalenderwoche gruppiert."
+    },
     "byClient": {
       "title": "Nach Kunde",
       "description": "Wie sich die Zeit des Zeitraums auf Kunden verteilt."
@@ -129,6 +133,13 @@
       "review": "Code-Review",
       "docs": "Dokumentation"
     },
-    "noPinned": "Noch keine angehefteten Projekte. Hefte eines auf seiner Projektseite an."
+    "noPinned": "Noch keine angehefteten Projekte. Hefte eines auf seiner Projektseite an.",
+    "week": "KW {week}",
+    "other": "Sonstige",
+    "range": "{from}–{to}",
+    "dayTotal": "{duration} gesamt",
+    "avg": "Ø {time}",
+    "avgStart": "Durchschnittlicher Beginn",
+    "avgEnd": "Durchschnittliches Ende"
   }
 }

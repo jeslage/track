@@ -10,6 +10,7 @@ import {
   perDayView,
   pinnedView,
   recentView,
+  scheduleView,
   statsView,
   timerPreview,
   todayView,
@@ -28,6 +29,7 @@ import {
   getPinnedProjects,
   getRecentProjects,
   getRunningTimers,
+  getSchedule,
   getTodayEntries,
 } from "@/lib/data";
 import {
@@ -36,6 +38,7 @@ import {
   type SampleNames,
   sampleDaily,
   sampleLatest,
+  sampleSchedule,
   sampleStats,
   sampleToday,
 } from "@/lib/widget-samples";
@@ -72,6 +75,9 @@ export async function renderWidgets(ids: readonly WidgetId[], ctx: WidgetContext
         break;
       case "perDay":
         if (stats) out.perDay = await perDayView(ctx, stats);
+        break;
+      case "schedule":
+        out.schedule = await scheduleView(ctx, getSchedule(ctx.period, ctx.actor));
         break;
       case "byClient":
         if (stats) out.byClient = await byClientView(ctx, stats);
@@ -141,6 +147,9 @@ export async function renderPreviews(ctx: ViewContext, now = new Date()): Promis
         break;
       case "perDay":
         out.perDay = await perDayView(ctx, stats);
+        break;
+      case "schedule":
+        out.schedule = await scheduleView(ctx, sampleSchedule(ctx.period.days));
         break;
       case "byClient":
         out.byClient = await byClientView(ctx, stats);

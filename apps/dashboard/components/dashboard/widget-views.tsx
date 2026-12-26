@@ -7,6 +7,7 @@ import {
   CalendarDotsIcon,
   ChartBarIcon,
   ClockCounterClockwiseIcon,
+  ClockIcon,
   GaugeIcon,
   ListChecksIcon,
   PlayIcon,
@@ -28,6 +29,7 @@ import { ProjectTimerButton } from "@/components/project-timer-button";
 import { StatStrip } from "@/components/stat-strip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ClientChart, DayChart, ProjectChart } from "@/components/week-charts";
 import type { PeriodStats, RecentProject, RunningTimer } from "@/lib/data";
 import { usageLevel } from "@/lib/hours";
@@ -35,7 +37,14 @@ import { intlTag } from "@/lib/locales";
 import type { Period } from "@/lib/period";
 import { groupByDay } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
-import { type DailyTotal, heatLevel, heatWeeks, type ViewEntry, weekdayAverages } from "@/lib/widget-stats";
+import {
+  type DailyTotal,
+  heatLevel,
+  heatWeeks,
+  type Schedule,
+  type ViewEntry,
+  weekdayAverages,
+} from "@/lib/widget-stats";
 
 /** What a view needs to know about the page it is on (not the person: that is the data). */
 export type ViewContext = {
@@ -123,6 +132,224 @@ export async function perDayView(ctx: ViewContext, stats: PeriodStats) {
   return (
     <WidgetCard title={t("charts.trackedPerDay")} icon={<ChartBarIcon />} description={ctx.period.label}>
       <DayChart days={stats.days} clients={stats.clients} />
+    </WidgetCard>
+  );
+}
+
+const CHART_FILLS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+
+/** A project's colour in the schedule: its client's, lighter for each further project of the same client; grey for "other". */
+function seriesFills(series: Schedule["series"]): string[] {
+  const seen = new Map<string, number>();
+  return series.map((p, i) => {
+    if (p.other) return "color-mix(in oklab, var(--muted-foreground) 60%, var(--background))";
+    if (!p.color) return CHART_FILLS[i % CHART_FILLS.length];
+    const n = seen.get(p.color) ?? 0;
+    seen.set(p.color, n + 1);
+    return `color-mix(in oklab, ${p.color} ${Math.max(35, 100 - n * 20)}%, var(--background))`;
+  });
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** Minutes on a day's clock as `HH:mm`. */
+const clockText = (min: number) => `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`; // 1440 reads "24:00"
+
+/**
+ * When the work happened: a column per day of the period under calendar-week headers, the day's clock on the y-axis
+ * and a block from the start to the end of each stretch of work, in the colour of its project.
+ */
+export async function scheduleView(ctx: ViewContext, schedule: Schedule) {
+  const t = await getTranslations("dashboard");
+  const tag = intlTag(ctx.locale);
+  const { axis, days, weeks, series } = schedule;
+  const fills = seriesFills(series);
+  const startMin = axis.from * 60;
+  const spanMin = (axis.to - axis.from) * 60;
+  const pct = (min: number) => `${((min - startMin) / spanMin) * 100}%`;
+  const ticks = Array.from(
+    { length: Math.floor((axis.to - axis.from) / axis.step) + 1 },
+    (_, i) => axis.from + i * axis.step,
+  );
+  const date = new Intl.DateTimeFormat(tag, { timeZone: "UTC", dateStyle: "medium" });
+  const dayDate = (key: string) => date.format(new Date(`${key}T12:00:00Z`));
+  const seriesName = (i: number) => (series[i].other ? t("w.other") : series[i].name);
+  const group = (count: number) => ({ flex: `${count} 1 0`, minWidth: 0 });
+  const labelCls = ctx.range === "week" ? "" : "hidden @md:block";
+  const hasWork = days.some((d) => d.blocks.length > 0);
+  const averages = schedule.average
+    ? [
+        {
+          at: schedule.average.start,
+          label: t("w.avg", { time: clockText(schedule.average.start) }),
+          title: t("w.avgStart"),
+        },
+        {
+          at: schedule.average.end,
+          label: t("w.avg", { time: clockText(schedule.average.end) }),
+          title: t("w.avgEnd"),
+        },
+      ]
+    : [];
+
+  return (
+    <WidgetCard title={t("widgets.schedule.title")} icon={<ClockIcon />} description={ctx.period.label}>
+      {!hasWork ? (
+        <EmptyState title={t("empty.title")} description={emptyText(t, ctx.range)} />
+      ) : (
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            <div className="text-muted-foreground w-14 shrink-0 text-[11px] tabular-nums">
+              <div className="h-5" />
+              <div className="relative h-56 @xl:h-72">
+                {ticks
+                  .filter((h) => !averages.some((m) => Math.abs(h * 60 - m.at) < spanMin * 0.07))
+                  .map((h) => (
+                    <span
+                      key={h}
+                      className="absolute right-0 -translate-y-1/2 leading-none"
+                      style={{ top: pct(h * 60) }}
+                    >
+                      {pad2(h)}:00
+                    </span>
+                  ))}
+                {averages.map((m) => (
+                  <span
+                    key={m.title}
+                    title={m.title}
+                    className="text-foreground absolute right-0 -translate-y-1/2 leading-none font-medium"
+                    style={{ top: pct(m.at) }}
+                  >
+                    {m.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex h-5">
+                {weeks.map((w) => (
+                  <div
+                    key={w.start}
+                    style={group(w.count)}
+                    className="text-muted-foreground border-l border-dashed pl-1 text-[11px] leading-5 whitespace-nowrap"
+                  >
+                    {t("w.week", { week: w.week })}
+                  </div>
+                ))}
+              </div>
+              <div className="relative h-56 @xl:h-72">
+                {ticks.map((h) => (
+                  <div key={h} className="border-border/70 absolute inset-x-0 border-t" style={{ top: pct(h * 60) }} />
+                ))}
+                {averages.map((m) => (
+                  <div
+                    key={m.title}
+                    className="border-foreground/50 pointer-events-none absolute inset-x-0 z-10 border-t border-dashed"
+                    style={{ top: pct(m.at) }}
+                  />
+                ))}
+                <div className="absolute inset-0 flex">
+                  {weeks.map((w) => (
+                    <div key={w.start} style={group(w.count)} className="flex border-l border-dashed">
+                      {days.slice(w.start, w.start + w.count).map((d) => (
+                        <div key={d.key} className={cn("relative min-w-0 flex-1 px-px", d.today && "bg-muted/50")}>
+                          {d.blocks.map((b, i) => {
+                            const range = t("w.range", { from: clockText(b.from), to: clockText(b.to) });
+                            const perProject = series
+                              .map((p, si) => ({
+                                si,
+                                p,
+                                ms: d.blocks
+                                  .filter((x) => x.series === si)
+                                  .reduce((a, x) => a + (x.to - x.from) * 60_000, 0),
+                              }))
+                              .filter((x) => x.ms > 0);
+                            return (
+                              <Popover
+                                // biome-ignore lint/suspicious/noArrayIndexKey: blocks have no id; the list never reorders
+                                key={i}
+                              >
+                                <PopoverTrigger
+                                  openOnHover
+                                  delay={60}
+                                  closeDelay={0}
+                                  aria-label={`${dayDate(d.key)}: ${seriesName(b.series)}, ${range}`}
+                                  className="absolute inset-x-px min-h-0.5 cursor-default rounded-[3px] border border-[var(--card)]"
+                                  style={{
+                                    top: pct(Math.max(b.from, startMin)),
+                                    height: `${((Math.min(b.to, axis.to * 60) - Math.max(b.from, startMin)) / spanMin) * 100}%`,
+                                    backgroundColor: fills[b.series],
+                                  }}
+                                />
+                                <PopoverContent side="right" className="w-60 gap-2 rounded-2xl p-3 text-xs">
+                                  <div className="flex items-baseline justify-between gap-3">
+                                    <span className="font-medium">{dayDate(d.key)}</span>
+                                    <span className="text-muted-foreground tabular-nums">
+                                      {t("w.dayTotal", { duration: formatDuration(d.ms, tag) })}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className="size-2.5 shrink-0 rounded-full"
+                                      style={{ backgroundColor: fills[b.series] }}
+                                    />
+                                    <span className="min-w-0 flex-1 truncate font-medium">{seriesName(b.series)}</span>
+                                    <span className="tabular-nums">{range}</span>
+                                    <span className="text-muted-foreground tabular-nums">
+                                      {formatDuration((b.to - b.from) * 60_000, tag)}
+                                    </span>
+                                  </div>
+                                  {perProject.length > 1 && (
+                                    <ul className="border-border space-y-1 border-t pt-2">
+                                      {perProject.map((x) => (
+                                        <li key={x.p.id} className="flex items-center gap-2">
+                                          <span
+                                            className="size-2 shrink-0 rounded-full"
+                                            style={{ backgroundColor: fills[x.si] }}
+                                          />
+                                          <span className="min-w-0 flex-1 truncate">{seriesName(x.si)}</span>
+                                          <span className="text-muted-foreground tabular-nums">
+                                            {formatDuration(x.ms, tag)}
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </PopoverContent>
+                              </Popover>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex">
+                {weeks.map((w) => (
+                  <div key={w.start} style={group(w.count)} className="flex border-l border-transparent">
+                    {days.slice(w.start, w.start + w.count).map((d) => {
+                      const weekend = (new Date(`${d.key}T12:00:00Z`).getUTCDay() + 6) % 7 >= 5;
+                      return (
+                        <div
+                          key={d.key}
+                          className={cn(
+                            "min-w-0 flex-1 pt-1.5 text-center text-[11px] tabular-nums",
+                            labelCls,
+                            d.today ? "text-foreground font-medium" : "text-muted-foreground",
+                            weekend && !d.today && "opacity-60",
+                          )}
+                        >
+                          {d.label}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </WidgetCard>
   );
 }

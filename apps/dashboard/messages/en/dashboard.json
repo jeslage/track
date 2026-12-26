@@ -42,6 +42,10 @@
       "title": "Tracked per day",
       "description": "Hours per day for the period, stacked by client."
     },
+    "schedule": {
+      "title": "Daily schedule",
+      "description": "When you worked each day, from start to end, coloured by project and grouped by calendar week."
+    },
     "byClient": {
       "title": "By client",
       "description": "How the period's time splits across clients."
@@ -129,6 +133,13 @@
       "review": "Code review",
       "docs": "Documentation"
     },
-    "noPinned": "No pinned projects yet. Pin one from its project page."
+    "noPinned": "No pinned projects yet. Pin one from its project page.",
+    "week": "CW {week}",
+    "other": "Other",
+    "range": "{from}–{to}",
+    "dayTotal": "{duration} in total",
+    "avg": "Ø {time}",
+    "avgStart": "Average start",
+    "avgEnd": "Average end"
   }
 }

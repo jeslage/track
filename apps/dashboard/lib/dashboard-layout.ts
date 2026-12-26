@@ -7,6 +7,7 @@ export const WIDGET_IDS = [
   "timer",
   "stats",
   "perDay",
+  "schedule",
   "byClient",
   "byProject",
   "topProjects",

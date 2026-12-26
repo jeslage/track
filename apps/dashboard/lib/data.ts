@@ -36,7 +36,7 @@ import { type Page, paginate, paginateDays } from "./paginate";
 import type { Period } from "./period";
 import type { Sort } from "./sort";
 import { entryDay } from "./timeline";
-import { type DailyTotal, dailyTotals } from "./widget-stats";
+import { type DailyTotal, dailyTotals, daySchedule, type Schedule } from "./widget-stats";
 
 export type RunningTimer = {
   id: string;
@@ -392,6 +392,24 @@ export function getProjects(actor: Actor, now = new Date()): ProjectRow[] {
       })),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Your own work per day of the period as blocks on the day's clock, by project (clipped at midnight, running ones up to now). */
+export function getSchedule(period: Period, actor: Actor, now = new Date()): Schedule {
+  const entries = entriesBetween(addDays(period.zone, period.from, -1), period.to, actor, { mine: true });
+  return daySchedule(
+    period.zone,
+    entries.map((e) => ({
+      startedAt: e.startedAt,
+      endedAt: e.endedAt,
+      projectId: e.projectId,
+      key: projectKey(e.project),
+      name: e.project.name,
+      color: clientColorHex(e.project.client?.color) ?? null,
+    })),
+    period.days,
+    now,
+  );
 }
 
 export type PeriodView = {
