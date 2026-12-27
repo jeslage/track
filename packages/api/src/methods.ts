@@ -1,0 +1,133 @@
+import { resolvePeriod } from "@track/shared/period";
+import * as s from "@track/shared/schemas";
+import { z } from "zod";
+import * as clients from "./commands/clients";
+import * as entries from "./commands/entries";
+import * as projects from "./commands/projects";
+import * as timer from "./commands/timer";
+import type { Ctx } from "./context";
+import * as q from "./queries";
+
+/** One method of TrackApi: its input schema (the transport validates with it) and what it does. */
+type Method<I extends z.ZodType = z.ZodType, O = unknown> = { input: I; run: (input: z.output<I>, ctx: Ctx) => O };
+const method = <I extends z.ZodType, O>(input: I, run: (input: z.output<I>, ctx: Ctx) => O): Method<I, O> => ({
+  input,
+  run,
+});
+
+const none = z.object({}).optional();
+const range = z.enum(["week", "month"]);
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const iso = z.string().datetime({ offset: true });
+const page = z.number().int().min(1).default(1);
+const limit = z.number().int().min(1).max(100).optional();
+const sort = z.object({ id: z.string(), dir: z.enum(["asc", "desc"]) }).optional();
+const periodInput = z.object({ range, date: date.optional() });
+
+const periodOf = (i: { range: "week" | "month"; date?: string }, c: Ctx) =>
+  resolvePeriod(c.zone, i.range, i.date, c.now?.(), c.locale);
+
+/**
+ * Every personal method (what the desktop app has too; the team methods are HTTP-only and come later). Names are
+ * "group.name". Queries first, then commands. Inputs are JSON; the person, their zone and language come from `ctx`.
+ */
+export const methods = {
+  // --- queries ---
+  "capabilities.get": method(none, (_i, c) => q.getCapabilities(c.actor)),
+  "timers.running": method(none, (_i, c) => q.getRunningTimers(c.actor)),
+  "timers.usage": method(none, (_i, c) => q.getRunningUsage(c.actor, c.now?.())),
+  "timers.last": method(none, (_i, c) => q.getLastTracked(c.actor, c.now?.())),
+  "stats.period": method(periodInput, (i, c) => q.getPeriodStats(periodOf(i, c), c.actor, c.now?.())),
+  "stats.daily": method(z.object({ weeks: z.number().int().min(1).max(260) }), (i, c) =>
+    q.getDailyTotals(c.actor, c.zone, i.weeks, c.now?.()),
+  ),
+  "schedule.get": method(periodInput, (i, c) => q.getSchedule(periodOf(i, c), c.actor, c.now?.())),
+  "entries.list": method(
+    z.object({ from: iso.optional(), to: iso.optional(), mine: z.boolean().optional() }).optional(),
+    (i, c) =>
+      q.getEntries(
+        c.actor,
+        { from: i?.from ? new Date(i.from) : undefined, to: i?.to ? new Date(i.to) : undefined },
+        c.now?.(),
+        { mine: i?.mine },
+      ),
+  ),
+  "entries.today": method(none, (_i, c) => q.getTodayEntries(c.actor, c.zone, c.now?.())),
+  "entries.latest": method(z.object({ limit }).optional(), (i, c) => q.getLatestEntries(c.actor, i?.limit, c.now?.())),
+  "entries.history": method(
+    z.object({
+      from: z.string().default(""),
+      to: z.string().default(""),
+      client: z.string().default(""),
+      project: z.string().default(""),
+      page,
+    }),
+    (i, c) => q.getHistory(c.actor, i, c.zone, c.now?.()),
+  ),
+  "filters.options": method(none, (_i, c) => q.getFilterOptions(c.actor)),
+  "clients.tree": method(none, (_i, c) => q.getClientTree(c.actor, c.now?.())),
+  "clients.detail": method(
+    z.object({ slug: z.string(), range, date: date.optional(), page, sort }),
+    (i, c) => q.getClientDetail(c.actor, i.slug, periodOf(i, c), i.page, c.now?.(), i.sort) ?? null,
+  ),
+  "clients.choices": method(none, (_i, c) => q.getClientChoices(c.actor)),
+  "clients.palette": method(none, (_i, c) => q.getClientPalette(c.actor)),
+  "projects.list": method(none, (_i, c) => q.getProjects(c.actor, c.now?.())),
+  "projects.detail": method(
+    z.object({ key: z.string(), range, date: date.optional(), page, sort }),
+    (i, c) => q.getProjectDetail(c.actor, i.key, periodOf(i, c), i.page, c.now?.(), i.sort) ?? null,
+  ),
+  "projects.trackable": method(none, (_i, c) => q.getTrackableProjects(c.actor)),
+  "projects.recent": method(z.object({ limit }).optional(), (i, c) =>
+    q.getRecentProjects(c.actor, i?.limit, c.now?.()),
+  ),
+  "projects.pinned": method(z.object({ ids: z.array(z.string()).max(50) }), (i, c) =>
+    q.getPinnedProjects(c.actor, i.ids),
+  ),
+  "projects.mergeTargets": method(none, (_i, c) => q.getMergeTargets(c.actor)),
+  "projects.budgets": method(z.object({ limit }).optional(), (i, c) =>
+    q.getBudgetProjects(c.actor, i?.limit, c.now?.()),
+  ),
+  "report.get": method(
+    z.object({ client: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/) }),
+    (i, c) => q.getReport(c.actor, i, c.zone, c.now?.()) ?? null,
+  ),
+  "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
+
+  // --- commands ---
+  "timer.start": method(s.startTimerInput, timer.startTimer),
+  "timer.stop": method(s.stopTimerInput, timer.stopTimer),
+  "timer.switch": method(s.switchTimerInput, timer.switchTimer),
+  "timer.describe": method(s.timerDescriptionInput, timer.setTimerDescription),
+  "timer.shiftStart": method(s.timerStartInput, timer.shiftTimerStart),
+  "timer.resume": method(s.resumeTimerInput, timer.resumeLastTimer),
+  "entries.add": method(s.addEntryInput, entries.addEntry),
+  "entries.edit": method(s.editEntryInput, entries.editEntry),
+  "entries.delete": method(s.entryIdInput, entries.deleteEntry),
+  "entries.restore": method(s.entryIdInput, entries.restoreEntry),
+  "clients.create": method(s.clientForm, clients.createClient),
+  "clients.update": method(s.updateClientInput, clients.updateClient),
+  "clients.delete": method(s.idInput, clients.deleteClient),
+  "projects.create": method(s.projectForm, projects.createProject),
+  "projects.update": method(s.updateProjectInput, projects.updateProject),
+  "projects.archive": method(s.archiveProjectInput, projects.archiveProject),
+  "projects.delete": method(s.deleteProjectInput, projects.deleteProject),
+} satisfies Record<string, Method>;
+
+export type Methods = typeof methods;
+export type MethodName = keyof Methods;
+
+type Fn<M extends Method> = (
+  ...args: undefined extends z.input<M["input"]> ? [input?: z.input<M["input"]>] : [input: z.input<M["input"]>]
+) => Promise<Awaited<ReturnType<M["run"]>>>;
+type GroupOf<K> = K extends `${infer G}.${string}` ? G : never;
+
+/**
+ * The API as the UI sees it: `api.entries.add(input)`, every call async, a failure rejects with `ApiError`. The same
+ * type for the in-process and the HTTP transport.
+ */
+export type TrackApi = {
+  [G in GroupOf<MethodName>]: {
+    [K in MethodName as K extends `${G}.${infer N}` ? N : never]: Fn<Methods[K]>;
+  };
+};

@@ -55,3 +55,14 @@ export route (becomes a `getReportCsv` query so both builds can save it).
 3. Move each action's core call into `src/commands` returning data; the dashboard action = `runAction` + wording.
 4. Write `contract.ts` (zod in/out), `createLocalApi`, `rpc.ts` + `createHttpApi`.
 5. Contract tests: one suite, run against both transports (local direct, http through the Hono app) on Node and Bun.
+
+## Status
+
+Done: 1 (`@track/shared`), 2 (`@track/api` queries), 3 for timer, entries, clients and projects (data-only commands,
+coded `TrackError`s). Step 4 is in: `packages/api/src/methods.ts` is the registry (name -> input schema + `run(input, ctx)`),
+`TrackApi` is derived from it (`api.entries.add(input)`), `createLocalApi(ctx)` is the in-process transport,
+`createRpcHandler(resolve)` serves `POST /api/rpc/<group.name>` (envelope `{ ok, data }` / `{ ok: false, message, code,
+params, fieldErrors }`; HTTP status only for transport problems) and `createRpcClient` (in `@track/shared`, a proxy that
+needs only the method names) is the HTTP client. Failures reject with `ApiError` on both. `test/contract.test.ts` runs
+one suite against both. Still to do: pins and preferences (per-person storage), `sync.*`/`login`/`profile.*`, the team
+group (HTTP only), `getReportCsv`, mounting the handler in the server (Hono) and in Electron's main process.
