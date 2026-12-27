@@ -9,10 +9,22 @@ import type { Ctx } from "./context";
 import * as q from "./queries";
 
 /** One method of TrackApi: its input schema (the transport validates with it) and what it does. */
-type Method<I extends z.ZodType = z.ZodType, O = unknown> = { input: I; run: (input: z.output<I>, ctx: Ctx) => O };
+type Method<I extends z.ZodType = z.ZodType, O = unknown> = {
+  input: I;
+  run: (input: z.output<I>, ctx: Ctx) => O;
+  /** Changes data: a transport that watches the database tells its own windows to refresh after it. */
+  write?: boolean;
+};
 const method = <I extends z.ZodType, O>(input: I, run: (input: z.output<I>, ctx: Ctx) => O): Method<I, O> => ({
   input,
   run,
+});
+
+/** A method that changes data. */
+const command = <I extends z.ZodType, O>(input: I, run: (input: z.output<I>, ctx: Ctx) => O): Method<I, O> => ({
+  input,
+  run,
+  write: true,
 });
 
 const none = z.object({}).optional();
@@ -95,23 +107,23 @@ export const methods = {
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
 
   // --- commands ---
-  "timer.start": method(s.startTimerInput, timer.startTimer),
-  "timer.stop": method(s.stopTimerInput, timer.stopTimer),
-  "timer.switch": method(s.switchTimerInput, timer.switchTimer),
-  "timer.describe": method(s.timerDescriptionInput, timer.setTimerDescription),
-  "timer.shiftStart": method(s.timerStartInput, timer.shiftTimerStart),
-  "timer.resume": method(s.resumeTimerInput, timer.resumeLastTimer),
-  "entries.add": method(s.addEntryInput, entries.addEntry),
-  "entries.edit": method(s.editEntryInput, entries.editEntry),
-  "entries.delete": method(s.entryIdInput, entries.deleteEntry),
-  "entries.restore": method(s.entryIdInput, entries.restoreEntry),
-  "clients.create": method(s.clientForm, clients.createClient),
-  "clients.update": method(s.updateClientInput, clients.updateClient),
-  "clients.delete": method(s.idInput, clients.deleteClient),
-  "projects.create": method(s.projectForm, projects.createProject),
-  "projects.update": method(s.updateProjectInput, projects.updateProject),
-  "projects.archive": method(s.archiveProjectInput, projects.archiveProject),
-  "projects.delete": method(s.deleteProjectInput, projects.deleteProject),
+  "timer.start": command(s.startTimerInput, timer.startTimer),
+  "timer.stop": command(s.stopTimerInput, timer.stopTimer),
+  "timer.switch": command(s.switchTimerInput, timer.switchTimer),
+  "timer.describe": command(s.timerDescriptionInput, timer.setTimerDescription),
+  "timer.shiftStart": command(s.timerStartInput, timer.shiftTimerStart),
+  "timer.resume": command(s.resumeTimerInput, timer.resumeLastTimer),
+  "entries.add": command(s.addEntryInput, entries.addEntry),
+  "entries.edit": command(s.editEntryInput, entries.editEntry),
+  "entries.delete": command(s.entryIdInput, entries.deleteEntry),
+  "entries.restore": command(s.entryIdInput, entries.restoreEntry),
+  "clients.create": command(s.clientForm, clients.createClient),
+  "clients.update": command(s.updateClientInput, clients.updateClient),
+  "clients.delete": command(s.idInput, clients.deleteClient),
+  "projects.create": command(s.projectForm, projects.createProject),
+  "projects.update": command(s.updateProjectInput, projects.updateProject),
+  "projects.archive": command(s.archiveProjectInput, projects.archiveProject),
+  "projects.delete": command(s.deleteProjectInput, projects.deleteProject),
 } satisfies Record<string, Method>;
 
 export type Methods = typeof methods;

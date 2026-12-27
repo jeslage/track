@@ -27,14 +27,26 @@ export function createRpcClient<T>(baseUrl: string, options: Options = {}): T {
     } catch {
       throw new ApiError({ message: `The server answered ${response.status}.` }, response.status);
     }
-    if (envelope.ok) return envelope.data;
-    throw new ApiError(envelope, response.status);
+    return unwrapEnvelope(envelope, response.status);
   };
-  // The flat method names ("entries.add") are served as nested calls: api.entries.add(...).
+  return createNestedApi<T>(call);
+}
+
+/**
+ * The flat method names ("entries.add") as nested calls, `api.entries.add(input)`, each going to `call(name, input)`.
+ * Shared by every transport that has no list of methods at hand (HTTP, Electron's IPC).
+ */
+export function createNestedApi<T>(call: (method: string, input: unknown) => Promise<unknown>): T {
   const nest = (path: string[]): unknown =>
     new Proxy(() => {}, {
       get: (_t, key) => (typeof key === "string" && key !== "then" ? nest([...path, key]) : undefined),
       apply: (_t, _this, args) => call(path.join("."), args[0]),
     });
   return nest([]) as T;
+}
+
+/** An envelope (what a transport carries) as the data, or a thrown `ApiError`. */
+export function unwrapEnvelope<T>(envelope: ApiEnvelope<T>, status?: number): T {
+  if (envelope.ok) return envelope.data;
+  throw new ApiError(envelope, status);
 }

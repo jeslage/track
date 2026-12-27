@@ -3,6 +3,9 @@ import { type ApiEnvelope, ApiError } from "@track/shared/api-error";
 import type { Ctx } from "./context";
 import { type MethodName, methods } from "./methods";
 
+/** Whether a method changes data (see `command` in methods.ts). */
+export const isWrite = (name: MethodName): boolean => (methods[name] as { write?: boolean }).write === true;
+
 export const isMethod = (name: string): name is MethodName => Object.hasOwn(methods, name);
 
 /**

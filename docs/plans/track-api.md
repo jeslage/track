@@ -66,3 +66,8 @@ params, fieldErrors }`; HTTP status only for transport problems) and `createRpcC
 needs only the method names) is the HTTP client. Failures reject with `ApiError` on both. `test/contract.test.ts` runs
 one suite against both. Still to do: pins and preferences (per-person storage), `sync.*`/`login`/`profile.*`, the team
 group (HTTP only), `getReportCsv`, mounting the handler in the server (Hono) and in Electron's main process.
+
+Mounted: `packages/server/src/rpc.ts` (`accountsRpc`: session cookie only, same-origin and JSON bodies only; `tokenRpc`)
+under `/api/rpc` in the Hono app and `serve.ts`; `apps/desktop` (Electron 45) runs `invoke` in the main process on the
+Node driver and exposes it to the page over a sandboxed preload bridge (`window.track.invoke`, `onChange`), with an
+IPC sender check and a smoke test (`TRACK_SMOKE`) that proves a row written by another process is read through the bridge.
