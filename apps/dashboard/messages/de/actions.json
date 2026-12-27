@@ -38,15 +38,12 @@
     "languageAuto": "Die Sprache folgt deinem Browser"
   },
   "projects": {
-    "hoursHelp": "Gib Stunden oder Tage ein, z. B. 40, 7:30, 5d oder 2d 4h.",
-    "gone": "Dieses Projekt existiert nicht.",
     "added": "{key} {name} hinzugefügt",
     "updated": "{key} {name} aktualisiert",
     "archived": "{name} archiviert",
     "restored": "{name} wiederhergestellt",
     "entries": "{count, plural, one {# Zeiteintrag} other {# Zeiteinträge}}",
     "moved": "{entries} nach {key} verschoben und {name} gelöscht",
-    "typePhrase": "Tippe „{phrase}“ zur Bestätigung.",
     "deleted": "{name} und {entries} gelöscht",
     "removed": "{name} entfernt"
   },

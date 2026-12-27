@@ -60,3 +60,56 @@ test("entries: add, edit only what changed, delete and restore", () => {
   expect(codeOf(() => entries.deleteEntry({ id: e.id }, ctx))?.code).toBe("entry.notFound");
   expect(entries.restoreEntry({ id: e.id }, ctx).durationMs).toBe(90 * 60_000);
 });
+
+const clientForm = (name: string, code: string) => ({
+  name,
+  code,
+  color: "",
+  notes: "",
+  currency: "",
+  rate: "",
+  properties: [],
+});
+const projectForm = (name: string, client = "") => ({
+  name,
+  client,
+  planned: "",
+  rate: "",
+  billable: true,
+  properties: [],
+  notes: "",
+});
+
+test("clients and projects: create, rename, archive, merge and delete return what the UI words", async () => {
+  const clients = await import("../src/commands/clients");
+  const projects = await import("../src/commands/projects");
+  const { listClients } = await import("@track/core");
+
+  expect(clients.createClient(clientForm("Globex", "GX"), ctx)).toEqual({ name: "Globex", slug: "GX" });
+  const gx = listClients(LOCAL_ACTOR).find((c) => c.name === "Globex");
+  if (!gx) throw new Error("client missing");
+  const a = projects.createProject(projectForm("Alpha", gx.id), ctx);
+  expect(a).toEqual({ key: "GX-1", name: "Alpha" });
+  const b = projects.createProject(projectForm("Beta", gx.id), ctx);
+  expect(codeOf(() => projects.createProject({ ...projectForm("Gamma"), planned: "lots" }, ctx))?.code).toBe(
+    "project.hoursHelp",
+  );
+
+  const idOf = (key: string) => getEntries(LOCAL_ACTOR).find((e) => e.key === key)?.projectId;
+  entries.addEntry({ project: "GX-1", description: "", start: "2026-02-02T09:00", end: "2026-02-02T10:00" }, ctx);
+  const alphaId = idOf("GX-1") as string;
+  const betaId = (await import("@track/core")).listProjects(false, LOCAL_ACTOR).find((p) => p.name === "Beta")
+    ?.id as string;
+
+  expect(projects.archiveProject({ id: betaId, archived: true }, ctx)).toEqual({ name: "Beta", archived: true });
+  // A project with entries needs the typed phrase, or a merge target.
+  expect(codeOf(() => projects.deleteProject({ id: alphaId, mergeInto: "", confirm: "" }, ctx))?.code).toBe(
+    "project.typePhrase",
+  );
+  expect(projects.deleteProject({ id: alphaId, mergeInto: betaId, confirm: "" }, ctx)).toEqual({
+    name: "Alpha",
+    entries: 1,
+    mergedInto: b.key,
+  });
+  expect(clients.deleteClient({ id: gx.id }, ctx)).toEqual({ projects: 1 });
+});

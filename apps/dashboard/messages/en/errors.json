@@ -41,7 +41,9 @@
     "plannedRange": "Planned hours must be more than 0 and less than 100000.",
     "rateNeedsCurrency": "Give the client a currency before setting a project rate.",
     "hasEntries": "{name} has {count, plural, one {# entry} other {# entries}}. Archive it or merge it into another project.",
-    "mergeSame": "Pick two different projects."
+    "mergeSame": "Pick two different projects.",
+    "hoursHelp": "Enter hours or days, e.g. 40, 7:30, 5d or 2d 4h.",
+    "typePhrase": "Type \"{phrase}\" to confirm."
   },
   "client": {
     "notFound": "That client doesn't exist.",

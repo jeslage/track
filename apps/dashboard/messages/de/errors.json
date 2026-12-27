@@ -41,7 +41,9 @@
     "plannedRange": "Die geplanten Stunden müssen größer als 0 und kleiner als 100000 sein.",
     "rateNeedsCurrency": "Gib dem Kunden eine Währung, bevor du einen Projektsatz setzt.",
     "hasEntries": "{name} hat {count, plural, one {# Zeiteintrag} other {# Zeiteinträge}}. Archiviere das Projekt oder führe es mit einem anderen zusammen.",
-    "mergeSame": "Wähle zwei verschiedene Projekte."
+    "mergeSame": "Wähle zwei verschiedene Projekte.",
+    "hoursHelp": "Gib Stunden oder Tage ein, z. B. 40, 7:30, 5d oder 2d 4h.",
+    "typePhrase": "Tippe „{phrase}“ zur Bestätigung."
   },
   "client": {
     "notFound": "Dieser Kunde existiert nicht.",
