@@ -64,12 +64,17 @@
     "startInFuture": "Die Startzeit liegt in der Zukunft.",
     "stillRunning": "Dieser Zeiteintrag läuft noch. Stoppe ihn zuerst.",
     "projectNotYours": "Das Projekt dieses Zeiteintrags gehört dir nicht mehr.",
-    "restoreWhileRunning": "Ein laufender Timer lässt sich nicht wiederherstellen, solange {project} läuft."
+    "restoreWhileRunning": "Ein laufender Timer lässt sich nicht wiederherstellen, solange {project} läuft.",
+    "noProject": "Kein Projekt „{ref}“.",
+    "needEnd": "Gib eine Endzeit ein."
   },
   "timer": {
     "notFound": "Dieser Timer existiert nicht.",
     "alreadyStopped": "Dieser Timer ist bereits gestoppt.",
-    "stopInFuture": "Die Stoppzeit liegt in der Zukunft."
+    "stopInFuture": "Die Stoppzeit liegt in der Zukunft.",
+    "noProject": "Kein Projekt „{ref}“.",
+    "notRunning": "Dieser Timer läuft nicht mehr.",
+    "nothingToResume": "Es gibt noch nichts zum Fortsetzen."
   },
   "member": {
     "notMember": "Diese Person ist kein Mitglied.",

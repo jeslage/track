@@ -7,11 +7,11 @@ import { translatorFor } from "../lib/messages";
 
 const root = join(import.meta.dir, "..", "..", "..", "packages");
 
-/** Every `code: "area.name"` a rule in core or auth throws with. */
+/** Every `code: "area.name"` a rule in core, auth or api throws with. */
 function thrownCodes(): Set<string> {
   const codes = new Set<string>(["entry.notFound", "timer.notFound"]); // built from a template in entries.ts
-  for (const pkg of ["core", "auth"]) {
-    const dir = join(root, pkg, "src");
+  for (const sub of ["core/src", "auth/src", "api/src", "api/src/commands"]) {
+    const dir = join(root, sub);
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
       for (const m of readFileSync(join(dir, file), "utf8").matchAll(/code: "([a-z]+\.[A-Za-z]+)"/g))
         codes.add(m[1] as string);

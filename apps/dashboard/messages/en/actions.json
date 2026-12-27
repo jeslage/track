@@ -12,9 +12,6 @@
     "removedWithProjects": "{count, plural, one {Removed client, 1 project now without client} other {Removed client, # projects now without client}}"
   },
   "entries": {
-    "noProject": "No project ''{ref}''.",
-    "gone": "That entry doesn't exist.",
-    "needEnd": "Enter an end time.",
     "added": "Added {duration} to {project}",
     "unchanged": "Nothing changed",
     "updated": "Updated {project}",
@@ -83,16 +80,13 @@
     "mailFailed": "The mail couldn't be sent."
   },
   "timer": {
-    "noProject": "No project ''{ref}''.",
-    "notRunning": "That timer is no longer running.",
     "tracking": "Tracking {project}",
     "stopped": "Stopped {label} after {length}",
     "discarded": "Discarded {label}: only {length}, too short to keep",
     "switched": "{was}. Tracking {project}",
     "unchanged": "Nothing to change.",
     "described": "Updated the note on {project}",
-    "startMoved": "Moved the start of {project}",
-    "nothingToResume": "There is nothing to resume yet."
+    "startMoved": "Moved the start of {project}"
   },
   "pinned": {
     "pinned": "Pinned to your dashboard",

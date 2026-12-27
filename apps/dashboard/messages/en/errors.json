@@ -64,12 +64,17 @@
     "startInFuture": "The start time is in the future.",
     "stillRunning": "This entry is still running. Stop it first.",
     "projectNotYours": "That entry's project isn't yours any more.",
-    "restoreWhileRunning": "Can't restore a running timer while {project} runs."
+    "restoreWhileRunning": "Can't restore a running timer while {project} runs.",
+    "noProject": "No project ''{ref}''.",
+    "needEnd": "Enter an end time."
   },
   "timer": {
     "notFound": "That timer doesn't exist.",
     "alreadyStopped": "That timer is already stopped.",
-    "stopInFuture": "The stop time is in the future."
+    "stopInFuture": "The stop time is in the future.",
+    "noProject": "No project ''{ref}''.",
+    "notRunning": "That timer is no longer running.",
+    "nothingToResume": "There is nothing to resume yet."
   },
   "member": {
     "notMember": "That person isn't a member.",
