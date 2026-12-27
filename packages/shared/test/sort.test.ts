@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { nextSort, parseSort, sortRows } from "../lib/sort";
+import { nextSort, parseSort, sortRows } from "../src/sort";
 
 const fallback = { id: "date", dir: "desc" } as const;
 

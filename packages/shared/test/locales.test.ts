@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { intlTag, isLocale, negotiateLocale, pickLocale } from "@/lib/locales";
+import { intlTag, isLocale, negotiateLocale, pickLocale } from "../src/locales";
 
 describe("locales", () => {
   test("negotiates by quality and base language", () => {

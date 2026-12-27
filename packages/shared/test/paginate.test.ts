@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { paginate, paginateDays } from "../lib/paginate";
+import { paginate, paginateDays } from "../src/paginate";
 
 const items = Array.from({ length: 7 }, (_, i) => i + 1);
 

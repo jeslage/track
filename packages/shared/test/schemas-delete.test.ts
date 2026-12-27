@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { deleteProjectInput } from "@/lib/schemas";
+import { deleteProjectInput } from "../src/schemas";
 
 // Whether the phrase is needed depends on the entry count, so the action decides, not the schema.
 test("deleting takes an id, an optional merge target and the typed text", () => {

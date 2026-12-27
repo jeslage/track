@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { zonedInstant } from "@track/core/pure";
-import { colorShares, entryHeight, gapHeight, groupByDay, sumByDayProject } from "../lib/timeline";
+import { colorShares, entryHeight, gapHeight, groupByDay, sumByDayProject } from "../src/timeline";
 
 const at = (zone: string, day: string, hm: string) => {
   const [y, m, d] = day.split("-").map(Number);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { zonedInstant } from "@track/core/pure";
-import { addDays, addMonths, bucketTotals, formatDate, overlapMs, parseDate, startOfWeek } from "../lib/buckets";
+import { addDays, addMonths, bucketTotals, formatDate, overlapMs, parseDate, startOfWeek } from "../src/buckets";
 
 const H = 3_600_000;
 const Z = "Europe/Berlin";

@@ -18,16 +18,16 @@ web build, `POST /api/rpc/<method>` on the server). The Next dashboard stays a c
 ## Where the code goes
 
 ```
+packages/shared/ (@track/shared, done)  pure and browser-safe: buckets, period, sort, paginate, timeline, widget-stats, locales,
+                 themes, dashboard-layout, schemas (zod); entry-sort and widget-samples follow with the data types
 packages/api/
-  src/shared/    pure: buckets, period, sort, entry-sort, paginate, timeline, widget-stats, schemas (zod)   (moved from apps/dashboard/lib)
   src/queries/   what lib/data.ts does today, with `ctx` ({ actor, zone }) instead of `actor` + `zone` arguments
   src/commands/  the core call of every action, minus runAction/next-intl, returning data
   src/contract.ts  method map: name -> { input schema, output type, group }
   src/local.ts   createLocalApi(ctx)      src/http.ts  createHttpApi(baseUrl)      src/rpc.ts  Request -> Response handler
 ```
 
-Dependency direction stays `apps -> api -> core -> db`; `@track/api/shared` is browser-safe (no core/db imports, like
-`@track/core/pure`, enforced by a test).
+Dependency direction stays `apps -> api -> core -> db`; `@track/shared` is browser-safe (imports only `@track/core/pure` and zod, enforced by a test).
 
 ## Inventory (from `apps/dashboard/lib/data.ts` and `lib/actions/*`)
 
@@ -49,7 +49,7 @@ export route (becomes a `getReportCsv` query so both builds can save it).
 
 ## Migration order (the Next dashboard keeps working at every step)
 
-1. Move the pure libs into `packages/api/src/shared` with re-export stubs in `apps/dashboard/lib` (tsc and the existing
+1. (Done) Move the pure libs into `packages/shared` with re-export stubs in `apps/dashboard/lib` (tsc and the existing
    two-zone tests are the safety net).
 2. Move `lib/data.ts` to `packages/api/src/queries` taking `ctx`; the dashboard calls it with the session's context.
 3. Move each action's core call into `src/commands` returning data; the dashboard action = `runAction` + wording.

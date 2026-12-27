@@ -49,6 +49,7 @@
         "@track/db": "workspace:*",
         "@track/mail": "workspace:*",
         "@track/server": "workspace:*",
+        "@track/shared": "workspace:*",
         "better-auth": "1.7.28",
         "class-variance-authority": "^0.7.1",
         "cmdk": "^1.1.1",
@@ -156,6 +157,17 @@
         "@types/bun": "^1.4.5",
         "drizzle-orm": "^0.45.4",
         "tsx": "^4.23.16",
+      },
+    },
+    "packages/shared": {
+      "name": "@track/shared",
+      "version": "0.6.0",
+      "dependencies": {
+        "@track/core": "workspace:*",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
       },
     },
     "packages/sync": {
@@ -779,6 +791,8 @@
     "@track/menubar": ["@track/menubar@workspace:apps/menubar"],
 
     "@track/server": ["@track/server@workspace:packages/server"],
+
+    "@track/shared": ["@track/shared@workspace:packages/shared"],
 
     "@track/sync": ["@track/sync@workspace:packages/sync"],
 

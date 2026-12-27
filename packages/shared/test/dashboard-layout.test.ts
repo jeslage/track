@@ -12,8 +12,8 @@ import {
   placedWidgets,
   removeRow,
   removeWidget,
-} from "../lib/dashboard-layout";
-import { dashboardLayoutInput } from "../lib/schemas";
+} from "../src/dashboard-layout";
+import { dashboardLayoutInput } from "../src/schemas";
 
 const three = (): Layout => ({
   v: 1,
