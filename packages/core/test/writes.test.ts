@@ -16,7 +16,7 @@ const { createProject, mergeProjects, removeProject, updateProject } = await imp
 const entryStamp = (id: string) => getDb().select().from(entries).where(eq(entries.id, id)).get()?.updatedAt ?? "";
 const projectStamp = (id: string) => getDb().select().from(projects).where(eq(projects.id, id)).get()?.updatedAt ?? "";
 const clientStamp = (id: string) => getDb().select().from(clients).where(eq(clients.id, id)).get()?.updatedAt ?? "";
-const tick = () => Bun.sleep(5);
+const tick = () => new Promise((r) => setTimeout(r, 5));
 
 test("every entry write bumps updated_at", async () => {
   const p = createProject({ name: "Stamps" });
@@ -90,7 +90,7 @@ test("removing a client bumps the client and the projects that lose it", async (
 // All writes to the synced tables (clients, projects, entries) go through src/store.ts, the one place that will
 // stamp server_seq, org and user. project_paths is device-local and may be written directly.
 test("only store.ts writes to the synced tables", () => {
-  const dir = join(import.meta.dir, "../src");
+  const dir = join(import.meta.dirname, "../src");
   const offenders = readdirSync(dir)
     .filter((f) => f.endsWith(".ts") && f !== "store.ts")
     .filter((f) =>

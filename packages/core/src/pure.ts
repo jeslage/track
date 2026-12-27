@@ -106,15 +106,15 @@ export const MAX_RATE_CENTS = 10_000_000;
  * currencies with other decimals (JPY, KWD) are refused rather than shown wrong.
  */
 export function isCurrency(code: string): boolean {
-  if (!/^[A-Z]{3}$/.test(code)) return false;
-  try {
-    return (
-      new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits === 2
-    );
-  } catch {
-    return false;
-  }
+  // The list is fixed (ISO 4217), not read from `Intl`: its decimals differ between runtimes (HUF is 0 in Node's ICU
+  // and 2 in Bun), and the app, the CLI and the server must agree on what a rate means.
+  return /^[A-Z]{3}$/.test(code) && !NOT_TWO_DECIMALS.has(code);
 }
+
+/** ISO 4217 currencies whose minor unit is not 1/100: none, three or four decimals. */
+const NOT_TWO_DECIMALS = new Set(
+  "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF BHD IQD JOD KWD LYD OMR TND CLF UYW".split(" "),
+);
 
 /** Common currencies for pickers (all two-decimal, a test checks `isCurrency`). The CLI and API accept any other ISO code. */
 export const CURRENCIES: { code: string; name: string }[] = [

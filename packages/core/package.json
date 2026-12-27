@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p . --noUnusedLocals",
-    "test": "bun test"
+    "test": "bun test ./test && vitest run"
   },
   "dependencies": {
     "@track/db": "workspace:*",

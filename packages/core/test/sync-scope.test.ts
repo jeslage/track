@@ -12,7 +12,7 @@ const { assignClient, assignProject, projectTeam, unassignProject } = await impo
 const { permissionsForRole } = await import("../src/roles");
 const { pullChanges, pushCatalog, pushEntries } = await import("../src/sync-server");
 const { createClient, updateClient } = await import("../src/clients");
-const { createProject, updateProject } = await import("../src/projects");
+const { createProject, mergeProjects, removeProject, updateProject } = await import("../src/projects");
 const { insertRow, updateRow, useSyncRole } = await import("../src/store");
 type SyncActor = import("@track/sync").SyncActor;
 type EntryRow = import("@track/sync").EntryRow;
@@ -357,7 +357,6 @@ test("a lead's catalog edit can't pin a far-future time, bring back a deleted pr
   expect(db.select().from(projects).where(eq(projects.id, mine.id)).get()?.deletedAt).not.toBeNull();
 });
 function removeProject_(id: string) {
-  const { removeProject } = require("../src/projects") as typeof import("../src/projects");
   removeProject(id, { withEntries: true }, owner);
 }
 
@@ -394,7 +393,6 @@ test("an error about a name that exists never tells a project's real name to som
 });
 
 test("merging projects gives the people on the old one the new one, so they keep their entries", () => {
-  const { mergeProjects } = require("../src/projects") as typeof import("../src/projects");
   const from = createProject({ name: "Merge from" }, owner);
   const into = createProject({ name: "Merge into" }, owner);
   assignProject(from.id, "cy", "member", owner);
