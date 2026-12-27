@@ -18,7 +18,9 @@
     "@track/core": "workspace:*",
     "@track/db": "workspace:*",
     "@track/sync": "workspace:*",
-    "hono": "^5.0.6"
+    "hono": "^5.0.6",
+    "@track/api": "workspace:*",
+    "@track/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

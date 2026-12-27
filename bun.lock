@@ -161,9 +161,11 @@
       "version": "0.6.0",
       "dependencies": {
         "@hono/node-server": "^2.2.0",
+        "@track/api": "workspace:*",
         "@track/auth": "workspace:*",
         "@track/core": "workspace:*",
         "@track/db": "workspace:*",
+        "@track/shared": "workspace:*",
         "@track/sync": "workspace:*",
         "hono": "^5.0.6",
       },

@@ -9,6 +9,7 @@ import { createServerApp } from "./app";
 import { startAuthMode } from "./auth-mode";
 import { serverModeFromEnv } from "./config";
 import { createSyncHandler } from "./handler";
+import { accountsRpc, tokenRpc } from "./rpc";
 
 let mode: ReturnType<typeof serverModeFromEnv>;
 try {
@@ -28,12 +29,16 @@ let note = "";
 if (mode.mode === "token") {
   useSyncRole({ kind: "server", userId: mode.config.userId, orgId: mode.config.orgId });
   const claimed = claimLocalRows();
-  app = createServerApp({ sync: createSyncHandler(mode.config) });
+  app = createServerApp({ sync: createSyncHandler(mode.config), rpc: tokenRpc(mode.config) });
   note = claimed ? ` (numbered ${claimed} existing rows)` : "";
 } else {
   const interval = process.env.TRACK_DEVICE_INTERVAL as `${number}s` | undefined; // a test knob; the default is 5s
   const { auth, authenticate } = startAuthMode(mode.config, mode.formerUsers, { deviceInterval: interval });
-  app = createServerApp({ sync: createSyncHandler(authenticate), auth: (request) => auth.handler(request) });
+  app = createServerApp({
+    sync: createSyncHandler(authenticate),
+    auth: (request) => auth.handler(request),
+    rpc: accountsRpc(auth, mode.config.baseUrl),
+  });
   note = " (accounts)";
 }
 
