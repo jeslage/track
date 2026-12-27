@@ -45,6 +45,11 @@ const periodOf = (i: { range: "week" | "month"; date?: string }, c: Ctx) =>
  */
 export const methods = {
   // --- queries ---
+  "session.get": method(none, (_i, c) => ({
+    userId: c.actor.userId,
+    zone: c.zone,
+    locale: c.locale ?? "en",
+  })),
   "capabilities.get": method(none, (_i, c) => q.getCapabilities(c.actor)),
   "timers.running": method(none, (_i, c) => q.getRunningTimers(c.actor)),
   "timers.usage": method(none, (_i, c) => q.getRunningUsage(c.actor, c.now?.())),

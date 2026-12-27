@@ -1,15 +1,20 @@
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Ctx } from "@track/api/context";
 import { invoke, isMethod, isWrite } from "@track/api/invoke";
 import { LOCAL_ACTOR, localZone } from "@track/core";
 import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const page = join(here, "renderer/index.html");
+const root = join(here, "renderer");
+// The UI is served from its own scheme: module scripts don't load from file:// pages.
+const PAGE = "app://ui/index.html";
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 // The person's own database: no server involved, so everything acts as the local user.
 useNodeSqlite();
@@ -23,7 +28,7 @@ const tellWindows = () => {
 
 // Only our own page may call the API: a navigated or embedded frame is refused.
 ipcMain.handle(INVOKE, async (event, name: unknown, input: unknown) => {
-  if (event.senderFrame?.url !== new URL(`file://${page}`).href)
+  if (event.senderFrame?.url !== PAGE.replace("/index.html", "/") && event.senderFrame?.url !== PAGE)
     return { ok: false, message: "Not allowed from this page." };
   if (typeof name !== "string" || !isMethod(name)) return { ok: false, message: "No such method." };
   const envelope = await invoke(name, input, ctx());
@@ -59,17 +64,36 @@ function openWindow() {
   // Nothing else is ever loaded in a window: links open outside, navigation is refused.
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  void win.loadFile(page);
+  void win.loadURL(PAGE);
   return win;
 }
 
 app.whenReady().then(async () => {
+  // app://ui/<path> is a file under dist/renderer; anything outside it, or unknown, is the app's index (client routing).
+  protocol.handle("app", (request) => {
+    const path = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, "") || "index.html";
+    const file = join(root, path);
+    if (!file.startsWith(root)) return new Response("Not found", { status: 404 });
+    return net
+      .fetch(pathToFileURL(file).href)
+      .then((r) => (r.ok ? r : net.fetch(pathToFileURL(join(root, "index.html")).href)));
+  });
   const win = openWindow();
   if (process.env.TRACK_SMOKE) {
-    // A check that needs no screen access: ask the page what it got through the bridge, print it, quit.
+    // A check that needs no screen access: wait until the page shows its title, print what it shows (and save a
+    // picture when asked), quit.
     await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
-    const out = await win.webContents.executeJavaScript("window.__smoke");
-    console.log(`smoke ${JSON.stringify(out)}`);
+    let text = "";
+    for (let i = 0; i < 60 && !text.includes("Dashboard"); i++) {
+      text = await win.webContents.executeJavaScript("document.body.innerText");
+      if (!text.includes("Dashboard")) await new Promise((r) => setTimeout(r, 250));
+    }
+    await new Promise((r) => setTimeout(r, 800)); // charts animate in
+    if (process.env.TRACK_SMOKE_SHOT) {
+      const image = await win.webContents.capturePage();
+      (await import("node:fs")).writeFileSync(process.env.TRACK_SMOKE_SHOT, image.toPNG());
+    }
+    console.log(`smoke ${JSON.stringify({ text })}`);
     app.quit();
   }
 });

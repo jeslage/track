@@ -1,6 +1,6 @@
 // Bundles the main process and the preload script into dist/. Electron's own modules and the native driver stay external;
 // the internal packages (TypeScript source) are bundled in.
-import { cpSync, mkdirSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
 
 mkdirSync("dist", { recursive: true });
 const shared = { target: "node" as const, external: ["electron", "better-sqlite3"], outdir: "dist" };
@@ -13,4 +13,8 @@ for (const result of [main, preload]) {
     process.exit(1);
   }
 }
-cpSync("renderer", "dist/renderer", { recursive: true });
+// The UI: build the SPA and ship its output.
+const ui = Bun.spawnSync(["bun", "run", "--cwd", "../ui", "build"], { stdout: "inherit", stderr: "inherit" });
+if (ui.exitCode !== 0) process.exit(ui.exitCode ?? 1);
+rmSync("dist/renderer", { recursive: true, force: true });
+cpSync("../ui/dist", "dist/renderer", { recursive: true });

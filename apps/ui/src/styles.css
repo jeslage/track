@@ -1,0 +1,3 @@
+/* The look is the dashboard's: its tokens and themes, and the components it styles. */
+@import "../../dashboard/app/globals.css";
+@source "../../dashboard/components/ui";
