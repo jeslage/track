@@ -114,5 +114,8 @@
     "differentServer": "Dieser Computer ist mit einem anderen Server verbunden. Melde dich ab und vergiss den Server, um ihn mit diesem zu verbinden.",
     "differentAccount": "Dieser Computer gehört zu einem anderen Konto. Melde dich ab und vergiss den Server, um dich als jemand anderes anzumelden.",
     "uploadConfirm": "Auf diesem Computer {count, plural, one {liegt # Eintrag} other {liegen # Einträge}}, die auf {host} hochgeladen würden."
+  },
+  "team": {
+    "needAccounts": "Teams brauchen einen Server mit Konten."
   }
 }

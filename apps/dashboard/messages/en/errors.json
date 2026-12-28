@@ -114,5 +114,8 @@
     "differentServer": "This computer is linked to a different server. Log out and forget the server first to link it to this one.",
     "differentAccount": "This computer is linked to a different account. Log out and forget the server first to log in as someone else.",
     "uploadConfirm": "This computer has {count, plural, one {# item} other {# items}} that would be uploaded to {host}."
+  },
+  "team": {
+    "needAccounts": "Teams need a server with accounts."
   }
 }
