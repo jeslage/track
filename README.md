@@ -64,7 +64,7 @@ bun run install-menubar  # builds and installs /Applications/Track.app
 The dashboard is one app (`apps/ui`) in two shapes. The **desktop app** (Electron, `apps/desktop`) keeps your time in a local database, shared with the CLI, and works offline:
 
 ```sh
-bun run --cwd apps/desktop dev   # the app, on your real local database
+bun run --cwd apps/desktop start # builds and launches the app, on your real local database
 ```
 
 The **web app** is served by the track server (with accounts) and is what you open in a browser on a hosted server:

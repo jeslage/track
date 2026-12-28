@@ -11,7 +11,7 @@ bun run typecheck                # turbo: tsc in every package; must be clean
 bun run lint                     # biome for the whole repo; `bun run format` fixes
 bun run dev <args>               # run the CLI from source, e.g. bun run dev start
 bun run dev:web                  # builds the web app and runs the server in accounts mode on :3100 (own db in ~/.local/share/track-web-dev; Mailpit via dev:mail for mail)
-bun run --cwd apps/ui dev          # the SPA alone with Vite (VITE_TRACK_URL points it at a server); the desktop app: bun run --cwd apps/desktop dev
+bun run --cwd apps/ui dev          # the SPA alone with Vite (VITE_TRACK_URL points it at a server); the desktop app: bun run --cwd apps/desktop start (builds, then launches Electron on your real local db)
 bun run dev:mail                 # Mailpit (docker-compose.dev.yml): SMTP localhost:1125, UI http://localhost:8125; ports avoid DDEV's 8025
 bun run mail:preview             # react-email preview of the templates on :3030
 bun run build                    # compile apps/cli/dist/track
