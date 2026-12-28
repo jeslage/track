@@ -14,7 +14,12 @@ import { SettingsPage } from "@/routes/settings";
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: AppShell });
 
-const dashboard = createRoute({ getParentRoute: () => root, path: "/", component: DashboardPage });
+const dashboard = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  validateSearch: stringSearch,
+  component: DashboardPage,
+});
 const entries = createRoute({
   getParentRoute: () => root,
   path: "/entries",

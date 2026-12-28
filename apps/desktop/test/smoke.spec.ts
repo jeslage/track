@@ -195,3 +195,32 @@ test.skipIf(headless)("settings: the chosen language is stored and the app follo
   expect(out).toContain("Sprache");
   expect(getMeta("display.locale")).toBe("de");
 });
+
+test.skipIf(headless)("the dashboard draws its widgets, and Customize opens the layout editor", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const db = process.env.TRACK_DB as string;
+  const client = createClient({ name: "Acme", code: "AC" });
+  const project = createProject({ name: "Site", clientId: client.id });
+  addEntry({
+    projectId: project.id,
+    startedAt: new Date(Date.now() - 2 * 3_600_000),
+    endedAt: new Date(Date.now() - 3_600_000),
+    description: "wrote the report",
+  });
+
+  const page = await run({ TRACK_DB: db, TRACK_SMOKE_WAIT: "Tracked per day" });
+  expect(page).toContain("Tracked per day");
+  expect(page).not.toContain("page error");
+
+  // The editor (?edit=1) lists its hint and its own save button; saving writes the layout to the database.
+  const edit = await run({
+    TRACK_DB: db,
+    TRACK_SMOKE_HASH: "/?edit=1",
+    TRACK_SMOKE_WAIT: "Drag widgets by their handle",
+    TRACK_SMOKE_SHOT: process.env.TRACK_SMOKE_SHOT ?? "",
+  });
+  expect(edit).toContain("Drag widgets by their handle");
+  expect(edit).not.toContain("page error");
+});

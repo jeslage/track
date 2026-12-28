@@ -34,6 +34,7 @@ import { ENTRY_DEFAULT_SORT, sortEntries } from "@track/shared/entry-sort";
 import { type Page, paginate, paginateDays } from "@track/shared/paginate";
 import type { Period } from "@track/shared/period";
 import type { Sort } from "@track/shared/sort";
+import type { DayTotal, PeriodStats } from "@track/shared/stats-types";
 import { entryDay } from "@track/shared/timeline";
 import { type DailyTotal, dailyTotals, daySchedule, type Schedule } from "@track/shared/widget-stats";
 
@@ -98,26 +99,7 @@ export function getRunningTimers(actor: Actor): RunningTimer[] {
   ];
 }
 
-export type DayTotal = {
-  label: string;
-  ms: number;
-  today: boolean;
-  /** Per-client share of `ms`, in the order of `PeriodStats.clients` (only on the dashboard stats). */
-  clientMs?: number[];
-};
-
-export type PeriodStats = {
-  /** Tracked time today; 0 when the period doesn't contain today. */
-  todayMs: number;
-  totalMs: number;
-  /** Tracked time per day of the period; `today` marks the current day. */
-  days: (DayTotal & { clientMs: number[] })[];
-  /** Tracked time per project in the period, largest first. */
-  projects: { key: string; name: string; ms: number; color: string | null }[];
-  /** Tracked time per client in the period, largest first; projects without a client are grouped as "No client". */
-  clients: { name: string; ms: number; color: string | null }[];
-  /** Tracked time per weekday (Mon first) and local hour of day, summed over the period. */
-};
+export type { DayTotal, PeriodStats };
 
 /**
  * Your own tracked time in a period. Entries are clipped at midnight (and at the period edges); running ones count up
