@@ -21,6 +21,7 @@ import { pickLocale } from "@track/shared/locales";
 import { PINNED_META_KEY } from "@track/shared/pinned";
 import { LOCALE_META_KEY, THEME_META_KEY } from "@track/shared/preferences";
 import type { ServerConfig } from "./config";
+import { teamHost } from "./team";
 
 type Auth = {
   api: {
@@ -98,6 +99,7 @@ export function accountsRpc(auth: Auth, baseUrl: string) {
       zone: userZone(id) ?? resolveZone(zoneCookie(request)),
       reportZone: organizationZone(),
       prefs: userPrefs(id),
+      team: teamHost,
       account: { name: session.user.name ?? "", email: session.user.email ?? "" },
       locale: pickLocale(userLocale(id), undefined, request.headers.get("accept-language")),
     };

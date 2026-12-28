@@ -5,5 +5,6 @@ export * from "./events";
 export * from "./handler";
 export * from "./reset-mail";
 export * from "./rpc";
+export * from "./team";
 export * from "./web";
 export * from "./web-config";

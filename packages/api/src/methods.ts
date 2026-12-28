@@ -7,6 +7,7 @@ import * as device from "./commands/device";
 import * as entries from "./commands/entries";
 import * as preferences from "./commands/preferences";
 import * as projects from "./commands/projects";
+import * as team from "./commands/team";
 import * as timer from "./commands/timer";
 import type { Ctx } from "./context";
 import { entriesCsv } from "./csv";
@@ -125,6 +126,11 @@ export const methods = {
     return { filename: `track-${who}-${report.month}.csv`, csv: entriesCsv(report.entries, zone) };
   }),
   "preferences.get": method(none, (_i, c) => preferences.getPreferences(c)),
+  // --- the team (a server with accounts; the context's `team`) ---
+  "members.list": method(none, team.membersView),
+  "members.access": method(s.memberIdInput, team.memberAccess),
+  "members.projectTeam": method(z.object({ projectId: z.string().min(1) }), team.projectTeam),
+  "members.clientTeam": method(z.object({ clientId: z.string().min(1) }), team.clientTeam),
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
 
   // --- commands ---
@@ -153,6 +159,16 @@ export const methods = {
   ),
   "sync.run": command(none, device.syncRun),
   "sync.logout": command(z.object({ reset: z.boolean().optional() }), device.logout),
+  "members.invite": command(s.inviteForm, team.invite),
+  "members.resend": command(s.invitationIdInput, team.resendInvitation),
+  "members.cancel": command(s.invitationIdInput, team.cancelInvitation),
+  "members.changeRole": command(s.changeRoleInput, team.changeRole),
+  "members.remove": command(s.memberIdInput, team.removeMember),
+  "members.assignProject": command(s.assignInput, team.assignProject),
+  "members.unassignProject": command(s.unassignInput, team.unassignProject),
+  "members.assignClient": command(s.assignClientInput, team.assignClient),
+  "members.unassignClient": command(s.unassignClientInput, team.unassignClient),
+  "members.setAssignments": command(s.assignmentsInput, team.setAssignments),
   "pins.toggle": command(s.togglePinInput, preferences.toggleProjectPin),
   "clients.create": command(s.clientForm, clients.createClient),
   "clients.update": command(s.updateClientInput, clients.updateClient),

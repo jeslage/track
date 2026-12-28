@@ -133,6 +133,17 @@ test("accounts mode: a member's cookie opens /api/rpc as that person, and only a
   expect(await next(500)).toContain("event: change");
   await reader.cancel();
 
+  // The team: the owner sees the people, invites someone (no mail is set up here, the link still comes back) and
+  // sees the invitation.
+  const list = (await json(await call(live, "members.list", null, as))).data;
+  expect(list.members.map((m: { you: boolean; role: string }) => [m.you, m.role])).toEqual([[true, "owner"]]);
+  const invited = (await json(await call(live, "members.invite", { email: "Bo@Example.com", role: "member" }, as)))
+    .data;
+  expect(invited.path).toMatch(/^\/invite\//);
+  expect(invited.mail.status).toBe("off");
+  const after = (await json(await call(live, "members.list", null, as))).data;
+  expect(after.invitations.map((i: { email: string }) => i.email)).toEqual(["bo@example.com"]);
+
   // Another site's page can't make the browser act: a foreign Origin is refused, so is a body that isn't JSON.
   expect((await call(app, "capabilities.get", null, { cookie, origin: "https://evil.example" })).status).toBe(401);
   const form = await app.fetch(
