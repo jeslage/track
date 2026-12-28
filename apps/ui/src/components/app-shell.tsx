@@ -40,6 +40,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { version } from "../../package.json";
 
 // The personal pages. Team pages (members, access, organization) exist only in the web build, later.
 const items = [
@@ -113,6 +114,7 @@ export function AppShell() {
               </DropdownMenu>
             </SidebarMenuItem>
           </SidebarMenu>
+          <p className="text-center text-muted-foreground text-xs">v{version}</p>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
