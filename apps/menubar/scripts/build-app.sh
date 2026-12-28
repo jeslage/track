@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds dist/Track.app (ad-hoc signed, local use only). With --install it also replaces /Applications/Track.app
 # (or $TRACK_APP_DIR/Track.app) via rename, so a running copy isn't overwritten in place.
+# With --helper it builds dist/Track Menu.app instead: the same app with the bundle id of the combined app's helper,
+# which apps/desktop packs into Track.app/Contents/Library/LoginItems (electron-builder.yml).
 set -e
 cd "$(dirname "$0")/.."
 if ! command -v swift >/dev/null 2>&1; then
@@ -11,11 +13,17 @@ fi
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/TrackMenubar"
 
-APP="dist/Track.app"
+if [ "$1" = "--helper" ]; then
+  APP="dist/Track Menu.app"
+  PLIST="Resources/Info-helper.plist"
+else
+  APP="dist/Track.app"
+  PLIST="Resources/Info.plist"
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/TrackMenubar"
-cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp "$PLIST" "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Translations: one <lang>.lproj per language (English is the key text itself, so it has no folder)
 for lproj in Resources/*.lproj; do cp -R "$lproj" "$APP/Contents/Resources/"; done

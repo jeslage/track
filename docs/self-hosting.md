@@ -1,6 +1,6 @@
 # Self-hosting track
 
-A track server is one container: the dashboard (with a login) and the sync API your devices use, with the SQLite
+A track server is one container: the web app (with a login) and the sync API your devices use, with the SQLite
 database on a volume. This page covers running it, putting it on the internet, backing it up and upgrading it. The
 design and the security rules behind it are in [plans/team-sync.md](plans/team-sync.md) and
 [AGENTS.md](../AGENTS.md).
@@ -37,7 +37,7 @@ Check it from outside: `curl -i https://track.example.com/api/v1/me` must answer
 
 ### The shared-token mode
 
-`docker-compose.token.yml` is the simple alternative: one shared secret, one user, no accounts, no dashboard login. It
+`docker-compose.token.yml` is the simple alternative: one shared secret, one user, no accounts, no web app (the API alone). It
 is for one person with several devices. Use `docker compose -f docker-compose.token.yml up -d --build`; see the
 comments in that file. Don't mix the two: setting both `TRACK_SERVER_TOKEN` and `BETTER_AUTH_SECRET` stops the server.
 

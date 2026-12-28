@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var tick: Timer?
   private let reminders = Reminders()
   private(set) var hotkey: Hotkey?
+  private var dashboardHotkey: Hotkey?
   private var idle: IdleWatcher?
   private var settingsWindow: NSWindow?
 
@@ -57,6 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     hotkey = Hotkey { [weak self] in self?.togglePopover() }
     hotkey?.register()
     form.hotkeyLabel = hotkey?.registered == true ? Hotkey.label : nil
+    // The dashboard app (when there is one): a menu item, a shortcut, and it goes down with this app.
+    if let app = dashboardApp() {
+      form.openDashboard = { [weak self] in self?.openDashboard(app) }
+      dashboardHotkey = Hotkey(keyCode: Hotkey.dashboardKeyCode, slot: 2) { [weak self] in self?.openDashboard(app) }
+      dashboardHotkey?.register()
+      form.dashboardHotkeyLabel = dashboardHotkey?.registered == true ? Hotkey.dashboardLabel : nil
+    }
+    form.quit = { [weak self] in self?.quit() }
     store.start()
     SelfTest.runIfRequested(self)
   }
@@ -100,11 +109,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     Task { await store.refresh() }
   }
 
+  private func dashboardApp() -> URL? {
+    DashboardLocator.locate(lookup: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) })
+  }
+
+  /// Opens the dashboard app (or brings its window forward: it is a single-instance app).
+  func openDashboard(_ app: URL) {
+    panel.close()
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = true
+    NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+  }
+
+  /// "Quit" ends the dashboard too: one app from the person's point of view.
+  func quit() {
+    for running in NSRunningApplication.runningApplications(withBundleIdentifier: DashboardLocator.bundleIdentifier) {
+      running.terminate()
+    }
+    NSApp.terminate(nil)
+  }
+
   /// The settings window, created on first use. The app has no dock icon, so it has to be activated to come forward.
   func showSettings() {
     panel.close()
     if settingsWindow == nil {
-      let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(login: form.login, hotkeyLabel: form.hotkeyLabel)))
+      let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(login: form.login, hotkeyLabel: form.hotkeyLabel, dashboardHotkeyLabel: form.dashboardHotkeyLabel)))
       window.title = tr("Track Settings")
       window.styleMask = [.titled, .closable]
       window.isReleasedWhenClosed = false

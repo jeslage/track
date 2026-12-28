@@ -31,6 +31,50 @@ jobs:
       - run: bun run lint
       - run: bun run test # the Swift menu bar tests are skipped where `swift` is missing
 
+  desktop:
+    name: Desktop app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      # The Electron smoke tests: the real app against a temp database (Linux needs a virtual display).
+      - name: Smoke tests
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update && sudo apt-get install -y xvfb
+            xvfb-run -a bun run --cwd apps/desktop test
+          else
+            bun run --cwd apps/desktop test
+          fi
+      # The packaged app, unsigned: it must start and open its database with the native SQLite module.
+      - name: Package and start it
+        run: |
+          bun run --cwd apps/desktop dist:dir
+          export TRACK_SMOKE=1 TRACK_LOCALE=en TRACK_DB="$RUNNER_TEMP/t.db" TRACK_CONFIG="$RUNNER_TEMP/none.json"
+          cd apps/desktop/release
+          case "$RUNNER_OS" in
+            macOS) app="mac-arm64/Track.app/Contents/MacOS/Track" ;;
+            Windows) app="win-unpacked/Track.exe" ;;
+            Linux) app="linux-unpacked/track" ;;
+          esac
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a "$app" --no-sandbox | tee out.txt
+          else
+            "$app" | tee out.txt
+          fi
+          grep -q '^smoke .*Dashboard' out.txt
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

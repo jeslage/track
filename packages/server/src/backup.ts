@@ -6,9 +6,10 @@
 // (default 14; 0 keeps everything). Copies are named track-YYYYMMDD-HHMMSS.db (UTC) and are plain SQLite files:
 // to restore one, stop the server, put it at the database path (delete track.db-wal and track.db-shm) and start again.
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { backupDatabase, dbPath } from "@track/db";
-import { useBunSqlite } from "@track/db/bun";
+import { useAvailableSqlite } from "@track/db/auto";
 
 const NAME = /^track-\d{8}-\d{6}\.db$/;
 
@@ -47,9 +48,9 @@ function option(name: string): string | undefined {
   return i === -1 ? undefined : process.argv[i + 1];
 }
 
-if (import.meta.main) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   try {
-    useBunSqlite();
+    await useAvailableSqlite();
     const dir = option("--dir") ?? (process.env.TRACK_BACKUP_DIR || join(dirname(dbPath()), "backups"));
     const keep = Number(option("--keep") ?? 14);
     const { file, removed } = runBackup({ dir, keep });

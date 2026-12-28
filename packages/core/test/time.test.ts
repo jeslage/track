@@ -79,7 +79,7 @@ test("parsePlannedTime keeps what was typed apart: days, the rest, and the total
 test("pure.ts imports nothing, so browser bundles can use it", async () => {
   const { readFileSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const text = readFileSync(join(import.meta.dir, "../src/pure.ts"), "utf8");
+  const text = readFileSync(join(import.meta.dirname, "../src/pure.ts"), "utf8");
   expect(text).not.toMatch(/^\s*(import|export)\b[^\n]*\bfrom\b/m);
   expect(text).not.toMatch(/process\.env|Bun\.|node:/);
 });

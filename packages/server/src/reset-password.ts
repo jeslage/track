@@ -5,7 +5,7 @@
 // The link works once, for an hour, and using it signs that person out everywhere.
 import { createResetLink } from "@track/auth";
 import { TrackError } from "@track/core";
-import { useBunSqlite } from "@track/db/bun";
+import { useAvailableSqlite } from "@track/db/auto";
 import { serverModeFromEnv } from "./config";
 
 const email = process.argv[2];
@@ -17,7 +17,7 @@ if (!email || email.startsWith("-")) {
 try {
   const mode = serverModeFromEnv();
   if (mode.mode !== "auth") throw new Error("Set BETTER_AUTH_SECRET and BETTER_AUTH_URL (the server's own settings).");
-  useBunSqlite();
+  await useAvailableSqlite();
   const { url, expiresAt, name } = createResetLink({ email, baseUrl: mode.config.baseUrl });
   console.log(`Reset link for ${name}, valid until ${expiresAt.toLocaleString("en-GB")}:\n`);
   console.log(url);

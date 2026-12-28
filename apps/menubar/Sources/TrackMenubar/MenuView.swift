@@ -272,14 +272,16 @@ struct MenuView: View {
 
   private var footer: some View {
     HStack(spacing: 0) {
-      if let address = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? store.snapshot.server,
+      if let open = form.openDashboard {
+        footerButton("Open dashboard", id: "dashboard") { open() }
+      } else if let address = ProcessInfo.processInfo.environment["TRACK_DASHBOARD_URL"] ?? store.snapshot.server,
         let url = URL(string: address)
       {
         footerButton("Open dashboard", id: "dashboard") { NSWorkspace.shared.open(url) }
       }
       Spacer()
       footerButton("Settings…", id: "settings") { form.openSettings?() }.keyboardShortcut(",")
-      footerButton("Quit", id: "quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+      footerButton("Quit", id: "quit") { form.quit?() ?? NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
     }
     // Same trick as the project list: the hover fill needs room, so widen by it to keep the text on the margin.
     .padding(.horizontal, -ProjectRow.inset)

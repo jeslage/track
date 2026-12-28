@@ -8,6 +8,7 @@
     "db:generate": { "cache": false },
     "install-bin": { "dependsOn": ["build"], "cache": false },
     "build:app": { "cache": true },
+    "build:helper": { "cache": true },
     "install-app": { "cache": false }
   }
 }

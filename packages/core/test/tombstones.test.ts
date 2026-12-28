@@ -16,7 +16,7 @@ const { createProject, mergeProjects, removeProject, updateProject } = await imp
 const entryRow = (id: string) => getDb().select().from(entries).where(eq(entries.id, id)).get();
 const projectRow = (id: string) => getDb().select().from(projects).where(eq(projects.id, id)).get();
 const clientRow = (id: string) => getDb().select().from(clients).where(eq(clients.id, id)).get();
-const tick = () => Bun.sleep(5);
+const tick = () => new Promise((r) => setTimeout(r, 5));
 const done = (projectId: string, hoursAgo = 3) =>
   addEntry({
     projectId,

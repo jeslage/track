@@ -57,18 +57,25 @@ Install the CLI first: the app only talks to the `track` binary. There is no dow
 bun run install-menubar  # builds and installs /Applications/Track.app
 ```
 
+On macOS the packaged desktop app (`bun run --cwd apps/desktop dist`) already contains the menu bar app: it keeps running when you close the dashboard window and opens it again from its menu ("Open dashboard", or ⌘⇧D). This standalone install is for using the menu bar without the desktop app.
+
 `bun run build:menubar` builds it to `apps/menubar/dist/Track.app` without installing. The app finds the binary through `$TRACK_BIN`, then `~/.local/bin/track`, `/opt/homebrew/bin`, `/usr/local/bin` and `PATH`.
 
-### Run the dashboard (optional)
+### The desktop app and the web app
 
-The dashboard is not installed as a binary. Start it from the repo:
+The dashboard is one app (`apps/ui`) in two shapes. The **desktop app** (Electron, `apps/desktop`) keeps your time in a local database, shared with the CLI, and works offline:
 
 ```sh
-bun run dev:dashboard         # http://localhost:3001; reads apps/dashboard/.env.local (TRACK_DB, BETTER_AUTH_SECRET, BETTER_AUTH_URL) for login mode
-bun run dev:dashboard:local   # no login, on your real local database (ignores .env.local)
+bun run --cwd apps/desktop start # builds and launches the app, on your real local database
 ```
 
-It reads the same database as the CLI and updates live when the CLI changes something.
+The **web app** is served by the track server (with accounts) and is what you open in a browser on a hosted server:
+
+```sh
+bun run dev:web                  # http://localhost:3100: builds the web app, runs the server in accounts mode on a throwaway database
+```
+
+Both read the same data as the CLI and update live when it changes something.
 
 ## Usage
 
@@ -111,21 +118,21 @@ A server is for **one person** (several devices) or, with accounts, for a **team
 
 ### Two ways to run a server
 
-- **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the dashboard. Now the dashboard needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
-- **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; `docker-compose.token.yml` runs it. The dashboard's pages have no login in this mode, so keep them private.
+- **With an account (recommended).** Set `BETTER_AUTH_SECRET` (`openssl rand -hex 32`) and `BETTER_AUTH_URL` (the address people reach it at) on the server. Now the web app needs a login: the first visit creates **your** account (the owner; nobody else can register afterwards), and every page, export and live update needs that login. On a server other people can reach (any address but localhost), creating that first account needs a **setup code** that the server prints in its log when it starts (or the `TRACK_SETUP_CODE` you set), so a stranger who finds a fresh server can't take it over. Each machine then logs in through the browser (`track login`, below) and gets its own login that you can see and end under **Devices**.
+- **With a shared token (simple).** Set `TRACK_SERVER_TOKEN` instead. One secret, one user, no browser step; `docker-compose.token.yml` runs it. There is no web app in this mode.
 
 Setting both is refused at startup. Behind a reverse proxy, also set `TRACK_TRUSTED_PROXIES` (how many proxies there are, usually `1`), or `TRACK_TRUSTED_IP_HEADER` to the header your proxy puts the client's address in (it must **overwrite** that header, not append to what the client sent). Without it no address is believed, so the login's rate limit (5 sign-in or sign-up attempts a minute) and the password-reset limits are shared by everyone: they can't be walked around, but anyone can use them up (a server others can reach says so in its log at startup).
 
 ```sh
-cd apps/dashboard && bun --bun next build
-BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example.com bun --bun next start
+bun run --cwd apps/ui build:web
+BETTER_AUTH_SECRET=$(openssl rand -hex 32) BETTER_AUTH_URL=https://track.example.com bun packages/server/src/serve.ts
 ```
 
-`bun packages/server/src/serve.ts` is a headless variant (the sync API without the dashboard). With accounts it serves the login endpoints at `/api/auth` but has no pages, so signing up and approving a device needs the dashboard (or direct calls to those endpoints, which is what the tests do).
+`serve.ts` is the server: with accounts it serves the web app (from `apps/ui/dist-web`, or `TRACK_WEB_DIR`), the login endpoints at `/api/auth` and the sync API; with `TRACK_SERVER_TOKEN` it is the sync API alone.
 
 ### Teams
 
-With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and gets a link that works once, for that email address, for 7 days. With [mail](#mail) set up the server emails it to them (and the Members page can send it again); without it, copy the link and send it yourself. A person who forgets their password uses **Forgot password?** on the sign-in page (needs [mail](#mail)): they get a link that works once and for an hour, and choosing a new password signs them out everywhere, the terminal included. Without mail the person who runs the server can make the same link by hand: `bun run server:reset-password ann@example.com` (in the server's environment: `TRACK_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`; in development `bun --env-file=apps/dashboard/.env.local packages/server/src/reset-password.ts ann@example.com`) prints the link to send them. That is also the way back for an owner who lost their password.
+With accounts, the first account is the **owner** and the server has one organization. Others join by **invitation**: the owner (or an admin) opens **Members**, enters an email and a role, and gets a link that works once, for that email address, for 7 days. With [mail](#mail) set up the server emails it to them (and the Members page can send it again); without it, copy the link and send it yourself. A person who forgets their password uses **Forgot password?** on the sign-in page (needs [mail](#mail)): they get a link that works once and for an hour, and choosing a new password signs them out everywhere, the terminal included. Without mail the person who runs the server can make the same link by hand: `bun run server:reset-password ann@example.com` (in the server's environment: `TRACK_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`; in development set the same variables and run `bun packages/server/src/reset-password.ts ann@example.com`) prints the link to send them. That is also the way back for an owner who lost their password.
 
 | Role | May |
 | --- | --- |
@@ -145,7 +152,7 @@ Set `TRACK_SMTP_URL` (e.g. `smtps://user:password@smtp.example.com:465`, or `smt
 
 ### Run a server in Docker (Dokploy)
 
-`docker-compose.yml` runs the dashboard with accounts and the sync API in one container, with the database on a volume. The image is `ghcr.io/jeslage/track`.
+`docker-compose.yml` runs the web app with accounts and the sync API in one container, with the database on a volume. The image is `ghcr.io/jeslage/track`.
 
 ```sh
 cp .env.example .env     # set BETTER_AUTH_SECRET (openssl rand -hex 32) and BETTER_AUTH_URL (https://track.example.com)
@@ -155,7 +162,7 @@ docker compose logs track   # the setup code for creating the first account
 
 Put it behind a reverse proxy that does HTTPS and leave `TRACK_TRUSTED_PROXIES` at `1`. In Dokploy: create a Compose service from this repo, set the same variables, and add a domain for service `track`, port `3000`. Then check it: `curl https://your-domain/api/v1/me` must answer `401`. Backups, upgrades, the settings and the security notes are in [docs/self-hosting.md](docs/self-hosting.md).
 
-`docker-compose.token.yml` is the simple shared-token mode (one person, several devices, no login on the dashboard pages, which is why they stay private there). Without Docker, `bun packages/server/src/serve.ts` runs the sync API alone (set `TRACK_SERVER_TOKEN` or the accounts variables, `TRACK_DB`, `PORT`).
+`docker-compose.token.yml` is the simple shared-token mode (one person, several devices, no browser login and no web app: it is the API alone). Without Docker, `bun packages/server/src/serve.ts` runs the sync API alone (set `TRACK_SERVER_TOKEN` or the accounts variables, `TRACK_DB`, `PORT`).
 
 ### Connect a device
 
@@ -229,7 +236,8 @@ Bun workspaces + Turborepo:
 
 ```
 apps/cli/        the `track` binary (citty, @clack/prompts)
-apps/dashboard/  Next.js + Tailwind v4 + shadcn/ui (read-only views plus server actions)
+apps/ui/         the dashboard: Vite + React SPA (TanStack Router/Query, Tailwind v4, shadcn/ui), desktop and web
+apps/desktop/    Electron shell around it (tray, shortcut, local database, sync)
 apps/menubar/    macOS menu bar app in Swift
 packages/core/   logic on top of the db: clients, projects, entries, detection, time
 packages/db/     drizzle schema, migrations, SQLite driver
@@ -245,7 +253,7 @@ bun run dev:mail         # Mailpit in Docker: catches mail at http://localhost:8
 bun run mail:preview     # the email templates in a browser, http://localhost:3030
 ```
 
-For mail while developing, start Mailpit and put `TRACK_SMTP_URL=smtp://localhost:1125` and `TRACK_MAIL_FROM=track <track@localhost>` in `apps/dashboard/.env.local`. The ports are not Mailpit's usual 1025 and 8025 on purpose (DDEV and MailHog hold those); `MAILPIT_SMTP_PORT` and `MAILPIT_UI_PORT` move them. It listens on localhost only.
+For mail while developing, start Mailpit and put `TRACK_SMTP_URL=smtp://localhost:1125` and `TRACK_MAIL_FROM=track <track@localhost>` in the environment of `bun run dev:web`. The ports are not Mailpit's usual 1025 and 8025 on purpose (DDEV and MailHog hold those); `MAILPIT_SMTP_PORT` and `MAILPIT_UI_PORT` move them. It listens on localhost only.
 
 Tests use a temporary database and never touch your real one. Architecture notes and conventions for contributors and coding agents are in [AGENTS.md](AGENTS.md). Commits follow Conventional Commits; formatting is Biome.
 

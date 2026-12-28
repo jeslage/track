@@ -1,0 +1,94 @@
+{
+  "signIn": "Bitte melde dich an.",
+  "devices": {
+    "alreadyLoggedOut": "Dieses Gerät ist bereits abgemeldet.",
+    "loggedOut": "{name} abgemeldet",
+    "loggedOutOthers": "{count, plural, one {1 anderes Gerät abgemeldet} other {# andere Geräte abgemeldet}}"
+  },
+  "clients": {
+    "added": "{name} hinzugefügt",
+    "updated": "{name} aktualisiert",
+    "removed": "Kunde entfernt",
+    "removedWithProjects": "{count, plural, one {Kunde entfernt, 1 Projekt ist jetzt ohne Kunde} other {Kunde entfernt, # Projekte sind jetzt ohne Kunde}}"
+  },
+  "entries": {
+    "added": "{duration} zu {project} hinzugefügt",
+    "unchanged": "Nichts geändert",
+    "updated": "{project} aktualisiert",
+    "deleted": "{project} gelöscht ({duration})",
+    "restored": "{duration} wiederhergestellt"
+  },
+  "account": {
+    "noMail": "Dieser Server kann keine E-Mails senden.",
+    "noAccount": "Es gibt kein Konto, an das ein Link gesendet werden könnte.",
+    "alreadySent": "Um {since} wurde bereits ein Link gesendet. Sieh in deinem Posteingang und im Spam-Ordner nach; um {retry} kannst du einen neuen anfordern.",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden.",
+    "linkSent": "Ein Link ist unterwegs an {email}"
+  },
+  "preferences": {
+    "zoneSet": "Zeiten werden in {zone} angezeigt",
+    "zoneAuto": "Zeiten folgen deinem Browser",
+    "orgZoneSet": "Berichte werden in {zone} geschnitten",
+    "orgNoAccounts": "Ohne Konten folgen Berichte deiner eigenen Zeitzone.",
+    "orgChoose": "Wähle eine Zeitzone aus der Liste.",
+    "dashboardSaved": "Dashboard gespeichert",
+    "dashboardReset": "Dashboard auf den Standard zurückgesetzt",
+    "theme": "Design: {name}",
+    "language": "Sprache: {name}",
+    "languageAuto": "Die Sprache folgt deinem Browser"
+  },
+  "projects": {
+    "added": "{key} {name} hinzugefügt",
+    "updated": "{key} {name} aktualisiert",
+    "archived": "{name} archiviert",
+    "restored": "{name} wiederhergestellt",
+    "entries": "{count, plural, one {# Zeiteintrag} other {# Zeiteinträge}}",
+    "moved": "{entries} nach {key} verschoben und {name} gelöscht",
+    "deleted": "{name} und {entries} gelöscht",
+    "removed": "{name} entfernt"
+  },
+  "members": {
+    "needAccounts": "Mitglieder brauchen Konten: setze BETTER_AUTH_SECRET und BETTER_AUTH_URL.",
+    "thatPerson": "diese Person",
+    "role": {
+      "owner": "Inhaber",
+      "admin": "Admin",
+      "member": "Mitglied"
+    },
+    "invited": "{email} eingeladen",
+    "resent": "Erneut an {email} gesendet",
+    "notSent": "Nicht gesendet",
+    "canceled": "Einladung zurückgezogen",
+    "roleNow": "{name} ist jetzt {role}",
+    "removed": "{name} entfernt",
+    "projectLead": "{name} leitet das Projekt",
+    "projectMember": "{name} ist im Projekt",
+    "offProject": "{name} ist nicht mehr im Projekt",
+    "offProjectLead": "{name} ist nicht mehr im Projekt (leitete es)",
+    "clientLead": "{name} leitet den Kunden",
+    "clientMember": "{name} arbeitet für den Kunden",
+    "offClient": "{name} ist nicht mehr beim Kunden",
+    "offClientLead": "{name} ist nicht mehr beim Kunden (leitete ihn)",
+    "assignmentsDone": "{name}: {summary}",
+    "added": "{count} hinzugefügt",
+    "changed": "{count} geändert",
+    "removedCount": "{count} entfernt",
+    "nothing": "nichts zu ändern",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden."
+  },
+  "timer": {
+    "tracking": "{project} läuft",
+    "stopped": "{label} nach {length} gestoppt",
+    "discarded": "{label} verworfen: nur {length}, zu kurz zum Behalten",
+    "switched": "{was}. {project} läuft",
+    "unchanged": "Nichts zu ändern.",
+    "described": "Notiz auf {project} geändert",
+    "startMoved": "Start von {project} verschoben"
+  },
+  "pinned": {
+    "pinned": "An dein Dashboard angeheftet",
+    "unpinned": "Nicht mehr angeheftet",
+    "noProject": "Dieses Projekt gibt es nicht.",
+    "tooMany": "Du kannst bis zu {max} Projekte anheften."
+  }
+}

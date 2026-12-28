@@ -4,7 +4,7 @@
 #   bun run dev:mail         # start it
 #   bun run dev:mail:stop    # stop it (the mails it caught are gone: they are kept in memory only)
 #
-# Then give the dashboard (e.g. in apps/dashboard/.env.local):
+# Then start the server with (bun run dev:web):
 #   TRACK_SMTP_URL=smtp://localhost:1125
 #   TRACK_MAIL_FROM=track <track@localhost>
 # and read the mails at http://localhost:8125.

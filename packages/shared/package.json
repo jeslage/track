@@ -1,0 +1,21 @@
+{
+  "name": "@track/shared",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-safe, pure code shared by the UI and the API: no core, no db, no node, no react.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . --noUnusedLocals",
+    "test": "TZ=Europe/Berlin bun test && TZ=Pacific/Auckland bun test"
+  },
+  "dependencies": {
+    "@track/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
+  }
+}

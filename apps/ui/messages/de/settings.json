@@ -1,0 +1,109 @@
+{
+  "title": "Einstellungen",
+  "tabs": {
+    "account": "Konto",
+    "preferences": "Darstellung",
+    "devices": "Geräte"
+  },
+  "theme": {
+    "title": "Farbschema",
+    "description": "Die Farben des Dashboards. Jedes Farbschema gibt es in einer hellen und einer dunklen Variante; mit dem Sonne-und-Mond-Button in der Kopfzeile wechselst du zwischen ihnen."
+  },
+  "timeZone": {
+    "title": "Zeitzone",
+    "label": "Zeitzone",
+    "automatic": "Automatisch",
+    "automaticBrowser": "Automatisch (mein Browser)",
+    "automaticComputer": "Automatisch (dieser Computer)",
+    "current": "Aktuell {zone}.",
+    "descriptionAccounts": "Uhrzeiten, Tage und die Woche im Dashboard sowie die Zeiten, die du in Formulare eingibst, nutzen diese Zeitzone. Automatisch folgt deinem Browser.",
+    "descriptionLocal": "Uhrzeiten, Tage und die Woche im Dashboard sowie die Zeiten, die du in Formulare eingibst, nutzen diese Zeitzone. Automatisch folgt diesem Computer; `track config timezone` stellt dasselbe für das Terminal ein."
+  },
+  "orgZone": {
+    "title": "Zeitzone der Organisation",
+    "description": "Berichte und CSV-Exporte schneiden Tage und Monate in dieser Zeitzone, damit alle dieselben Monatssummen sehen. Eine Änderung kann Einträge in einen anderen Berichtsmonat verschieben."
+  },
+  "profile": {
+    "title": "Profil",
+    "description": "Was die Leute sehen, mit denen du arbeitest: bei Einträgen, unter Mitglieder und in Einladungsmails.",
+    "name": "Name",
+    "saved": "Name gespeichert"
+  },
+  "password": {
+    "title": "Passwort",
+    "descriptionMail": "Zum Ändern schicken wir einen Link an deine Adresse. Dort wählst du das neue Passwort.",
+    "descriptionNoMail": "Das Ändern deines Passworts braucht E-Mail auf diesem Server, damit es bestätigt werden kann.",
+    "info": "Der Link funktioniert einmal und eine Stunde lang. Wenn du ihn benutzt, wirst du überall abgemeldet, in diesem Browser und auf jedem Rechner, auf dem <code>track login</code> lief, und meldest dich mit dem neuen Passwort wieder an.",
+    "sending": "Wird gesendet…",
+    "sendAgain": "Erneut senden",
+    "emailMe": "Link per E-Mail senden",
+    "toast": "Link an {email} gesendet",
+    "sentTitle": "Link gesendet",
+    "sentDescription": "Ein Link ist unterwegs an <strong>{email}</strong>. Das kann eine Minute dauern; kommt er nicht an, schau im Spam-Ordner nach, und nach zwei Minuten kannst du ihn erneut anfordern.",
+    "failedTitle": "Der Link konnte nicht gesendet werden",
+    "noMail": "Bitte die Person, die diesen Server betreibt, dir einen Link zum Zurücksetzen zu erstellen (<code>bun run server:reset-password</code> auf dem Server)."
+  },
+  "account": {
+    "title": "Konto",
+    "description": "Deine Rolle legt der Inhaber fest. Um deine E-Mail-Adresse zu ändern, bitte den Inhaber, dich zu entfernen und die neue Adresse einzuladen.",
+    "email": "E-Mail",
+    "role": "Rolle",
+    "organization": "Organisation"
+  },
+  "devices": {
+    "title": "Geräte",
+    "description": "Alles, was als {email} angemeldet ist: dieser Browser und jeder Rechner, auf dem <code>track login</code> lief. Ein abgemeldetes Gerät synchronisiert sofort nicht mehr.",
+    "empty": "Keine Geräte",
+    "thisBrowser": "Dieser Browser",
+    "activity": "Angemeldet {created} · zuletzt aktiv {active} · gültig bis {expires}",
+    "logOut": "Abmelden",
+    "logOutDevice": "{name} abmelden",
+    "logOutOthers": "Alle anderen Geräte abmelden",
+    "logOutOthersTitle": "{count, plural, one {Das andere Gerät abmelden?} other {Die # anderen Geräte abmelden?}}",
+    "logOutOthersDescription": "Deren Synchronisierung stoppt sofort, und jeder Rechner, auf dem <code>track login</code> lief, muss sich neu anmelden. Dieser Browser bleibt angemeldet."
+  },
+  "language": {
+    "title": "Sprache",
+    "description": "Die Sprache des Dashboards. Automatisch folgt deinem Browser.",
+    "label": "Sprache",
+    "automatic": "Automatisch (mein Browser)",
+    "automaticLocal": "Automatisch (dieser Computer)",
+    "save": "Speichern"
+  },
+  "sync": {
+    "title": "Synchronisieren",
+    "description": "Gleiche deine Zeiten mit einem track-Server ab, zum Beispiel für mehrere Computer. Ohne Server bleibt alles auf diesem Computer.",
+    "notLoggedIn": "Mit keinem Server verbunden.",
+    "connect": "Mit einem Server verbinden",
+    "address": "Serveradresse",
+    "addressPlaceholder": "https://track.example.com",
+    "continue": "Weiter",
+    "cancel": "Abbrechen",
+    "insecure": "Diese Adresse ist nicht verschlüsselt (http): Anmeldung und Daten würden im Klartext übertragen. Nimm wenn möglich https.",
+    "codeTitle": "Diesen Computer freigeben",
+    "codeHint": "Im Browser hat sich eine Seite geöffnet. Sonst öffne {uri}. Gib dort diesen Code ein:",
+    "waiting": "Warte auf deine Freigabe…",
+    "tokenTitle": "Gemeinsames Token",
+    "tokenHint": "Dieser Server hat keine Konten: Er nutzt ein gemeinsames Token.",
+    "token": "Token",
+    "connectToken": "Verbinden",
+    "uploadTitle": "Daten dieses Computers hochladen?",
+    "uploadBody": "{count, plural, one {# Eintrag} other {# Einträge}} von diesem Computer werden auf {host} hochgeladen. Daten, die getrennt bleiben sollen, gehören nicht mit diesem Computer verbunden.",
+    "upload": "Hochladen und verbinden",
+    "connected": "Mit {host} verbunden als {label}",
+    "loggedIn": "Mit {host} verbunden",
+    "lastSynced": "Zuletzt synchronisiert {when}",
+    "neverSynced": "Noch nicht synchronisiert",
+    "pending": "{count, plural, one {# Änderung wartet} other {# Änderungen warten}}",
+    "syncNow": "Jetzt synchronisieren",
+    "syncing": "Synchronisiere…",
+    "synced": "Synchronisiert: {up} gesendet, {down} empfangen",
+    "upToDate": "Auf dem neuesten Stand",
+    "notes": "{count, plural, one {# Hinweis} other {# Hinweise}} vom Server",
+    "logout": "Abmelden",
+    "logoutReset": "Abmelden und Server vergessen",
+    "loggedOut": "Abgemeldet. Deine Daten bleiben hier.",
+    "authFailed": "Der Server akzeptiert diese Anmeldung nicht mehr. Melde dich neu an.",
+    "error": "Synchronisieren hat nicht geklappt"
+  }
+}

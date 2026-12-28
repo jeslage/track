@@ -5,7 +5,9 @@ dist
 next-env.d.ts
 *.tsbuildinfo
 .build
-# local settings and secrets (e.g. apps/dashboard/.env.local)
+# local settings and secrets (e.g. .env.local)
 .env
 .env.*
 !.env.example
+apps/desktop/release/
+dist-web

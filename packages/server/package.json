@@ -8,17 +8,24 @@
   },
   "scripts": {
     "typecheck": "tsc -p . --noUnusedLocals",
-    "test": "bun test",
-    "start": "bun src/serve.ts"
+    "test": "bun test ./test && vitest run",
+    "start": "bun src/serve.ts",
+    "start:node": "tsx src/serve.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@track/api": "workspace:*",
+    "@track/auth": "workspace:*",
     "@track/core": "workspace:*",
     "@track/db": "workspace:*",
+    "@track/mail": "workspace:*",
+    "@track/shared": "workspace:*",
     "@track/sync": "workspace:*",
-    "@track/auth": "workspace:*"
+    "hono": "^5.0.6"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "tsx": "^4.23.16"
   }
 }
