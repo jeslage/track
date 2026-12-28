@@ -1,11 +1,75 @@
 import type { Ctx } from "@track/api/context";
 import { createRpcHandler } from "@track/api/rpc";
-import { actorFor, cookieOnlyHeaders, userLocale, userZone } from "@track/auth";
-import { LOCAL_ACTOR, localZone, resolveZone } from "@track/core";
+import {
+  actorFor,
+  cookieOnlyHeaders,
+  organizationZone,
+  setUserDashboard,
+  setUserLocale,
+  setUserPinned,
+  setUserTheme,
+  setUserZone,
+  userDashboard,
+  userLocale,
+  userPinned,
+  userTheme,
+  userZone,
+} from "@track/auth";
+import { LOCAL_ACTOR, localZone, resolveZone, ZONE_META_KEY } from "@track/core";
+import { DASHBOARD_META_KEY } from "@track/shared/dashboard-layout";
 import { pickLocale } from "@track/shared/locales";
+import { PINNED_META_KEY } from "@track/shared/pinned";
+import { LOCALE_META_KEY, THEME_META_KEY } from "@track/shared/preferences";
 import type { ServerConfig } from "./config";
 
-type Auth = { api: { getSession(args: { headers: Headers }): Promise<{ user: { id: string } } | null> } };
+type Auth = {
+  api: {
+    getSession(args: {
+      headers: Headers;
+    }): Promise<{ user: { id: string; name?: string | null; email?: string | null } } | null>;
+  };
+};
+
+/**
+ * A person's display settings on a server with accounts: on their user row, never in the shared `meta` table (which
+ * would make them the server's, and the same for everybody).
+ */
+export function userPrefs(userId: string) {
+  return {
+    get(key: string): string | null {
+      switch (key) {
+        case ZONE_META_KEY:
+          return userZone(userId) ?? null;
+        case THEME_META_KEY:
+          return userTheme(userId) ?? null;
+        case LOCALE_META_KEY:
+          return userLocale(userId) ?? null;
+        case DASHBOARD_META_KEY:
+          return userDashboard(userId) ?? null;
+        case PINNED_META_KEY:
+          return userPinned(userId) ?? null;
+        default:
+          return null;
+      }
+    },
+    set(key: string, value: string | null) {
+      switch (key) {
+        case ZONE_META_KEY:
+          return setUserZone(userId, value);
+        case THEME_META_KEY:
+          return setUserTheme(userId, value);
+        case LOCALE_META_KEY:
+          return setUserLocale(userId, value);
+        case DASHBOARD_META_KEY:
+          return setUserDashboard(userId, value);
+        case PINNED_META_KEY:
+          return setUserPinned(userId, value);
+        default:
+          throw new Error(`There is no per-person setting '${key}'.`);
+      }
+    },
+  };
+}
 
 /** The zone the browser says it is in (the dashboard sets the same `tz` cookie); undefined when there is none. */
 const zoneCookie = (request: Request): string | undefined => {
@@ -32,6 +96,9 @@ export function accountsRpc(auth: Auth, baseUrl: string) {
     return {
       actor,
       zone: userZone(id) ?? resolveZone(zoneCookie(request)),
+      reportZone: organizationZone(),
+      prefs: userPrefs(id),
+      account: { name: session.user.name ?? "", email: session.user.email ?? "" },
       locale: pickLocale(userLocale(id), undefined, request.headers.get("accept-language")),
     };
   });

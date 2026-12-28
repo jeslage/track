@@ -51,6 +51,8 @@ export const methods = {
   // --- queries ---
   "session.get": method(none, (_i, c) => ({
     userId: c.actor.userId,
+    /** The signed-in account on a server; null on the desktop. */
+    account: c.account ?? null,
     zone: c.zone,
     locale: c.locale || "en",
     /** Length of a working day, to turn planned days into hours. */
@@ -113,13 +115,14 @@ export const methods = {
   ),
   "report.get": method(
     z.object({ client: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/) }),
-    (i, c) => q.getReport(c.actor, i, c.zone, c.now?.()) ?? null,
+    (i, c) => q.getReport(c.actor, i, c.reportZone ?? c.zone, c.now?.()) ?? null,
   ),
   "report.csv": method(z.object({ client: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/) }), (i, c) => {
-    const report = q.getReport(c.actor, i, c.zone, c.now?.());
+    const zone = c.reportZone ?? c.zone;
+    const report = q.getReport(c.actor, i, zone, c.now?.());
     if (!report) return null;
     const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");
-    return { filename: `track-${who}-${report.month}.csv`, csv: entriesCsv(report.entries, c.zone) };
+    return { filename: `track-${who}-${report.month}.csv`, csv: entriesCsv(report.entries, zone) };
   }),
   "preferences.get": method(none, (_i, c) => preferences.getPreferences(c)),
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),

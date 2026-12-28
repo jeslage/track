@@ -1,6 +1,6 @@
 // A headless sync server: `bun packages/server/src/serve.ts` or `tsx packages/server/src/serve.ts` (Node). Same API the dashboard serves, without the dashboard.
 //   TRACK_SERVER_TOKEN (+ TRACK_SERVER_USER, TRACK_SERVER_ORG): one shared secret, one user.
-//   BETTER_AUTH_SECRET + BETTER_AUTH_URL: accounts (the auth endpoints are served too, at /api/auth). There is no
+//   BETTER_AUTH_SECRET + BETTER_AUTH_URL: accounts (the auth endpoints are served too, at /api/auth).
 //   The built web app (apps/ui/dist, or TRACK_WEB_DIR) is served too, with its sign-in pages; TRACK_WEB=0 serves the API alone.
 // Both: TRACK_DB, PORT (default 3100; 0 picks a free one).
 import { claimLocalRows, useSyncRole } from "@track/core";
@@ -11,6 +11,7 @@ import { serverModeFromEnv } from "./config";
 import { createSyncHandler } from "./handler";
 import { accountsRpc, tokenRpc } from "./rpc";
 import { createWebHandler } from "./web";
+import { createWebConfigHandler } from "./web-config";
 
 let mode: ReturnType<typeof serverModeFromEnv>;
 try {
@@ -34,11 +35,12 @@ if (mode.mode === "token") {
   note = claimed ? ` (numbered ${claimed} existing rows)` : "";
 } else {
   const interval = process.env.TRACK_DEVICE_INTERVAL as `${number}s` | undefined; // a test knob; the default is 5s
-  const { auth, authenticate } = startAuthMode(mode.config, mode.formerUsers, { deviceInterval: interval });
+  const { auth, authenticate, setupCode } = startAuthMode(mode.config, mode.formerUsers, { deviceInterval: interval });
   app = createServerApp({
     sync: createSyncHandler(authenticate),
     auth: (request) => auth.handler(request),
     rpc: accountsRpc(auth, mode.config.baseUrl),
+    config: createWebConfigHandler({ setupCode, canReset: false }),
     web: process.env.TRACK_WEB === "0" ? undefined : createWebHandler(),
   });
   note = " (accounts)";

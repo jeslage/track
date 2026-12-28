@@ -81,6 +81,21 @@ test("accounts mode: a member's cookie opens /api/rpc as that person, and only a
   expect(me.data).toMatchObject({ canTrack: true, canCreateProject: true, canInvite: true });
   expect(me.data.userId).toEqual(expect.any(String));
 
+  // The account shows, and display settings belong to the person: on the user, not in the shared settings table.
+  const as = { cookie, origin: BASE };
+  expect((await json(await call(app, "session.get", null, as))).data.account).toEqual({
+    name: "Owner",
+    email: "owner@example.com",
+  });
+  await call(app, "preferences.setTheme", { theme: "nord" }, as);
+  await call(app, "preferences.setLocale", { locale: "de" }, as);
+  expect((await json(await call(app, "preferences.get", null, as))).data).toMatchObject({
+    theme: "nord",
+    locale: "de",
+  });
+  expect(core.getMeta("display.theme")).toBeUndefined();
+  expect(core.getMeta("display.locale")).toBeUndefined();
+
   // Another site's page can't make the browser act: a foreign Origin is refused, so is a body that isn't JSON.
   expect((await call(app, "capabilities.get", null, { cookie, origin: "https://evil.example" })).status).toBe(401);
   const form = await app.fetch(

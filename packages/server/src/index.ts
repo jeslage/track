@@ -4,3 +4,4 @@ export * from "./config";
 export * from "./handler";
 export * from "./rpc";
 export * from "./web";
+export * from "./web-config";

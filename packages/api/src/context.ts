@@ -9,6 +9,10 @@ import type { PrefStore } from "./commands/preferences";
 export type Ctx = {
   actor: Actor;
   zone: Zone;
+  /** The organization's zone, in which reports cut days and months; default: `zone`. A server with accounts sets it. */
+  reportZone?: Zone;
+  /** Who is signed in, for showing (the server's session); the desktop app has no account. */
+  account?: { name: string; email: string };
   /** The person's language, for the few results that carry formatted text (a period's label). Default "en". */
   locale?: string;
   /** Where display settings are kept; default: the machine's own, in the database. A server with accounts passes the user's. */
