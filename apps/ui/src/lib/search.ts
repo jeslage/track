@@ -11,3 +11,7 @@ export const stringifySearch = (search: Record<string, unknown>): string => {
   const s = qs.toString();
   return s ? `?${s}` : "";
 };
+
+/** A route's `validateSearch` that keeps the query as plain strings; each page reads it with its own schema. */
+export const stringSearch = (raw: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)]));

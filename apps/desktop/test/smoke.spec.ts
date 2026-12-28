@@ -66,3 +66,24 @@ test.skipIf(headless)("the entries page lists a finished entry and the editor op
   expect(out).toContain("AC-1");
   expect(out).toContain("1h 30m");
 });
+
+test.skipIf(headless)("projects, a project, clients and a client open from their routes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const client = createClient({ name: "Acme Corp", code: "AC" });
+  const project = createProject({ name: "Site", clientId: client.id });
+  const end = new Date();
+  addEntry({ projectId: project.id, startedAt: new Date(end.getTime() - 3_600_000), endedAt: end });
+  const db = process.env.TRACK_DB as string;
+
+  const list = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/projects", TRACK_SMOKE_WAIT: "AC-1" });
+  expect(list).toContain("Site");
+  const one = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/projects/AC-1?tab=entries", TRACK_SMOKE_WAIT: "Site" });
+  expect(one).toContain("AC-1");
+  expect(one).toContain("1h 00");
+  const clients = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/clients", TRACK_SMOKE_WAIT: "Acme Corp" });
+  expect(clients).toContain("AC");
+  const detail = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/clients/AC?tab=projects", TRACK_SMOKE_WAIT: "Site" });
+  expect(detail).toContain("Acme Corp");
+});

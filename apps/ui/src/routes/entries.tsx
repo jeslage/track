@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { ViewToggle } from "@/components/view-toggle";
 import { api } from "@/lib/api";
+import { stringSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
 
 const route = getRouteApi("/entries");
@@ -24,8 +25,7 @@ export function parseHistorySearch(raw: Record<string, unknown>) {
     : { query: historyParams.parse({}), issues: parsed.error.issues.map((i) => i.message) };
 }
 /** The route keeps the query as plain strings (see `parseSearch`); the page reads it with the shared schema. */
-export const validateEntriesSearch = (raw: Record<string, unknown>): Record<string, string> =>
-  Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)]));
+export const validateEntriesSearch = stringSearch;
 
 export function EntriesPage() {
   const t = useTranslations("entries.page");
