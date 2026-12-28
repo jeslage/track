@@ -1,0 +1,39 @@
+# track with accounts, the web app of apps/ui (not the Next dashboard): sign-in pages, your time, and the sync API your
+# devices use, in one container with the database on a volume. Not published as an image yet: it is built from this
+# checkout. Team pages (members, access, devices) are not in it yet; use docker-compose.yml for those.
+#
+#   cp .env.example .env                              # then fill in BETTER_AUTH_SECRET and BETTER_AUTH_URL
+#   docker compose -f docker-compose.spa.yml up -d --build
+#   docker compose -f docker-compose.spa.yml logs track   # the setup code for the first account is printed here
+#
+# Then open BETTER_AUTH_URL, create the owner account with that code, and on each machine run `track login <url>`.
+services:
+  track:
+    image: track-spa:${TRACK_VERSION:-local}
+    build:
+      context: .
+      target: spa
+    restart: unless-stopped
+    environment:
+      TRACK_DB: /data/track.db
+      TZ: ${TZ:-Europe/Berlin}
+      # accounts: both are required
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (at least 32 characters; try openssl rand -hex 32)}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to the address people reach this at, e.g. https://track.example.com}"
+      # how many reverse proxies stand in front (the client's address, for rate limits, comes from them)
+      TRACK_TRUSTED_PROXIES: ${TRACK_TRUSTED_PROXIES:-1}
+      TRACK_TRUSTED_ORIGINS: ${TRACK_TRUSTED_ORIGINS:-}
+      TRACK_SETUP_CODE: ${TRACK_SETUP_CODE:-}
+      # optional mail (password reset): both or neither
+      TRACK_SMTP_URL: ${TRACK_SMTP_URL:-}
+      TRACK_MAIL_FROM: ${TRACK_MAIL_FROM:-}
+    volumes:
+      - track-data:/data
+    expose:
+      - "3000"
+    # published only on this machine, for a proxy running beside it; remove to rely on the proxy network alone
+    ports:
+      - "127.0.0.1:${TRACK_PORT:-3000}:3000"
+
+volumes:
+  track-data:
