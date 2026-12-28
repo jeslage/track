@@ -42,7 +42,7 @@ const SECURITY = {
 
 /** Where `apps/ui` builds to (`bun run --cwd apps/ui build:web`); `TRACK_WEB_DIR` overrides it. */
 export const defaultWebDir = () =>
-  process.env.TRACK_WEB_DIR ?? fileURLToPath(new URL("../../../apps/ui/dist", import.meta.url));
+  process.env.TRACK_WEB_DIR ?? fileURLToPath(new URL("../../../apps/ui/dist-web", import.meta.url));
 
 /**
  * Serves the built SPA: files as they are (hashed assets cached for good), and `index.html` for every other path, so a

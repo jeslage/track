@@ -7,9 +7,11 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 // Until the Next dashboard is retired, the shadcn components and the messages stay in apps/dashboard and are used from
 // there (no copy). Retiring it means `git mv` of components/ui and messages/ here, and dropping these two aliases.
-export default defineConfig({
-  // Relative asset paths: the desktop app loads the build from a file or a custom protocol, not from "/".
-  base: "./",
+// Two builds: the default one for the desktop app (relative asset paths, `dist`) and `--mode web` for the server
+// (absolute paths, `dist-web`, which `packages/server` serves).
+export default defineConfig(({ mode }) => ({
+  base: mode === "web" ? "/" : "./",
+  build: { outDir: mode === "web" ? "dist-web" : "dist" },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: [
@@ -19,4 +21,4 @@ export default defineConfig({
     ],
   },
   server: { fs: { allow: [here("../..")] } },
-});
+}));

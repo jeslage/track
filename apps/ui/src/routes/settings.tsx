@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ZoneForm } from "@/components/zone-form";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { isDesktop } from "@/lib/target";
 
 /** How the app looks and how times are shown: language, color theme and time zone. */
 export function SettingsPage() {
@@ -20,7 +21,7 @@ export function SettingsPage() {
       <div className="max-w-3xl space-y-6 p-6">
         {prefs.data && session && (
           <>
-            <SyncCard />
+            {isDesktop && <SyncCard />}
             <Card>
               <CardHeader>
                 <CardTitle>{t("language.title")}</CardTitle>

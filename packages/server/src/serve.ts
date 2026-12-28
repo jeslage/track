@@ -1,7 +1,7 @@
 // A headless sync server: `bun packages/server/src/serve.ts` or `tsx packages/server/src/serve.ts` (Node). Same API the dashboard serves, without the dashboard.
 //   TRACK_SERVER_TOKEN (+ TRACK_SERVER_USER, TRACK_SERVER_ORG): one shared secret, one user.
 //   BETTER_AUTH_SECRET + BETTER_AUTH_URL: accounts (the auth endpoints are served too, at /api/auth).
-//   The built web app (apps/ui/dist, or TRACK_WEB_DIR) is served too, with its sign-in pages; TRACK_WEB=0 serves the API alone.
+//   The built web app (apps/ui/dist-web, or TRACK_WEB_DIR) is served too, with its sign-in pages; TRACK_WEB=0 serves the API alone.
 // Both: TRACK_DB, PORT (default 3100; 0 picks a free one).
 import { claimLocalRows, useSyncRole } from "@track/core";
 import { useAvailableSqlite } from "@track/db/auto";

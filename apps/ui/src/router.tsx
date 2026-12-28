@@ -1,8 +1,15 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createHashHistory, createRootRouteWithContext, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  createBrowserHistory,
+  createHashHistory,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { parseSearch, stringifySearch, stringSearch } from "@/lib/search";
+import { isDesktop } from "@/lib/target";
 import { ClientDetailPage } from "@/routes/client-detail";
 import { ClientsPage } from "@/routes/clients";
 import { DashboardPage } from "@/routes/dashboard";
@@ -41,10 +48,11 @@ const routeTree = root.addChildren([
   list("/settings", SettingsPage),
 ]);
 
-// Hash history: the desktop app loads the page from a file, where there are no paths to route.
+// Hash history in the desktop app (it loads the page from its own protocol, where there are no paths to route); real
+// paths on the web, where invitation, reset and device links are paths.
 export const router = createRouter({
   routeTree,
-  history: createHashHistory(),
+  history: isDesktop ? createHashHistory() : createBrowserHistory(),
   parseSearch,
   stringifySearch,
   context: { queryClient: undefined as unknown as QueryClient },
