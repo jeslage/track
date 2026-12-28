@@ -7,6 +7,7 @@ import { parseSort, type Sort, sortRows } from "@track/shared/sort";
 import { parseClientTab, parsePeriodPage } from "@track/shared/view-params";
 import { useLocale, useTranslations } from "use-intl";
 import { TrackedOfPlanned } from "@/components/budget-usage";
+import { ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
 import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
+import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { PropertiesList } from "@/components/properties-list";
@@ -119,11 +121,23 @@ export function ClientDetailPage() {
     <>
       <PageHeader title={c.name} parents={[{ label: t("breadcrumb"), to: "/clients" }]} />
       <div className="space-y-6 p-6">
-        <div className="space-y-2">
-          {c.code && <ProjectKey value={c.code} color={c.color} />}
-          <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">{c.name}</h1>
-          <PropertiesList properties={c.properties} />
-          <Notes markdown={c.notes} className="max-w-prose" />
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="space-y-2">
+            {c.code && <ProjectKey value={c.code} color={c.color} />}
+            <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">{c.name}</h1>
+            <PropertiesList properties={c.properties} />
+            <Notes markdown={c.notes} className="max-w-prose" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {c.id && (
+              <>
+                {c.canManage && (
+                  <ClientActions client={{ ...c, id: c.id }} redirectAfterDelete="/clients" size="icon-lg" />
+                )}
+                {c.canCreateProject && <AddProjectButton clientId={c.id} size="lg" />}
+              </>
+            )}
+          </div>
         </div>
 
         <RouteTabs
@@ -169,7 +183,9 @@ export function ClientDetailPage() {
         )}
 
         {tab === "projects" && c.projects.length === 0 && (
-          <EmptyState title={t("noProjectsTitle")} description={t("noProjectsDescription")} />
+          <EmptyState title={t("noProjectsTitle")} description={t("noProjectsDescription")}>
+            {c.id && c.canCreateProject && <AddProjectButton clientId={c.id} />}
+          </EmptyState>
         )}
 
         {tab === "projects" && c.projects.length > 0 && (

@@ -19,7 +19,11 @@ protocol.registerSchemesAsPrivileged([
 // The person's own database: no server involved, so everything acts as the local user.
 useNodeSqlite();
 getDb();
-const ctx = (): Ctx => ({ actor: LOCAL_ACTOR, zone: localZone(), locale: app.getLocale().split("-")[0] });
+const ctx = (): Ctx => ({
+  actor: LOCAL_ACTOR,
+  zone: localZone(),
+  locale: process.env.TRACK_LOCALE ?? app.getLocale().split("-")[0],
+});
 
 const windows = new Set<BrowserWindow>();
 const tellWindows = () => {
@@ -95,6 +99,15 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 60 && !text.includes(wanted); i++) {
       text = await win.webContents.executeJavaScript("document.body.innerText");
       if (!text.includes(wanted)) await new Promise((r) => setTimeout(r, 250));
+    }
+    // TRACK_SMOKE_JS drives the page (clicks, typing); TRACK_SMOKE_THEN is what must show up afterwards.
+    if (process.env.TRACK_SMOKE_JS) {
+      await win.webContents.executeJavaScript(process.env.TRACK_SMOKE_JS);
+      const then = process.env.TRACK_SMOKE_THEN ?? "";
+      for (let i = 0; i < 60 && !text.includes(then); i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        text = await win.webContents.executeJavaScript("document.body.innerText");
+      }
     }
     await new Promise((r) => setTimeout(r, 800)); // charts animate in
     if (process.env.TRACK_SMOKE_SHOT) {

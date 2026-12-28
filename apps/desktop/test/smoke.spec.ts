@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addEntry, createClient, createProject, startEntry } from "@track/core";
+import { addEntry, createClient, createProject, listClients, listProjects, startEntry } from "@track/core";
 import { useNodeSqlite } from "@track/db/node";
 import { expect, test } from "vitest";
 
@@ -12,7 +12,7 @@ const electron = (await import("electron")).default as unknown as string;
 
 function run(env: Record<string, string>) {
   const child = spawn(electron, [join(import.meta.dirname, "..")], {
-    env: { ...process.env, TRACK_SMOKE: "1", ...env },
+    env: { ...process.env, TRACK_SMOKE: "1", TRACK_LOCALE: "en", ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";
@@ -86,4 +86,53 @@ test.skipIf(headless)("projects, a project, clients and a client open from their
   expect(clients).toContain("AC");
   const detail = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/clients/AC?tab=projects", TRACK_SMOKE_WAIT: "Site" });
   expect(detail).toContain("Acme Corp");
+});
+
+// Helpers the page scripts share: find a button by its text, type into a React-controlled input, wait.
+const DRIVE = `
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const button = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent.trim()));
+  const type = (el, value) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+`;
+
+test.skipIf(headless)("a client and a project can be added through the forms", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const db = process.env.TRACK_DB as string;
+
+  await run({
+    TRACK_DB: db,
+    TRACK_SMOKE_HASH: "/clients",
+    TRACK_SMOKE_WAIT: "Add client",
+    TRACK_SMOKE_THEN: "Globex",
+    TRACK_SMOKE_JS: `(async () => { ${DRIVE}
+      button(/^Add client$/).click();
+      await sleep(600);
+      type(document.querySelector("#client-name"), "Globex");
+      type(document.querySelector("#client-code"), "GX");
+      await sleep(100);
+      button(/^Add$/).click();
+    })()`,
+  });
+  const clients = listClients();
+  expect(clients.map((c) => c.name)).toContain("Globex");
+
+  await run({
+    TRACK_DB: db,
+    TRACK_SMOKE_HASH: "/projects",
+    TRACK_SMOKE_WAIT: "Add project",
+    TRACK_SMOKE_THEN: "Intranet",
+    TRACK_SMOKE_JS: `(async () => { ${DRIVE}
+      button(/^Add project$/).click();
+      await sleep(600);
+      type(document.querySelector("#project-name"), "Intranet");
+      await sleep(100);
+      button(/^Add$/).click();
+    })()`,
+  });
+  expect(listProjects().map((p) => p.name)).toContain("Intranet");
 });

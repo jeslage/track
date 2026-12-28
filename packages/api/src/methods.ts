@@ -1,3 +1,4 @@
+import { workdayHours } from "@track/core";
 import { resolvePeriod } from "@track/shared/period";
 import * as s from "@track/shared/schemas";
 import { z } from "zod";
@@ -49,6 +50,8 @@ export const methods = {
     userId: c.actor.userId,
     zone: c.zone,
     locale: c.locale ?? "en",
+    /** Length of a working day, to turn planned days into hours. */
+    hoursPerDay: workdayHours(),
   })),
   "capabilities.get": method(none, (_i, c) => q.getCapabilities(c.actor)),
   "timers.running": method(none, (_i, c) => q.getRunningTimers(c.actor)),

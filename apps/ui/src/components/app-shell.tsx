@@ -2,7 +2,9 @@ import { BriefcaseIcon, BuildingsIcon, FileTextIcon, SquaresFourIcon, TimerIcon 
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
+import { ClientEditorProvider } from "@/components/client-editor";
 import { EntryEditorProvider } from "@/components/entry-editor";
+import { ProjectEditorProvider } from "@/components/project-editor";
 import {
   Sidebar,
   SidebarContent,
@@ -16,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { api } from "@/lib/api";
+import { useSession } from "@/lib/session";
 
 // The personal pages. Team pages (members, access, organization) exist only in the web build, later.
 const items = [
@@ -30,6 +33,11 @@ export function AppShell() {
   const t = useTranslations("nav");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const projects = useQuery({ queryKey: ["projects.trackable"], queryFn: () => api.projects.trackable() });
+  const palette = useQuery({ queryKey: ["clients.palette"], queryFn: () => api.clients.palette() });
+  const choices = useQuery({ queryKey: ["clients.choices"], queryFn: () => api.clients.choices() });
+  const targets = useQuery({ queryKey: ["projects.mergeTargets"], queryFn: () => api.projects.mergeTargets() });
+  const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
+  const session = useSession();
   return (
     <SidebarProvider>
       <Sidebar>
@@ -39,7 +47,10 @@ export function AppShell() {
               <SidebarMenu>
                 {items.map(({ to, key, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
-                    <SidebarMenuButton isActive={path === to} render={<Link to={to} />}>
+                    <SidebarMenuButton
+                      isActive={to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`)}
+                      render={<Link to={to} />}
+                    >
                       <Icon />
                       <span>{t(key)}</span>
                     </SidebarMenuButton>
@@ -52,7 +63,16 @@ export function AppShell() {
       </Sidebar>
       <SidebarInset>
         <EntryEditorProvider projects={projects.data ?? []}>
-          <Outlet />
+          <ClientEditorProvider palette={palette.data ?? { colors: [], suggested: "" }}>
+            <ProjectEditorProvider
+              clients={choices.data ?? []}
+              allowNoClient={caps.data?.canCreateProject ?? false}
+              targets={targets.data ?? []}
+              hoursPerDay={session.data?.hoursPerDay ?? 8}
+            >
+              <Outlet />
+            </ProjectEditorProvider>
+          </ClientEditorProvider>
         </EntryEditorProvider>
       </SidebarInset>
       <Toaster />

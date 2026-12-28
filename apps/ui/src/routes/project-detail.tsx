@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
+import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { PropertiesList } from "@/components/properties-list";
@@ -105,6 +106,13 @@ export function ProjectDetailPage() {
             <Notes markdown={p.notes} className="max-w-prose" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {(p.canEdit || p.canDelete) && (
+              <ProjectActions
+                project={{ ...p, tracked: formatDuration(p.totalMs, tag) }}
+                redirectAfter="/projects"
+                size="icon-lg"
+              />
+            )}
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>
         </div>

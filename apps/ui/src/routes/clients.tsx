@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { parseSort, type Sort, sortRows } from "@track/shared/sort";
 import { useTranslations } from "use-intl";
+import { AddClientButton, ClientActions } from "@/components/client-actions";
 import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table";
 import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
@@ -31,6 +32,8 @@ export function ClientsPage() {
   const t = useTranslations("clients");
   const raw = route.useSearch();
   const tree = useQuery({ queryKey: ["clients.tree"], queryFn: () => api.clients.tree() });
+  const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
+  const canManage = caps.data?.canManageClients ?? false;
   const sort = parseSort(raw, ["key", "name", "projects"], DEFAULT_SORT);
   const clients = tree.data;
   if (!clients) return <PageHeader title={t("list.title")} />;
@@ -55,7 +58,7 @@ export function ClientsPage() {
         c.name
       ),
       projects: c.projects.length,
-      actions: null,
+      actions: c.id && c.canManage && <ClientActions client={{ ...c, id: c.id }} />,
     },
   }));
 
@@ -66,7 +69,7 @@ export function ClientsPage() {
         <h1 className="text-lg font-semibold">{t("list.title")}</h1>
         {clients.length === 0 ? (
           <div className="space-y-4">
-            <TableToolbar />
+            <TableToolbar end={canManage ? <AddClientButton size="lg" /> : undefined} />
             <EmptyState title={t("list.emptyTitle")} description={t("list.emptyDescription")} />
           </div>
         ) : (

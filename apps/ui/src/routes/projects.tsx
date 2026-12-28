@@ -11,6 +11,7 @@ import { CellsTable, type ColumnSpec } from "@/components/data-table/cells-table
 import { TableToolbar } from "@/components/data-table/toolbar";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { AddProjectButton } from "@/components/project-actions";
 import { ProjectClientFilter } from "@/components/project-client-filter";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
@@ -42,6 +43,8 @@ export function ProjectsPage() {
   const runningQuery = useQuery({ queryKey: ["timers.running"], queryFn: () => api.timers.running() });
   const all = projectsQuery.data;
   const running = runningQuery.data?.[0];
+  const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
+  const canAdd = caps.data ? caps.data.canCreateProject || caps.data.createInClients.length > 0 : false;
   const sort = useMemo(() => parseSort(raw, ["key", "name", "client", "progress"], DEFAULT_SORT), [raw]);
 
   const view = useMemo(() => {
@@ -116,7 +119,7 @@ export function ProjectsPage() {
         {wanted && !known && <p className="text-destructive text-sm">{t("list.ignoredClient", { client: wanted })}</p>}
         {all.length === 0 ? (
           <div className="space-y-4">
-            <TableToolbar />
+            <TableToolbar end={canAdd ? <AddProjectButton size="lg" /> : undefined} />
             <EmptyState title={t("list.emptyTitle")} description={t("list.emptyDescription")} />
           </div>
         ) : (
@@ -131,6 +134,7 @@ export function ProjectsPage() {
                 <ProjectClientFilter value={client} clients={clients} hasUnassigned={hasUnassigned} />
               ) : undefined
             }
+            toolbarEnd={canAdd ? <AddProjectButton size="lg" /> : undefined}
           />
         )}
       </div>
