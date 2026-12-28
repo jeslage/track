@@ -9,8 +9,9 @@
     "start": "bun run build && electron .",
     "typecheck": "tsc -p . --noUnusedLocals",
     "test": "bun run build && bun run --cwd ../ui build:web && vitest run",
-    "dist": "bun run build && electron-builder",
-    "dist:dir": "bun run build && electron-builder --dir"
+    "dist": "bun run build && bun run helper && electron-builder",
+    "dist:dir": "bun run build && bun run helper && electron-builder --dir",
+    "helper": "bun scripts/helper.ts"
   },
   "dependencies": {
     "@track/api": "workspace:*",

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+  <key>CFBundleName</key><string>Track Menu</string>
+  <key>CFBundleDisplayName</key><string>Track</string>
+  <key>CFBundleIdentifier</key><string>com.track.desktop.menubar</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleExecutable</key><string>TrackMenubar</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.6.0</string><!-- x-release-please-version -->
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <!-- the helper of the combined app (Track.app/Contents/Library/LoginItems): menu bar only, no dock icon -->
+  <key>LSUIElement</key><true/>
+</dict>
+</plist>

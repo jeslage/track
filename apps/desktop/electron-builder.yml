@@ -14,6 +14,11 @@ asarUnpack:
 npmRebuild: false
 mac:
   category: public.app-category.productivity
+  # The menu bar app (apps/menubar, `bun run build:helper` there) rides along as a login-item helper: it keeps running
+  # when the dashboard is closed and opens it from its menu. Built by the `dist` scripts.
+  extraFiles:
+    - from: ../menubar/dist/Track Menu.app
+      to: Library/LoginItems/Track Menu.app
   target: [dmg, zip]
   icon: assets/icon.png
 linux:

@@ -358,3 +358,23 @@ private func placeholders(_ text: String) -> [String] {
   #expect(tr("Synced %@", "5m ago") == "Synced 5m ago")
   #expect(tr("%lldh %02lldm", 1, 5) == "1h 05m")
 }
+
+@Test func dashboardIsTheAppAroundTheHelper() {
+  let helper = URL(fileURLWithPath: "/Applications/Track.app/Contents/Library/LoginItems/Track Menu.app")
+  #expect(DashboardLocator.enclosingApp(of: helper)?.path == "/Applications/Track.app")
+  #expect(DashboardLocator.locate(bundle: helper, environment: [:], exists: { _ in true })?.path == "/Applications/Track.app")
+  // a menu bar app installed on its own has no enclosing app
+  let alone = URL(fileURLWithPath: "/Applications/Track.app")
+  #expect(DashboardLocator.enclosingApp(of: alone) == nil)
+  #expect(DashboardLocator.enclosingApp(of: URL(fileURLWithPath: "/Applications/Other.app/Contents/MacOS/Track Menu.app")) == nil)
+}
+
+@Test func dashboardFallsBackToTheBundleIdAndHonorsTheEnvironment() {
+  let alone = URL(fileURLWithPath: "/Applications/Track.app")
+  let registered = URL(fileURLWithPath: "/Users/me/Apps/Track.app")
+  #expect(DashboardLocator.locate(bundle: alone, environment: [:], lookup: { $0 == "com.track.desktop" ? registered : nil }) == registered)
+  #expect(DashboardLocator.locate(bundle: alone, environment: [:]) == nil)
+  let override = DashboardLocator.locate(bundle: alone, environment: ["TRACK_DASHBOARD_APP": "/x/Track.app"], exists: { _ in true })
+  #expect(override?.path == "/x/Track.app")
+  #expect(DashboardLocator.locate(bundle: alone, environment: ["TRACK_DASHBOARD_APP": "/x/Track.app"], exists: { _ in false }) == nil)
+}

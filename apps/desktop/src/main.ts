@@ -11,6 +11,7 @@ import { isLocale } from "@track/shared/locales";
 import { LOCALE_META_KEY } from "@track/shared/preferences";
 import { app, BrowserWindow, globalShortcut, ipcMain, net, protocol, session, shell } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
+import { hasMenubar, startMenubar } from "./menubar";
 import { startNative } from "./native";
 import { startSyncLoop } from "./sync-loop";
 
@@ -65,6 +66,8 @@ const ctx = (): Ctx => ({
   device,
 });
 
+// With the menu bar app (macOS, packaged) this process is only the dashboard: see menubar.ts.
+const companion = hasMenubar();
 const windows = new Set<BrowserWindow>();
 let nativeRefresh = () => {};
 const tellWindows = () => {
@@ -129,6 +132,17 @@ function openWindow() {
   return win;
 }
 
+// The menu bar app opens the dashboard again and again: one window, brought forward.
+if (companion) {
+  if (!app.requestSingleInstanceLock()) app.quit();
+  app.on("second-instance", () => {
+    const w = [...windows][0] ?? openWindow();
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  });
+}
+
 app.whenReady().then(async () => {
   // app://ui/<path> is a file under dist/renderer; anything outside it, or unknown, is the app's index (client routing).
   // The page asks for nothing from the system (camera, location, notifications, ...).
@@ -144,7 +158,8 @@ app.whenReady().then(async () => {
   });
   const win = openWindow();
   let native: ReturnType<typeof startNative> | undefined;
-  if (!process.env.TRACK_SMOKE || process.env.TRACK_SMOKE_NATIVE) {
+  if (companion && !process.env.TRACK_SMOKE) startMenubar();
+  if (!companion && (!process.env.TRACK_SMOKE || process.env.TRACK_SMOKE_NATIVE)) {
     // The tray, the shortcut and the notices only matter in the real app (a check may ask for them).
     native = startNative({
       ctx,
@@ -195,7 +210,8 @@ app.whenReady().then(async () => {
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  // The dashboard of the combined app goes away with its window (the menu bar app stays); elsewhere the tray keeps it.
+  if (process.platform !== "darwin" || companion) app.quit();
 });
 app.on("activate", () => {
   if (windows.size === 0) openWindow();

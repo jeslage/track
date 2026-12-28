@@ -57,6 +57,8 @@ Install the CLI first: the app only talks to the `track` binary. There is no dow
 bun run install-menubar  # builds and installs /Applications/Track.app
 ```
 
+On macOS the packaged desktop app (`bun run --cwd apps/desktop dist`) already contains the menu bar app: it keeps running when you close the dashboard window and opens it again from its menu ("Open dashboard", or ⌘⇧D). This standalone install is for using the menu bar without the desktop app.
+
 `bun run build:menubar` builds it to `apps/menubar/dist/Track.app` without installing. The app finds the binary through `$TRACK_BIN`, then `~/.local/bin/track`, `/opt/homebrew/bin`, `/usr/local/bin` and `PATH`.
 
 ### The desktop app and the web app

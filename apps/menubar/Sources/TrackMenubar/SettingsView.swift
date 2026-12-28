@@ -7,6 +7,8 @@ struct SettingsView: View {
   let login: LoginItem
   /// The global shortcut, or nil when another app already owns it.
   let hotkeyLabel: String?
+  /// The shortcut that opens the dashboard app, when there is one.
+  let dashboardHotkeyLabel: String?
 
   var body: some View {
     Form {
@@ -32,6 +34,9 @@ struct SettingsView: View {
           } else {
             Text("In use by another app").foregroundStyle(.secondary)
           }
+        }
+        if let dashboardHotkeyLabel {
+          LabeledContent("Open the dashboard from anywhere") { Text(dashboardHotkeyLabel).font(.body.monospaced()) }
         }
         LabeledContent("Pick a project in the list", value: "⌘1 – ⌘9, ⌘0")
       }

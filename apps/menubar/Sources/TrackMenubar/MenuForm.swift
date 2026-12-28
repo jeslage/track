@@ -14,6 +14,11 @@ final class MenuForm {
   var openSettings: (() -> Void)?
   /// The global shortcut, once it is registered (nil when another app owns it).
   var hotkeyLabel: String?
+  /// Opens the dashboard app; set only when there is one (the combined app, or one registered on this Mac).
+  var openDashboard: (() -> Void)?
+  /// Quits this app and the dashboard.
+  var quit: (() -> Void)?
+  var dashboardHotkeyLabel: String?
   /// The project search field.
   var search = ""
   /// Bumped each time the popover opens, so the search field can take focus.

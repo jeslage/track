@@ -10,15 +10,22 @@ final class Hotkey {
   static let keyCode = UInt32(kVK_Space)
   static let modifiers = UInt32(cmdKey | shiftKey)
   static let label = "⌘⇧Space"
+  /// Command + Shift + D opens the dashboard app (only registered when there is one to open).
+  static let dashboardKeyCode = UInt32(kVK_ANSI_D)
+  static let dashboardLabel = "⌘⇧D"
 
   private var ref: EventHotKeyRef?
   private var handler: EventHandlerRef?
   private let action: () -> Void
+  private let code: UInt32
+  fileprivate let slot: UInt32
 
   /// `registered` is false when another app already owns the combination.
   private(set) var registered = false
 
-  init(action: @escaping () -> Void) {
+  init(keyCode: UInt32 = UInt32(kVK_Space), slot: UInt32 = 1, action: @escaping () -> Void) {
+    self.code = keyCode
+    self.slot = slot
     self.action = action
   }
 
@@ -28,14 +35,18 @@ final class Hotkey {
     let context = Unmanaged.passUnretained(self).toOpaque()
     InstallEventHandler(
       GetApplicationEventTarget(),
-      { _, _, context in
-        guard let context else { return noErr }
+      { _, event, context in
+        guard let context, let event else { return noErr }
         let hotkey = Unmanaged<Hotkey>.fromOpaque(context).takeUnretainedValue()
+        // Every Hotkey listens on the app's one event target: only act on our own combination.
+        var pressed = EventHotKeyID()
+        GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &pressed)
+        guard pressed.id == hotkey.slot else { return OSStatus(eventNotHandledErr) }  // let the other Hotkey see it
         DispatchQueue.main.async { MainActor.assumeIsolated { hotkey.action() } }
         return noErr
       }, 1, &spec, context, &handler)
-    let id = EventHotKeyID(signature: OSType(0x7472_6B21), id: 1)  // 'trk!'
-    let status = RegisterEventHotKey(Self.keyCode, Self.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+    let id = EventHotKeyID(signature: OSType(0x7472_6B21), id: slot)  // trk!
+    let status = RegisterEventHotKey(code, Self.modifiers, id, GetApplicationEventTarget(), 0, &ref)
     registered = status == noErr
   }
 
@@ -43,7 +54,7 @@ final class Hotkey {
   func simulatePress() {
     var event: EventRef?
     guard CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event) == noErr, let event else { return }
-    var id = EventHotKeyID(signature: OSType(0x7472_6B21), id: 1)
+    var id = EventHotKeyID(signature: OSType(0x7472_6B21), id: slot)
     SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
     SendEventToEventTarget(event, GetApplicationEventTarget())
     ReleaseEvent(event)

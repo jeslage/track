@@ -17,6 +17,8 @@ enum SelfTest {
         lines.append("profile: \(delegate.store.profile ?? "default")")
         lines.append("sync: \(delegate.store.syncState)")
         lines.append("hotkey: \(delegate.form.hotkeyLabel ?? "not registered")")
+        lines.append("dashboardApp: \(delegate.form.openDashboard == nil ? "none" : "found")")
+        lines.append("dashboardHotkey: \(delegate.form.dashboardHotkeyLabel ?? "not registered")")
         lines.append("tooltip: \(delegate.statusItem.button?.toolTip ?? "none")")
         delegate.statusItem.button?.performClick(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

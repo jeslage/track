@@ -257,6 +257,17 @@ test.skipIf(headless || process.platform !== "darwin")("the tray shows the runni
   expect(out).not.toContain("page error");
 });
 
+test.skipIf(headless || process.platform !== "darwin")(
+  "with the menu bar app around, the dashboard starts no tray of its own",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+    const out = await run({ TRACK_DB: join(dir, "t.db"), TRACK_SMOKE_NATIVE: "1", TRACK_MENUBAR: "1" });
+    expect(out).toContain("smoke");
+    expect(out).not.toContain("native {");
+    expect(out).not.toContain("page error");
+  },
+);
+
 test.skipIf(headless)("the page's content security policy refuses an injected inline script", async () => {
   const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
   const out = await run({
