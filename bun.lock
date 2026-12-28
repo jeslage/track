@@ -230,6 +230,7 @@
         "@track/auth": "workspace:*",
         "@track/core": "workspace:*",
         "@track/db": "workspace:*",
+        "@track/mail": "workspace:*",
         "@track/shared": "workspace:*",
         "@track/sync": "workspace:*",
         "hono": "^5.0.6",

@@ -1,7 +1,5 @@
 import "server-only";
-import { RESET_LINK_SECONDS } from "@track/auth";
-import { mailEnabled, sendResetPasswordMail } from "@track/mail";
-import { startAuthMode } from "@track/server";
+import { resetPasswordSender, startAuthMode } from "@track/server";
 import { nextCookies } from "better-auth/next-js";
 import { serverMode } from "@/lib/db";
 
@@ -20,10 +18,7 @@ export function authMode() {
   g[key] ??= startAuthMode(config, serverMode.formerUsers, {
     plugins: [nextCookies()],
     // "Forgot password" needs mail: without it that flow stays off.
-    sendResetPassword: mailEnabled()
-      ? ({ to, name, url }) =>
-          sendResetPasswordMail({ to, name, link: url, validFor: `${RESET_LINK_SECONDS / 3600} hour` })
-      : undefined,
+    sendResetPassword: resetPasswordSender(),
   });
   return g[key];
 }
