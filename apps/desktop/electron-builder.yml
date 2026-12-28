@@ -20,7 +20,8 @@ mac:
     - from: ../menubar/dist/Track Menu.app
       to: Library/LoginItems/Track Menu.app
   target: [dmg, zip]
-  icon: assets/icon.png
+  # the same icon the menu bar app has always used
+  icon: ../menubar/Resources/AppIcon.icns
 linux:
   category: Office
   executableName: track

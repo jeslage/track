@@ -9,7 +9,7 @@ import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
 import { isLocale } from "@track/shared/locales";
 import { LOCALE_META_KEY } from "@track/shared/preferences";
-import { app, BrowserWindow, globalShortcut, ipcMain, net, protocol, session, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, net, protocol, session, shell } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
 import { hasMenubar, startMenubar } from "./menubar";
 import { startNative } from "./native";
@@ -144,6 +144,9 @@ if (companion) {
 }
 
 app.whenReady().then(async () => {
+  // Run from source there is no bundle icon: give the Dock the app's own.
+  if (process.platform === "darwin" && !app.isPackaged)
+    app.dock?.setIcon(nativeImage.createFromPath(join(here, "..", "assets", "icon.png")));
   // app://ui/<path> is a file under dist/renderer; anything outside it, or unknown, is the app's index (client routing).
   // The page asks for nothing from the system (camera, location, notifications, ...).
   session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
