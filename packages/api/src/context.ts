@@ -1,4 +1,5 @@
 import type { Actor, Zone } from "@track/core";
+import type { DeviceHost } from "./commands/device";
 import type { PrefStore } from "./commands/preferences";
 
 /**
@@ -12,6 +13,8 @@ export type Ctx = {
   locale?: string;
   /** Where display settings are kept; default: the machine's own, in the database. A server with accounts passes the user's. */
   prefs?: PrefStore;
+  /** Only a device with its own database gives this (the desktop app); it unlocks the sync methods. */
+  device?: DeviceHost;
   /** The clock, replaceable in tests. */
   now?: () => Date;
 };

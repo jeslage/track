@@ -21,7 +21,14 @@ const electron = (await import("electron")).default as unknown as string;
 
 function run(env: Record<string, string>) {
   const child = spawn(electron, [join(import.meta.dirname, "..")], {
-    env: { ...process.env, TRACK_SMOKE: "1", TRACK_LOCALE: "en", ...env },
+    // TRACK_CONFIG: never the real login of whoever runs the tests.
+    env: {
+      ...process.env,
+      TRACK_SMOKE: "1",
+      TRACK_LOCALE: "en",
+      TRACK_CONFIG: join(tmpdir(), "track-test-no-login.json"),
+      ...env,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";
@@ -223,4 +230,15 @@ test.skipIf(headless)("the dashboard draws its widgets, and Customize opens the 
   });
   expect(edit).toContain("Drag widgets by their handle");
   expect(edit).not.toContain("page error");
+});
+
+test.skipIf(headless)("settings offers to connect to a server, and nothing syncs by itself without one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  const out = await run({
+    TRACK_DB: join(dir, "t.db"),
+    TRACK_SMOKE_HASH: "/settings",
+    TRACK_SMOKE_WAIT: "Not connected to a server.",
+  });
+  expect(out).toContain("Connect to a server");
+  expect(out).not.toContain("page error");
 });

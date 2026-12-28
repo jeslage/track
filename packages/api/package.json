@@ -14,6 +14,7 @@
   "dependencies": {
     "@track/core": "workspace:*",
     "@track/shared": "workspace:*",
+    "@track/sync": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

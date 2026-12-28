@@ -1,5 +1,7 @@
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { DeviceHost } from "@track/api/commands/device";
 import type { Ctx } from "@track/api/context";
 import { invoke, isMethod, isWrite } from "@track/api/invoke";
 import { getMeta, LOCAL_ACTOR, localZone } from "@track/core";
@@ -7,8 +9,9 @@ import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
 import { isLocale } from "@track/shared/locales";
 import { LOCALE_META_KEY } from "@track/shared/preferences";
-import { app, BrowserWindow, ipcMain, net, protocol } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, shell } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
+import { startSyncLoop } from "./sync-loop";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "renderer");
@@ -26,10 +29,18 @@ const locale = () => {
   const stored = getMeta(LOCALE_META_KEY);
   return process.env.TRACK_LOCALE || (stored && isLocale(stored) ? stored : app.getLocale().split("-")[0]);
 };
+/** What the API may ask of this computer: open the server's login page in the browser, and a name for the login. */
+const device: DeviceHost = {
+  openUrl(url) {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  },
+  userAgent: `track-desktop/${app.getVersion()} (${hostname()})`,
+};
 const ctx = (): Ctx => ({
   actor: LOCAL_ACTOR,
   zone: localZone(),
   locale: locale(),
+  device,
 });
 
 const windows = new Set<BrowserWindow>();
@@ -46,9 +57,15 @@ ipcMain.handle(INVOKE, async (event, name: unknown, input: unknown) => {
   if (typeof name !== "string" || !isMethod(name)) return { ok: false, message: "No such method." };
   const envelope = await invoke(name, input, ctx());
   // This process's own writes don't change `data_version` for its own connection, so tell the windows directly.
-  if (envelope.ok && isWrite(name)) tellWindows();
+  if (envelope.ok && isWrite(name)) {
+    tellWindows();
+    if (!name.startsWith("sync.")) syncSoon();
+  }
   return envelope;
 });
+
+// Syncing with the server (when logged in) runs in the background; what it brings in is shown like any other change.
+const syncSoon = startSyncLoop(tellWindows);
 
 // Writes by other processes (the CLI, a sync) do change it.
 let version = getDataVersion();

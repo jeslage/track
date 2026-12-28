@@ -105,5 +105,14 @@
   "pin": {
     "noProject": "That project doesn't exist.",
     "tooMany": "You can pin up to {max} projects."
+  },
+  "sync": {
+    "unavailable": "Syncing is only available in the app on your computer.",
+    "needsToken": "This server has no accounts and uses a shared token.",
+    "noLogin": "There is no login in progress. Start again.",
+    "notLoggedIn": "You are not logged in.",
+    "differentServer": "This computer is linked to a different server. Log out and forget the server first to link it to this one.",
+    "differentAccount": "This computer is linked to a different account. Log out and forget the server first to log in as someone else.",
+    "uploadConfirm": "This computer has {count, plural, one {# item} other {# items}} that would be uploaded to {host}."
   }
 }

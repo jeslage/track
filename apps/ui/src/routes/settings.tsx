@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { LocaleForm } from "@/components/locale-form";
 import { PageHeader } from "@/components/page-header";
+import { SyncCard } from "@/components/sync-card";
 import { ThemeForm } from "@/components/theme-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ZoneForm } from "@/components/zone-form";
@@ -19,6 +20,7 @@ export function SettingsPage() {
       <div className="max-w-3xl space-y-6 p-6">
         {prefs.data && session && (
           <>
+            <SyncCard />
             <Card>
               <CardHeader>
                 <CardTitle>{t("language.title")}</CardTitle>

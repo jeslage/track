@@ -3,6 +3,7 @@ import { resolvePeriod } from "@track/shared/period";
 import * as s from "@track/shared/schemas";
 import { z } from "zod";
 import * as clients from "./commands/clients";
+import * as device from "./commands/device";
 import * as entries from "./commands/entries";
 import * as preferences from "./commands/preferences";
 import * as projects from "./commands/projects";
@@ -139,6 +140,16 @@ export const methods = {
   "preferences.setLocale": command(s.localeInput, preferences.setLocale),
   "dashboard.save": command(s.dashboardLayoutInput, preferences.saveDashboard),
   "dashboard.reset": command(none, (_i, c) => preferences.resetDashboard(c)),
+  // --- this computer's own sync (the context must carry a `device`; a server's never does) ---
+  "sync.status": method(none, device.syncStatus),
+  "sync.loginStart": command(z.object({ url: z.string().min(1) }), device.loginStart),
+  "sync.loginFinish": command(z.object({ uploadExisting: z.boolean().optional() }), device.loginFinish),
+  "sync.loginToken": command(
+    z.object({ url: z.string().min(1), token: z.string().min(1), uploadExisting: z.boolean().optional() }),
+    device.loginToken,
+  ),
+  "sync.run": command(none, device.syncRun),
+  "sync.logout": command(z.object({ reset: z.boolean().optional() }), device.logout),
   "pins.toggle": command(s.togglePinInput, preferences.toggleProjectPin),
   "clients.create": command(s.clientForm, clients.createClient),
   "clients.update": command(s.updateClientInput, clients.updateClient),

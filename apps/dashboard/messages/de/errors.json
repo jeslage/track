@@ -105,5 +105,14 @@
   "pin": {
     "noProject": "Dieses Projekt gibt es nicht.",
     "tooMany": "Du kannst bis zu {max} Projekte anheften."
+  },
+  "sync": {
+    "unavailable": "Synchronisieren geht nur in der App auf deinem Computer.",
+    "needsToken": "Dieser Server hat keine Konten und nutzt ein gemeinsames Token.",
+    "noLogin": "Es läuft keine Anmeldung. Fang noch einmal an.",
+    "notLoggedIn": "Du bist nicht angemeldet.",
+    "differentServer": "Dieser Computer ist mit einem anderen Server verbunden. Melde dich ab und vergiss den Server, um ihn mit diesem zu verbinden.",
+    "differentAccount": "Dieser Computer gehört zu einem anderen Konto. Melde dich ab und vergiss den Server, um dich als jemand anderes anzumelden.",
+    "uploadConfirm": "Auf diesem Computer {count, plural, one {liegt # Eintrag} other {liegen # Einträge}}, die auf {host} hochgeladen würden."
   }
 }
