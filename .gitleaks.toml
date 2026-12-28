@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "test fixtures"
-paths = ['''(^|/)test/[^/]+\.test\.ts$''']
+paths = ['''(^|/)test/[^/]+\.test\.ts$''', '''(^|/)test-node/[^/]+\.spec\.ts$''']

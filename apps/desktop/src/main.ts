@@ -183,6 +183,7 @@ app.whenReady().then(async () => {
       }
     }
     await new Promise((r) => setTimeout(r, 800)); // charts animate in
+    text = await win.webContents.executeJavaScript("document.body.innerText"); // what the data added meanwhile
     if (process.env.TRACK_SMOKE_SHOT) {
       const image = await win.webContents.capturePage();
       (await import("node:fs")).writeFileSync(process.env.TRACK_SMOKE_SHOT, image.toPNG());

@@ -55,7 +55,7 @@ test.skipIf(headless)("the app starts, and its page shows the database through t
   const project = createProject({ name: "Site", clientId: client.id });
   startEntry({ projectId: project.id, startedAt: new Date() });
 
-  const out = await run({ TRACK_DB: process.env.TRACK_DB as string });
+  const out = await run({ TRACK_DB: process.env.TRACK_DB as string, TRACK_SMOKE_WAIT: "AC-1 Site" });
   // The SPA's dashboard, with the running timer read through the bridge.
   expect(out).toContain("Dashboard");
   expect(out).toContain("AC-1 Site");

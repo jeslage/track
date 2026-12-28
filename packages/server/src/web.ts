@@ -41,8 +41,10 @@ const SECURITY = {
 } as const;
 
 /** Where `apps/ui` builds to (`bun run --cwd apps/ui build:web`); `TRACK_WEB_DIR` overrides it. */
+// The path is put together at run time on purpose: written as a literal `new URL("../../../apps/ui/dist-web", ...)`, Next's
+// bundler (the dashboard imports this package) tries to resolve it as a module and fails the build when the SPA isn't built.
 export const defaultWebDir = () =>
-  process.env.TRACK_WEB_DIR ?? fileURLToPath(new URL("../../../apps/ui/dist-web", import.meta.url));
+  process.env.TRACK_WEB_DIR ?? fileURLToPath(new URL(["../../..", "apps/ui", "dist-web"].join("/"), import.meta.url));
 
 /**
  * Serves the built SPA: files as they are (hashed assets cached for good), and `index.html` for every other path, so a
