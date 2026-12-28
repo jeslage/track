@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
 import { Notes } from "@/components/notes";
+import { PageCommands } from "@/components/page-commands";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -141,6 +142,7 @@ export function ClientDetailPage() {
 
   return (
     <>
+      {c.id && <PageCommands page={{ kind: "client", client: { ...c, id: c.id } }} />}
       <PageHeader title={c.name} parents={[{ label: t("breadcrumb"), to: "/clients" }]} />
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

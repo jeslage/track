@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/empty-state";
 import { EntriesTable } from "@/components/entries-table";
 import { AddEntryButton } from "@/components/entry-actions";
 import { Notes } from "@/components/notes";
+import { PageCommands } from "@/components/page-commands";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
@@ -81,6 +82,7 @@ export function ProjectDetailPage() {
 
   return (
     <>
+      <PageCommands page={{ kind: "project", project: { ...p, tracked: formatDuration(p.totalMs, tag) } }} />
       <PageHeader title={`${p.key} ${p.name}`} parents={[{ label: t("breadcrumb"), to: "/projects" }]} />
       <div className="space-y-6 p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">

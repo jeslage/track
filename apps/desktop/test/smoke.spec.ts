@@ -266,3 +266,27 @@ test.skipIf(headless)("the page's content security policy refuses an injected in
   });
   expect(out).toContain("Content Security Policy");
 });
+
+test.skipIf(headless)(
+  "the sidebar has the logo, and Ctrl/Cmd+K opens the command menu with the project in it",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+    process.env.TRACK_DB = join(dir, "t.db");
+    useNodeSqlite();
+    const client = createClient({ name: "Acme", code: "AC" });
+    createProject({ name: "Website", clientId: client.id });
+    const out = await run({
+      TRACK_DB: process.env.TRACK_DB as string,
+      TRACK_SMOKE_WAIT: "Dashboard",
+      TRACK_SMOKE_JS: `(async () => {
+      await new Promise((r) => setTimeout(r, 600));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, ctrlKey: true, bubbles: true }));
+    })()`,
+      TRACK_SMOKE_THEN: "Go to",
+    });
+    expect(out).toContain("track\\n"); // the sidebar's name next to the logo
+    expect(out).toContain("AC-1");
+    expect(out).toContain("Website");
+    expect(out).not.toContain("page error");
+  },
+);

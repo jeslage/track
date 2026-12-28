@@ -10,7 +10,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { ClientEditorProvider } from "@/components/client-editor";
+import { CommandMenuProvider } from "@/components/command-menu";
 import { EntryEditorProvider } from "@/components/entry-editor";
+import { Logo } from "@/components/logo";
 import { ProjectEditorProvider } from "@/components/project-editor";
 import { ThemeMenu } from "@/components/theme-toggle";
 import {
@@ -25,6 +27,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
@@ -56,6 +59,12 @@ export function AppShell() {
   return (
     <SidebarProvider>
       <Sidebar>
+        <SidebarHeader className="flex h-14 justify-center border-b px-5 py-3 font-bold text-lg">
+          <div className="flex items-center gap-2">
+            <Logo className="size-5 shrink-0 text-primary" />
+            track
+          </div>
+        </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
             <SidebarGroupContent>
@@ -103,7 +112,9 @@ export function AppShell() {
               targets={targets.data ?? []}
               hoursPerDay={session.data?.hoursPerDay ?? 8}
             >
-              <Outlet />
+              <CommandMenuProvider>
+                <Outlet />
+              </CommandMenuProvider>
             </ProjectEditorProvider>
           </ClientEditorProvider>
         </EntryEditorProvider>

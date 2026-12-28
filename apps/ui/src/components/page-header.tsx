@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
+import { CommandMenuTrigger } from "@/components/command-menu";
 import { PingDot } from "@/components/ping-dot";
 import {
   Breadcrumb,
@@ -47,7 +48,10 @@ export function PageHeader({
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto flex items-center gap-2">{actions}</div>
+      <div className="ml-auto flex items-center gap-2">
+        {actions}
+        <CommandMenuTrigger />
+      </div>
     </header>
   );
 }

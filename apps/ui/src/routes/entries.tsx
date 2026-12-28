@@ -48,7 +48,7 @@ export function EntriesPage() {
   // Keep only what's set, so the URL stays short.
   const active: Record<string, string> = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
   if (view !== "timeline") active.view = view;
-  const go = (search: Record<string, string>) => navigate({ search });
+  const go = (search: Record<string, string>) => navigate({ search: search as never });
   const rows = history.data?.rows ?? [];
 
   return (
