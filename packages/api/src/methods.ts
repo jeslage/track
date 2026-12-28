@@ -7,6 +7,7 @@ import * as entries from "./commands/entries";
 import * as projects from "./commands/projects";
 import * as timer from "./commands/timer";
 import type { Ctx } from "./context";
+import { entriesCsv } from "./csv";
 import * as q from "./queries";
 
 /** One method of TrackApi: its input schema (the transport validates with it) and what it does. */
@@ -112,6 +113,12 @@ export const methods = {
     z.object({ client: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/) }),
     (i, c) => q.getReport(c.actor, i, c.zone, c.now?.()) ?? null,
   ),
+  "report.csv": method(z.object({ client: z.string(), month: z.string().regex(/^\d{4}-\d{2}$/) }), (i, c) => {
+    const report = q.getReport(c.actor, i, c.zone, c.now?.());
+    if (!report) return null;
+    const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");
+    return { filename: `track-${who}-${report.month}.csv`, csv: entriesCsv(report.entries, c.zone) };
+  }),
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
 
   // --- commands ---

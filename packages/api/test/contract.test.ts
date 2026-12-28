@@ -93,6 +93,14 @@ for (const [name, api] of transports) {
     const detail = await api.projects.detail({ key: created.key, range: "month", date: "2026-03-10" });
     expect(detail?.entries.rows.map((e) => e.description)).toEqual(["build"]);
     expect(await api.projects.detail({ key: "ZZ-9", range: "week" })).toBeNull();
+
+    // The report of that month, and its CSV file named for the client.
+    const report = await api.report.get({ client: `A${tag}`, month: "2026-03" });
+    expect(report?.totalMs).toBe(150 * 60_000);
+    const file = await api.report.csv({ client: `A${tag}`, month: "2026-03" });
+    expect(file?.filename).toBe(`track-A${tag}-2026-03.csv`);
+    expect(file?.csv).toContain("build");
+    expect(await api.report.csv({ client: "NOPE", month: "2026-03" })).toBeNull();
   });
 }
 

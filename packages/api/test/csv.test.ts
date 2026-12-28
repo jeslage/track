@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { csvCell, entriesCsv, hoursMinutes, toCsv } from "../lib/csv";
-import type { TimerEntry } from "../lib/data";
+import { csvCell, entriesCsv, hoursMinutes, toCsv } from "../src/csv";
+import type { TimerEntry } from "../src/queries";
 
 describe("csvCell", () => {
   test("plain values stay as they are, empty ones are empty", () => {

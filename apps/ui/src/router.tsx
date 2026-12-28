@@ -7,16 +7,13 @@ import { ClientDetailPage } from "@/routes/client-detail";
 import { ClientsPage } from "@/routes/clients";
 import { DashboardPage } from "@/routes/dashboard";
 import { EntriesPage, validateEntriesSearch } from "@/routes/entries";
-import { NotYet } from "@/routes/not-yet";
 import { ProjectDetailPage } from "@/routes/project-detail";
 import { ProjectsPage } from "@/routes/projects";
+import { ReportsPage } from "@/routes/reports";
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: AppShell });
 
 const dashboard = createRoute({ getParentRoute: () => root, path: "/", component: DashboardPage });
-const placeholder = <P extends string>(path: P, key: string) =>
-  createRoute({ getParentRoute: () => root, path, component: () => <NotYet name={key} /> });
-
 const entries = createRoute({
   getParentRoute: () => root,
   path: "/entries",
@@ -34,7 +31,7 @@ const routeTree = root.addChildren([
   list("/projects", ProjectsPage),
   list("/clients/$slug", ClientDetailPage),
   list("/clients", ClientsPage),
-  placeholder("/reports", "reports"),
+  list("/reports", ReportsPage),
 ]);
 
 // Hash history: the desktop app loads the page from a file, where there are no paths to route.

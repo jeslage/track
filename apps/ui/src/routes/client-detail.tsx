@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { formatDay, formatDuration } from "@track/core/pure";
 import { intlTag } from "@track/shared/locales";
+import { resolvePeriod } from "@track/shared/period";
 import { parseSort, type Sort, sortRows } from "@track/shared/sort";
-import { parseClientTab, parsePeriodPage } from "@track/shared/view-params";
+import { parseClientTab, parsePeriodPage, parseReportMonth } from "@track/shared/view-params";
 import { useLocale, useTranslations } from "use-intl";
 import { TrackedOfPlanned } from "@/components/budget-usage";
 import { ClientActions } from "@/components/client-actions";
@@ -21,12 +22,15 @@ import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { PropertiesList } from "@/components/properties-list";
+import { parseReportSort, ReportView } from "@/components/report-view";
 import { RouteTabs } from "@/components/route-tabs";
 import { StatStrip } from "@/components/stat-strip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DayChart, ProjectChart } from "@/components/week-charts";
 import { api } from "@/lib/api";
+import { downloadText } from "@/lib/download";
 import { useSession } from "@/lib/session";
+import { useErrorToast } from "@/lib/use-notify";
 
 const route = getRouteApi("/clients/$slug");
 
@@ -42,9 +46,9 @@ export function ClientDetailPage() {
   const search = route.useSearch();
   const zone = useSession().data?.zone ?? "UTC";
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, search, locale);
-  // Team and Reports tabs come later (Team is web-only); until then they fall back to the overview.
+  // The Team tab is web-only; here it falls back to the overview.
   const requested = parseClientTab(search);
-  const tab = requested === "team" || requested === "reports" ? "overview" : requested;
+  const tab = requested === "team" ? "overview" : requested;
 
   const detail = useQuery({
     queryKey: ["clients.detail", slug, period.range, periodKeep.date, page, sort],
@@ -52,6 +56,15 @@ export function ClientDetailPage() {
   });
   const runningQuery = useQuery({ queryKey: ["timers.running"], queryFn: () => api.timers.running() });
   const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
+  const session = useSession().data;
+  const failed = useErrorToast();
+  const reportMonth = parseReportMonth(zone, search);
+  const reportClient = detail.data?.client.code ?? detail.data?.client.id ?? "";
+  const report = useQuery({
+    queryKey: ["report.get", reportClient, reportMonth],
+    queryFn: () => api.report.get({ client: reportClient, month: reportMonth }),
+    enabled: tab === "reports" && !!detail.data?.client.id,
+  });
 
   if (detail.data === null)
     return (
@@ -108,6 +121,15 @@ export function ClientDetailPage() {
       timer: <ProjectTimerButton project={p} running={runningTimer} archived={p.archived} />,
     },
   }));
+  const reportPeriod = resolvePeriod(zone, "month", `${reportMonth}-01`, new Date(), locale);
+  async function download() {
+    try {
+      const file = await api.report.csv({ client: reportClient, month: reportMonth });
+      if (file) downloadText(file.filename, file.csv);
+    } catch (e) {
+      failed(e);
+    }
+  }
   const tabSearch = (value: string) => ({ ...periodKeep, tab: value });
 
   const stats = [
@@ -146,6 +168,7 @@ export function ClientDetailPage() {
             { value: "overview", label: t("tabs.overview"), search: tabSearch("overview") },
             { value: "projects", label: t("tabs.projects"), search: tabSearch("projects") },
             { value: "entries", label: t("tabs.entries"), search: tabSearch("entries") },
+            ...(c.id ? [{ value: "reports", label: t("tabs.reports"), search: tabSearch("reports") }] : []),
           ]}
         />
 
@@ -214,6 +237,20 @@ export function ClientDetailPage() {
             <Pagination params={keep} {...entries} />
           </section>
         )}
+
+        {tab === "reports" &&
+          (report.data ? (
+            <ReportView
+              report={report.data}
+              period={reportPeriod}
+              link={(month) => ({ tab: "reports", month })}
+              onDownload={download}
+              hoursPerDay={session?.hoursPerDay ?? 8}
+              sort={parseReportSort(search)}
+            />
+          ) : (
+            <p className="text-muted-foreground text-sm">{t("noReport")}</p>
+          ))}
       </div>
     </>
   );

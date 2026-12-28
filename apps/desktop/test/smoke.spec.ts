@@ -136,3 +136,26 @@ test.skipIf(headless)("a client and a project can be added through the forms", a
   });
   expect(listProjects().map((p) => p.name)).toContain("Intranet");
 });
+
+test.skipIf(headless)("the reports page and a client's Reports tab show the month's projects", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const client = createClient({ name: "Acme Corp", code: "AC" });
+  const project = createProject({ name: "Site", clientId: client.id });
+  // Noon today: inside the current month in any zone.
+  const noon = new Date();
+  noon.setUTCHours(12, 0, 0, 0);
+  addEntry({ projectId: project.id, startedAt: new Date(noon.getTime() - 2 * 3_600_000), endedAt: noon });
+  const db = process.env.TRACK_DB as string;
+
+  const page = await run({ TRACK_DB: db, TRACK_SMOKE_HASH: "/reports", TRACK_SMOKE_WAIT: "Download CSV" });
+  expect(page).toContain("AC-1");
+  expect(page).toContain("2.00");
+  const tab = await run({
+    TRACK_DB: db,
+    TRACK_SMOKE_HASH: "/clients/AC?tab=reports",
+    TRACK_SMOKE_WAIT: "Download CSV",
+  });
+  expect(tab).toContain("AC-1");
+});

@@ -26,3 +26,9 @@ export function plannedHint(input: string, hoursPerDay: number): string | null {
 /** Colour band for a used share (1 = 100%): ok, warn from 80%, over beyond 100%. */
 export const usageLevel = (share: number): "ok" | "warn" | "over" =>
   share > 1 ? "over" : share >= 0.8 ? "warn" : "ok";
+
+/** `1:05` for 65 minutes. Rounds to the minute. */
+export function hoursMinutes(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
