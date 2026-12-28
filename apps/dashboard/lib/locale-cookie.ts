@@ -2,5 +2,4 @@
 // (/login) and is the fallback while an account has none stored.
 
 export const LOCALE_COOKIE = "locale";
-/** Local mode (no accounts): the one language of this machine, in the database's `meta` table. */
-export const LOCALE_META_KEY = "display.locale";
+export { LOCALE_META_KEY } from "@track/shared/preferences";

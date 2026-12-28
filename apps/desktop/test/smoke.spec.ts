@@ -2,7 +2,16 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addEntry, createClient, createProject, listClients, listProjects, startEntry } from "@track/core";
+import {
+  addEntry,
+  createClient,
+  createProject,
+  getMeta,
+  listClients,
+  listProjects,
+  setMeta,
+  startEntry,
+} from "@track/core";
 import { useNodeSqlite } from "@track/db/node";
 import { expect, test } from "vitest";
 
@@ -158,4 +167,31 @@ test.skipIf(headless)("the reports page and a client's Reports tab show the mont
     TRACK_SMOKE_WAIT: "Download CSV",
   });
   expect(tab).toContain("AC-1");
+});
+
+test.skipIf(headless)("settings: the chosen language is stored and the app follows it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const db = process.env.TRACK_DB as string;
+
+  // Open Settings in English (the stored language: this machine's own may be German), pick German and save.
+  setMeta("display.locale", "en");
+  const out = await run({
+    TRACK_DB: db,
+    TRACK_LOCALE: "",
+    TRACK_SMOKE_HASH: "/settings",
+    TRACK_SMOKE_WAIT: "Language",
+    TRACK_SMOKE_JS: `(async () => { ${DRIVE}
+      await sleep(400);
+      document.querySelector("#locale").click();
+      await sleep(400);
+      [...document.querySelectorAll('[role="option"]')].find((o) => /deutsch/i.test(o.textContent)).click();
+      await sleep(300);
+      button(/^Save$/).click();
+    })()`,
+    TRACK_SMOKE_THEN: "Sprache",
+  });
+  expect(out).toContain("Sprache");
+  expect(getMeta("display.locale")).toBe("de");
 });

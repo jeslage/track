@@ -1,13 +1,28 @@
-import { BriefcaseIcon, BuildingsIcon, FileTextIcon, SquaresFourIcon, TimerIcon } from "@phosphor-icons/react";
+import {
+  BriefcaseIcon,
+  BuildingsIcon,
+  FileTextIcon,
+  GearSixIcon,
+  SquaresFourIcon,
+  TimerIcon,
+} from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { ClientEditorProvider } from "@/components/client-editor";
 import { EntryEditorProvider } from "@/components/entry-editor";
 import { ProjectEditorProvider } from "@/components/project-editor";
+import { ThemeMenu } from "@/components/theme-toggle";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarInset,
@@ -60,6 +75,24 @@ export function AppShell() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<SidebarMenuButton isActive={path === "/settings"} />}>
+                  <GearSixIcon />
+                  <span>{t("settings")}</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start">
+                  <DropdownMenuItem render={<Link to="/settings" />}>
+                    <GearSixIcon /> {t("settings")}
+                  </DropdownMenuItem>
+                  <ThemeMenu />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <EntryEditorProvider projects={projects.data ?? []}>

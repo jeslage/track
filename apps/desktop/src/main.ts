@@ -2,9 +2,11 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Ctx } from "@track/api/context";
 import { invoke, isMethod, isWrite } from "@track/api/invoke";
-import { LOCAL_ACTOR, localZone } from "@track/core";
+import { getMeta, LOCAL_ACTOR, localZone } from "@track/core";
 import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
+import { isLocale } from "@track/shared/locales";
+import { LOCALE_META_KEY } from "@track/shared/preferences";
 import { app, BrowserWindow, ipcMain, net, protocol } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
 
@@ -19,10 +21,15 @@ protocol.registerSchemesAsPrivileged([
 // The person's own database: no server involved, so everything acts as the local user.
 useNodeSqlite();
 getDb();
+/** The language chosen in Settings, else the system's (`TRACK_LOCALE` overrides, for tests). */
+const locale = () => {
+  const stored = getMeta(LOCALE_META_KEY);
+  return process.env.TRACK_LOCALE || (stored && isLocale(stored) ? stored : app.getLocale().split("-")[0]);
+};
 const ctx = (): Ctx => ({
   actor: LOCAL_ACTOR,
   zone: localZone(),
-  locale: process.env.TRACK_LOCALE ?? app.getLocale().split("-")[0],
+  locale: locale(),
 });
 
 const windows = new Set<BrowserWindow>();

@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiError } from "@track/shared/api-error";
+import { defaultLayout } from "@track/shared/dashboard-layout";
 import { createRpcClient } from "@track/shared/rpc-client";
 
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
@@ -103,6 +104,30 @@ for (const [name, api] of transports) {
     expect(await api.report.csv({ client: "NOPE", month: "2026-03" })).toBeNull();
   });
 }
+
+test("preferences: settings are stored, read back and reset, and pins follow the project", async () => {
+  const [[, local], [, http]] = transports as [[string, TrackApi], [string, TrackApi]];
+  for (const api of [local, http]) {
+    await api.preferences.setLocale({ locale: "de" });
+    await api.preferences.setTheme({ theme: "default" });
+    expect(await api.preferences.get()).toMatchObject({ locale: "de", theme: "default", dashboard: null });
+    await api.preferences.setLocale({ locale: "" });
+    expect((await api.preferences.get()).locale).toBe("");
+
+    await api.dashboard.save(defaultLayout());
+    expect((await api.preferences.get()).dashboard).not.toBeNull();
+    await api.dashboard.reset();
+    expect((await api.preferences.get()).dashboard).toBeNull();
+  }
+  const choices = await local.projects.trackable();
+  const id = (await local.projects.list())[0]?.id as string;
+  expect(choices.length).toBeGreaterThan(0);
+  expect(await local.pins.toggle({ projectId: id })).toEqual({ pinned: true });
+  expect((await http.preferences.get()).pinned).toEqual([id]);
+  expect(await http.pins.toggle({ projectId: id })).toEqual({ pinned: false });
+  const refused = await failure(local.pins.toggle({ projectId: "nope" }));
+  expect(refused.code).toBe("pin.noProject");
+});
 
 test("both transports answer the same (JSON-equal) for the same state", async () => {
   const [[, local], [, http]] = transports as [[string, TrackApi], [string, TrackApi]];

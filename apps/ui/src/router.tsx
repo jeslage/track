@@ -10,6 +10,7 @@ import { EntriesPage, validateEntriesSearch } from "@/routes/entries";
 import { ProjectDetailPage } from "@/routes/project-detail";
 import { ProjectsPage } from "@/routes/projects";
 import { ReportsPage } from "@/routes/reports";
+import { SettingsPage } from "@/routes/settings";
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: AppShell });
 
@@ -32,6 +33,7 @@ const routeTree = root.addChildren([
   list("/clients/$slug", ClientDetailPage),
   list("/clients", ClientsPage),
   list("/reports", ReportsPage),
+  list("/settings", SettingsPage),
 ]);
 
 // Hash history: the desktop app loads the page from a file, where there are no paths to route.

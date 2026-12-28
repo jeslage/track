@@ -4,6 +4,7 @@ import * as s from "@track/shared/schemas";
 import { z } from "zod";
 import * as clients from "./commands/clients";
 import * as entries from "./commands/entries";
+import * as preferences from "./commands/preferences";
 import * as projects from "./commands/projects";
 import * as timer from "./commands/timer";
 import type { Ctx } from "./context";
@@ -50,7 +51,7 @@ export const methods = {
   "session.get": method(none, (_i, c) => ({
     userId: c.actor.userId,
     zone: c.zone,
-    locale: c.locale ?? "en",
+    locale: c.locale || "en",
     /** Length of a working day, to turn planned days into hours. */
     hoursPerDay: workdayHours(),
   })),
@@ -119,6 +120,7 @@ export const methods = {
     const who = (report.client?.slug ?? "all").replace(/[^\w-]/g, "_");
     return { filename: `track-${who}-${report.month}.csv`, csv: entriesCsv(report.entries, c.zone) };
   }),
+  "preferences.get": method(none, (_i, c) => preferences.getPreferences(c)),
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
 
   // --- commands ---
@@ -132,6 +134,12 @@ export const methods = {
   "entries.edit": command(s.editEntryInput, entries.editEntry),
   "entries.delete": command(s.entryIdInput, entries.deleteEntry),
   "entries.restore": command(s.entryIdInput, entries.restoreEntry),
+  "preferences.setZone": command(s.zoneInput, preferences.setZone),
+  "preferences.setTheme": command(s.themeInput, preferences.setTheme),
+  "preferences.setLocale": command(s.localeInput, preferences.setLocale),
+  "dashboard.save": command(s.dashboardLayoutInput, preferences.saveDashboard),
+  "dashboard.reset": command(none, (_i, c) => preferences.resetDashboard(c)),
+  "pins.toggle": command(s.togglePinInput, preferences.toggleProjectPin),
   "clients.create": command(s.clientForm, clients.createClient),
   "clients.update": command(s.updateClientInput, clients.updateClient),
   "clients.delete": command(s.idInput, clients.deleteClient),

@@ -13,6 +13,7 @@ import { Notes } from "@/components/notes";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { PeriodNav } from "@/components/period-nav";
+import { PinButton } from "@/components/pin-button";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
@@ -48,6 +49,7 @@ export function ProjectDetailPage() {
     queryFn: () => api.projects.detail({ key, range: period.range, date: periodKeep.date, page, sort }),
   });
   const runningQuery = useQuery({ queryKey: ["timers.running"], queryFn: () => api.timers.running() });
+  const prefs = useQuery({ queryKey: ["preferences.get"], queryFn: () => api.preferences.get() });
   const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
 
   if (detail.data === null)
@@ -113,6 +115,7 @@ export function ProjectDetailPage() {
                 size="icon-lg"
               />
             )}
+            <PinButton projectId={p.id} pinned={prefs.data?.pinned.includes(p.id) ?? false} />
             <ProjectTimerButton size="lg" project={p} running={running} archived={p.archived} />
           </div>
         </div>

@@ -101,5 +101,9 @@
     "projectLeadRemoveAdminOnly": "Nur ein Inhaber oder Admin kann die Leitung eines Projekts entfernen.",
     "coveredByClient": "Dieses Projekt ist bereits durch den Kunden der Person abgedeckt.",
     "reachesEverything": "Inhaber und Admins erreichen alles, es gibt also nichts zuzuweisen."
+  },
+  "pin": {
+    "noProject": "Dieses Projekt gibt es nicht.",
+    "tooMany": "Du kannst bis zu {max} Projekte anheften."
   }
 }

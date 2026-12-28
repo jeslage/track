@@ -2,5 +2,4 @@
 // is the fallback while an account has none stored.
 
 export const THEME_COOKIE = "theme";
-/** Local mode (no accounts): the one theme of this machine, in the database's `meta` table. */
-export const THEME_META_KEY = "display.theme";
+export { THEME_META_KEY } from "@track/shared/preferences";
