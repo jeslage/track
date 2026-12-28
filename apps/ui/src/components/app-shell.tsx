@@ -1,6 +1,7 @@
 import {
   BriefcaseIcon,
   BuildingsIcon,
+  CaretUpDownIcon,
   FileTextIcon,
   GearSixIcon,
   SquaresFourIcon,
@@ -49,6 +50,12 @@ const items = [
   { to: "/reports", key: "reports", icon: FileTextIcon },
 ] as const;
 
+// Same classes as the Next sidebar: the active item uses the theme's blue.
+const ITEM =
+  "hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground active:bg-sidebar-foreground/15 " +
+  "data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground " +
+  "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground data-active:active:bg-sidebar-primary";
+
 export function AppShell() {
   const t = useTranslations("nav");
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -74,6 +81,7 @@ export function AppShell() {
                 {items.map(({ to, key, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
+                      className={ITEM}
                       isActive={to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`)}
                       render={<Link to={to} />}
                     >
@@ -88,12 +96,13 @@ export function AppShell() {
         </SidebarContent>
         <SidebarFooter className="gap-2 p-3">
           <StartTimer />
-          <SidebarMenu>
+          <SidebarMenu className="border-t pt-2">
             <SidebarMenuItem>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<SidebarMenuButton isActive={path === "/settings"} />}>
+                <DropdownMenuTrigger render={<SidebarMenuButton isActive={path === "/settings"} className={ITEM} />}>
                   <GearSixIcon />
                   <span>{t("settings")}</span>
+                  <CaretUpDownIcon className="ml-auto shrink-0" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="start">
                   <DropdownMenuItem render={<Link to="/settings" />}>

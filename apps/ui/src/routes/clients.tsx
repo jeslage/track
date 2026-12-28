@@ -73,7 +73,14 @@ export function ClientsPage() {
             <EmptyState title={t("list.emptyTitle")} description={t("list.emptyDescription")} />
           </div>
         ) : (
-          <CellsTable tableId="clients" columns={columns(t)} rows={rows} sort={sort} defaultSort={DEFAULT_SORT} />
+          <CellsTable
+            tableId="clients"
+            columns={columns(t)}
+            rows={rows}
+            sort={sort}
+            defaultSort={DEFAULT_SORT}
+            toolbarEnd={canManage ? <AddClientButton size="lg" /> : undefined}
+          />
         )}
       </div>
     </>
