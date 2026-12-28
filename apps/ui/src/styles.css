@@ -25,6 +25,10 @@ html[data-desktop]:not([data-desktop="darwin"]) header {
 html[data-desktop="darwin"] [data-slot="sidebar-header"] {
   padding-left: 5.5rem;
 }
+/* Slides with the sidebar (same 200ms linear as its own width change) instead of jumping. */
+html[data-desktop="darwin"] [data-slot="sidebar-inset"] > div > header {
+  transition: padding-left 200ms linear;
+}
 html[data-desktop="darwin"] [data-slot="sidebar"][data-state="collapsed"] ~ [data-slot="sidebar-inset"] > div > header {
   padding-left: 5.5rem;
 }
