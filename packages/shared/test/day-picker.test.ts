@@ -20,7 +20,7 @@ import {
   withDay,
   withinMax,
   withTime,
-} from "@/lib/day-picker";
+} from "../src/day-picker";
 
 // Every test names its zone (the suite also runs under two process zones).
 test("a day survives the calendar widget round trip, DST days included", () => {

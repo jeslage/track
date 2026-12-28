@@ -28,7 +28,9 @@ const tellWindows = () => {
 
 // Only our own page may call the API: a navigated or embedded frame is refused.
 ipcMain.handle(INVOKE, async (event, name: unknown, input: unknown) => {
-  if (event.senderFrame?.url !== PAGE.replace("/index.html", "/") && event.senderFrame?.url !== PAGE)
+  // The route lives in the hash (#/entries), which is not part of which page this is.
+  const sender = event.senderFrame?.url.split("#")[0];
+  if (sender !== PAGE.replace("/index.html", "/") && sender !== PAGE)
     return { ok: false, message: "Not allowed from this page." };
   if (typeof name !== "string" || !isMethod(name)) return { ok: false, message: "No such method." };
   const envelope = await invoke(name, input, ctx());
@@ -64,7 +66,8 @@ function openWindow() {
   // Nothing else is ever loaded in a window: links open outside, navigation is refused.
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  void win.loadURL(PAGE);
+  // TRACK_SMOKE_HASH opens a route (e.g. "/entries") for the self-check.
+  void win.loadURL(process.env.TRACK_SMOKE_HASH ? `${PAGE}#${process.env.TRACK_SMOKE_HASH}` : PAGE);
   return win;
 }
 
@@ -80,13 +83,18 @@ app.whenReady().then(async () => {
   });
   const win = openWindow();
   if (process.env.TRACK_SMOKE) {
+    // What the page logs (errors above all) shows up in the check's output.
+    win.webContents.on("console-message", (e) => {
+      if (e.level === "error" || e.level === "warning") console.log(`page ${e.level}: ${e.message}`);
+    });
     // A check that needs no screen access: wait until the page shows its title, print what it shows (and save a
     // picture when asked), quit.
     await new Promise<void>((resolve) => win.webContents.once("did-finish-load", () => resolve()));
     let text = "";
-    for (let i = 0; i < 60 && !text.includes("Dashboard"); i++) {
+    const wanted = process.env.TRACK_SMOKE_WAIT ?? "Dashboard";
+    for (let i = 0; i < 60 && !text.includes(wanted); i++) {
       text = await win.webContents.executeJavaScript("document.body.innerText");
-      if (!text.includes("Dashboard")) await new Promise((r) => setTimeout(r, 250));
+      if (!text.includes(wanted)) await new Promise((r) => setTimeout(r, 250));
     }
     await new Promise((r) => setTimeout(r, 800)); // charts animate in
     if (process.env.TRACK_SMOKE_SHOT) {

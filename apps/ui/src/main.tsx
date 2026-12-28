@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { IntlProvider } from "use-intl";
+import { ZoneProvider } from "@/components/zone-context";
 import { onExternalChange } from "@/lib/api";
 import { messagesFor } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
@@ -25,7 +26,9 @@ function Root() {
       messages={messagesFor(locale)}
       timeZone={session.data?.zone}
     >
-      <RouterProvider router={router} context={{ queryClient }} />
+      <ZoneProvider zone={session.data?.zone ?? "UTC"}>
+        <RouterProvider router={router} context={{ queryClient }} />
+      </ZoneProvider>
     </IntlProvider>
   );
 }

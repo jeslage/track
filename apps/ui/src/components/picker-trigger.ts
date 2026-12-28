@@ -1,0 +1,3 @@
+/** The look of <Input>, for the button that opens a calendar popover, so pickers and text fields line up in a form. */
+export const pickerTrigger =
+  "flex h-9 w-full min-w-0 items-center gap-2 rounded-3xl border border-transparent bg-input/50 px-3 py-1 text-left text-sm outline-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";

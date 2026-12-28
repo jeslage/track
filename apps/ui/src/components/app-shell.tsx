@@ -1,6 +1,8 @@
 import { BriefcaseIcon, BuildingsIcon, FileTextIcon, SquaresFourIcon, TimerIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
+import { EntryEditorProvider } from "@/components/entry-editor";
 import {
   Sidebar,
   SidebarContent,
@@ -12,6 +14,8 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { api } from "@/lib/api";
 
 // The personal pages. Team pages (members, access, organization) exist only in the web build, later.
 const items = [
@@ -25,6 +29,7 @@ const items = [
 export function AppShell() {
   const t = useTranslations("nav");
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const projects = useQuery({ queryKey: ["projects.trackable"], queryFn: () => api.projects.trackable() });
   return (
     <SidebarProvider>
       <Sidebar>
@@ -46,8 +51,11 @@ export function AppShell() {
         </SidebarContent>
       </Sidebar>
       <SidebarInset>
-        <Outlet />
+        <EntryEditorProvider projects={projects.data ?? []}>
+          <Outlet />
+        </EntryEditorProvider>
       </SidebarInset>
+      <Toaster />
     </SidebarProvider>
   );
 }

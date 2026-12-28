@@ -2,13 +2,31 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createClient, createProject, startEntry } from "@track/core";
+import { addEntry, createClient, createProject, startEntry } from "@track/core";
 import { useNodeSqlite } from "@track/db/node";
 import { expect, test } from "vitest";
 
 // Needs a display: skipped on a headless Linux without one (CI runs it under xvfb).
 const headless = process.platform === "linux" && !process.env.DISPLAY;
 const electron = (await import("electron")).default as unknown as string;
+
+function run(env: Record<string, string>) {
+  const child = spawn(electron, [join(import.meta.dirname, "..")], {
+    env: { ...process.env, TRACK_SMOKE: "1", ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let out = "";
+  child.stdout.on("data", (d) => {
+    out += d;
+  });
+  const killer = setTimeout(() => child.kill(), 45_000);
+  return new Promise<string>((resolve) =>
+    child.on("exit", () => {
+      clearTimeout(killer);
+      resolve(out);
+    }),
+  );
+}
 
 test.skipIf(headless)("the app starts, and its page shows the database through the IPC bridge", async () => {
   const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
@@ -19,18 +37,32 @@ test.skipIf(headless)("the app starts, and its page shows the database through t
   const project = createProject({ name: "Site", clientId: client.id });
   startEntry({ projectId: project.id, startedAt: new Date() });
 
-  const child = spawn(electron, [join(import.meta.dirname, "..")], {
-    env: { ...process.env, TRACK_SMOKE: "1", TRACK_DB: process.env.TRACK_DB },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let out = "";
-  child.stdout.on("data", (d) => {
-    out += d;
-  });
-  const killer = setTimeout(() => child.kill(), 45_000);
-  await new Promise((resolve) => child.on("exit", resolve));
-  clearTimeout(killer);
+  const out = await run({ TRACK_DB: process.env.TRACK_DB as string });
   // The SPA's dashboard, with the running timer read through the bridge.
   expect(out).toContain("Dashboard");
   expect(out).toContain("AC-1 Site");
+});
+
+test.skipIf(headless)("the entries page lists a finished entry and the editor opens from its menu", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const client = createClient({ name: "Acme", code: "AC" });
+  const project = createProject({ name: "Site", clientId: client.id });
+  const end = new Date();
+  addEntry({
+    projectId: project.id,
+    startedAt: new Date(end.getTime() - 90 * 60_000),
+    endedAt: end,
+    description: "wrote the report",
+  });
+
+  const out = await run({
+    TRACK_DB: process.env.TRACK_DB as string,
+    TRACK_SMOKE_HASH: "/entries",
+    TRACK_SMOKE_WAIT: "wrote the report",
+  });
+  expect(out).toContain("wrote the report");
+  expect(out).toContain("AC-1");
+  expect(out).toContain("1h 30m");
 });
