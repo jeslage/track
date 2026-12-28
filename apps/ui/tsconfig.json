@@ -5,10 +5,8 @@
     "jsx": "react-jsx",
     "types": ["bun", "vite/client"],
     "paths": {
-      "@/components/ui/*": ["../dashboard/components/ui/*"],
-      "@dashboard-messages/*": ["../dashboard/messages/*"],
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "test", "vite.config.ts", "../dashboard/components/ui"]
+  "include": ["src", "test", "vite.config.ts"]
 }

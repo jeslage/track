@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { AccountMenu } from "@/components/account-menu";
 import { ClientEditorProvider } from "@/components/client-editor";
@@ -43,6 +44,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { isWeb } from "@/lib/target";
+import { useWebConfig } from "@/lib/web-config";
 import { version } from "../../package.json";
 
 // The personal pages; Members is added below for those who may invite (web only).
@@ -69,13 +71,17 @@ export function AppShell() {
   const targets = useQuery({ queryKey: ["projects.mergeTargets"], queryFn: () => api.projects.mergeTargets() });
   const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
   const session = useSession();
+  const title = useWebConfig(isWeb).data?.title ?? "track";
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
   return (
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader className="flex h-14 justify-center border-b px-5 py-3 font-bold text-lg">
           <div className="flex items-center gap-2">
             <Logo className="size-5 shrink-0 text-primary" />
-            track
+            {title}
           </div>
         </SidebarHeader>
         <SidebarContent>

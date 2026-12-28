@@ -1,6 +1,6 @@
 # Self-hosting track
 
-A track server is one container: the dashboard (with a login) and the sync API your devices use, with the SQLite
+A track server is one container: the web app (with a login) and the sync API your devices use, with the SQLite
 database on a volume. This page covers running it, putting it on the internet, backing it up and upgrading it. The
 design and the security rules behind it are in [plans/team-sync.md](plans/team-sync.md) and
 [AGENTS.md](../AGENTS.md).
@@ -37,18 +37,9 @@ Check it from outside: `curl -i https://track.example.com/api/v1/me` must answer
 
 ### The shared-token mode
 
-`docker-compose.token.yml` is the simple alternative: one shared secret, one user, no accounts, no dashboard login. It
+`docker-compose.token.yml` is the simple alternative: one shared secret, one user, no accounts, no web app (the API alone). It
 is for one person with several devices. Use `docker compose -f docker-compose.token.yml up -d --build`; see the
 comments in that file. Don't mix the two: setting both `TRACK_SERVER_TOKEN` and `BETTER_AUTH_SECRET` stops the server.
-
-### The new web app (preview)
-
-`docker-compose.spa.yml` runs the web app of `apps/ui` instead of the Next dashboard: the same sign-in, your time
-(dashboard, entries, projects, clients, reports) and the same sync API, served by the track server itself. Build and
-start it with `docker compose -f docker-compose.spa.yml up -d --build`; it uses the same `.env` and the same data volume
-layout. It has the team pages too: Members (invite by address or link, roles), one person's access to clients and projects, the Team tab of a project or client, Settings > Account (name, mailed password link), Devices and the organization time zone.
-It is not published as an image yet. Settings are per person, so switching between the two images keeps everyone's
-language, theme and layout (they live on the account either way).
 
 ## Dokploy
 

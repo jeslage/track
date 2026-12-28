@@ -1,8 +1,8 @@
-// The messages are the dashboard's (same files, same ICU format), merged per language: a missing German key falls back
-// to English, like the Next app does.
+// The messages (messages/<language>/<namespace>.json, ICU format), merged per language: a missing German key falls back
+// to English.
 type Messages = Record<string, Record<string, unknown>>;
 
-const files = import.meta.glob("@dashboard-messages/*/*.json", { eager: true, import: "default" }) as Record<
+const files = import.meta.glob("../../messages/*/*.json", { eager: true, import: "default" }) as Record<
   string,
   Record<string, unknown>
 >;

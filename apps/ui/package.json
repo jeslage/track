@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:web": "vite build --mode web",
+    "themes": "bun scripts/gen-themes.ts",
     "typecheck": "tsc -p . --noUnusedLocals",
     "test": "bun test ./test"
   },

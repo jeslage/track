@@ -116,11 +116,3 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # The web app image (`--target spa`): the SPA served by the track server. Not published yet.
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          target: spa
-          push: false
-          cache-from: type=gha,scope=spa
-          cache-to: type=gha,scope=spa,mode=max

@@ -51,7 +51,11 @@ if (mode.mode === "token") {
     rpc: accountsRpc(auth, mode.config.baseUrl),
     events: createEventsHandler({ allowed: accountsSessionValid(auth), watcher }),
     onWrite: () => watcher.notify(),
-    config: createWebConfigHandler({ setupCode, canReset: resetPasswordSender() !== undefined }),
+    config: createWebConfigHandler({
+      setupCode,
+      canReset: resetPasswordSender() !== undefined,
+      title: process.env.TRACK_SIDEBAR_TITLE,
+    }),
     web: process.env.TRACK_WEB === "0" ? undefined : createWebHandler(),
   });
   note = " (accounts)";

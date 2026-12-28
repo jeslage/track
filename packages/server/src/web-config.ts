@@ -8,7 +8,7 @@ import { pendingInvitation, userCount } from "@track/auth";
  * `GET /api/web/invitation/<id>`: the invitation behind a link, as far as the join page may say (the email it is for and
  * the role, never who invited). The id is the secret; an unknown, used or expired one is a plain 404.
  */
-export function createWebConfigHandler(options: { setupCode?: string; canReset: boolean }) {
+export function createWebConfigHandler(options: { setupCode?: string; canReset: boolean; title?: string }) {
   return (request: Request): Response => {
     if (request.method !== "GET") return new Response("Use GET.", { status: 405 });
     const path = new URL(request.url).pathname;
@@ -28,6 +28,7 @@ export function createWebConfigHandler(options: { setupCode?: string; canReset: 
         mode: first ? "setup" : "signin",
         needsSetupCode: first && options.setupCode !== undefined,
         canReset: options.canReset,
+        title: options.title?.trim() || "track",
       },
       { headers: { "cache-control": "no-store" } },
     );

@@ -15,7 +15,7 @@
       "!**/.turbo",
       "!**/.next",
       "!**/next-env.d.ts",
-      "!apps/dashboard/components/ui"
+      "!apps/ui/src/components/ui"
     ]
   },
   "formatter": {

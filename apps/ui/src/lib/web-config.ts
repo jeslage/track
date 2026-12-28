@@ -1,14 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 
 /** What the server says before anyone is signed in (`GET /api/web/config`). */
-export type WebConfig = { mode: "setup" | "signin"; needsSetupCode: boolean; canReset: boolean };
+export type WebConfig = {
+  mode: "setup" | "signin";
+  needsSetupCode: boolean;
+  canReset: boolean;
+  /** The name at the top of the sidebar and in the tab title (`TRACK_SIDEBAR_TITLE`, default "track"). */
+  title: string;
+};
 
 export type InvitationInfo = { email: string; role: "member" | "admin" | "owner" };
 
 const base = () => import.meta.env.VITE_TRACK_URL ?? "";
 
-export const useWebConfig = () =>
+export const useWebConfig = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["web.config"],
     queryFn: async (): Promise<WebConfig> => {
       const response = await fetch(`${base()}/api/web/config`, { credentials: "include" });

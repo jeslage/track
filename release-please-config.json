@@ -16,11 +16,6 @@
         },
         {
           "type": "json",
-          "path": "apps/dashboard/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
           "path": "apps/menubar/package.json",
           "jsonpath": "$.version"
         },

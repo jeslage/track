@@ -1,9 +1,9 @@
-/* The look is the dashboard's: its tokens and themes, and the components it styles. */
+/* The look: tokens and themes (globals.css), and the components styled with them. */
 @import "@fontsource-variable/instrument-sans";
-@import "../../dashboard/app/globals.css";
-@source "../../dashboard/components/ui";
+@import "./globals.css";
+@source "./components/ui";
 
-/* The dashboard gets this variable from next/font; here the font package provides it. */
+/* The font package provides the sans font variable. */
 html {
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
