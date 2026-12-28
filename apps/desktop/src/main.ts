@@ -9,8 +9,9 @@ import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
 import { isLocale } from "@track/shared/locales";
 import { LOCALE_META_KEY } from "@track/shared/preferences";
-import { app, BrowserWindow, ipcMain, net, protocol, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, net, protocol, shell } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
+import { startNative } from "./native";
 import { startSyncLoop } from "./sync-loop";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -44,8 +45,10 @@ const ctx = (): Ctx => ({
 });
 
 const windows = new Set<BrowserWindow>();
+let nativeRefresh = () => {};
 const tellWindows = () => {
   for (const w of windows) w.webContents.send(CHANGED);
+  nativeRefresh();
 };
 
 // Only our own page may call the API: a navigated or embedded frame is refused.
@@ -110,6 +113,22 @@ app.whenReady().then(async () => {
       .then((r) => (r.ok ? r : net.fetch(pathToFileURL(join(root, "index.html")).href)));
   });
   const win = openWindow();
+  let native: ReturnType<typeof startNative> | undefined;
+  if (!process.env.TRACK_SMOKE || process.env.TRACK_SMOKE_NATIVE) {
+    // The tray, the shortcut and the notices only matter in the real app (a check may ask for them).
+    native = startNative({
+      ctx,
+      assets: join(here, "..", "assets"),
+      changed: tellWindows,
+      show: () => {
+        const w = [...windows][0] ?? openWindow();
+        if (w.isMinimized()) w.restore();
+        w.show();
+        w.focus();
+      },
+    });
+    nativeRefresh = native.refresh;
+  }
   if (process.env.TRACK_SMOKE) {
     // What the page logs (errors above all) shows up in the check's output.
     win.webContents.on("console-message", (e) => {
@@ -138,10 +157,12 @@ app.whenReady().then(async () => {
       const image = await win.webContents.capturePage();
       (await import("node:fs")).writeFileSync(process.env.TRACK_SMOKE_SHOT, image.toPNG());
     }
+    if (native) console.log(`native ${JSON.stringify({ title: native.title() })}`);
     console.log(`smoke ${JSON.stringify({ text })}`);
     app.quit();
   }
 });
+app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });

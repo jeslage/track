@@ -242,3 +242,15 @@ test.skipIf(headless)("settings offers to connect to a server, and nothing syncs
   expect(out).toContain("Connect to a server");
   expect(out).not.toContain("page error");
 });
+
+test.skipIf(headless || process.platform !== "darwin")("the tray shows the running timer's elapsed time", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const client = createClient({ name: "Acme", code: "AC" });
+  const project = createProject({ name: "Site", clientId: client.id });
+  startEntry({ projectId: project.id, startedAt: new Date(Date.now() - 65 * 60_000) });
+  const out = await run({ TRACK_DB: process.env.TRACK_DB as string, TRACK_SMOKE_NATIVE: "1" });
+  expect(out).toMatch(/native \{"title":"1h 0[45]m"\}/);
+  expect(out).not.toContain("page error");
+});
