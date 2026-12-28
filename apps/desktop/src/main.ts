@@ -9,7 +9,7 @@ import { getDataVersion, getDb } from "@track/db";
 import { useNodeSqlite } from "@track/db/node";
 import { isLocale } from "@track/shared/locales";
 import { LOCALE_META_KEY } from "@track/shared/preferences";
-import { app, BrowserWindow, globalShortcut, ipcMain, net, protocol, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, net, protocol, session, shell } from "electron";
 import { CHANGED, INVOKE } from "./ipc";
 import { startNative } from "./native";
 import { startSyncLoop } from "./sync-loop";
@@ -18,6 +18,27 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = join(here, "renderer");
 // The UI is served from its own scheme: module scripts don't load from file:// pages.
 const PAGE = "app://ui/index.html";
+/**
+ * What the page may load: its own files only. Styles may be inline (charts and the component library set style
+ * attributes), scripts may not; nothing can be framed, submitted to or fetched from anywhere else. The app talks to the
+ * database through the preload bridge, never the network.
+ */
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+const withCsp = (r: Response) => {
+  const headers = new Headers(r.headers);
+  headers.set("content-security-policy", CSP);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
+};
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
@@ -104,13 +125,16 @@ function openWindow() {
 
 app.whenReady().then(async () => {
   // app://ui/<path> is a file under dist/renderer; anything outside it, or unknown, is the app's index (client routing).
+  // The page asks for nothing from the system (camera, location, notifications, ...).
+  session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
   protocol.handle("app", (request) => {
     const path = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, "") || "index.html";
     const file = join(root, path);
-    if (!file.startsWith(root)) return new Response("Not found", { status: 404 });
+    if (!file.startsWith(root)) return withCsp(new Response("Not found", { status: 404 }));
     return net
       .fetch(pathToFileURL(file).href)
-      .then((r) => (r.ok ? r : net.fetch(pathToFileURL(join(root, "index.html")).href)));
+      .then((r) => (r.ok ? r : net.fetch(pathToFileURL(join(root, "index.html")).href)))
+      .then(withCsp);
   });
   const win = openWindow();
   let native: ReturnType<typeof startNative> | undefined;

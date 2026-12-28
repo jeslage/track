@@ -8,7 +8,9 @@
     "build": "bun scripts/build.ts",
     "start": "bun run build && electron .",
     "typecheck": "tsc -p . --noUnusedLocals",
-    "test": "bun run build && vitest run"
+    "test": "bun run build && vitest run",
+    "dist": "bun run build && electron-builder",
+    "dist:dir": "bun run build && electron-builder --dir"
   },
   "dependencies": {
     "@track/api": "workspace:*",
@@ -19,6 +21,9 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "electron": "^45.8.2"
-  }
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "description": "Track, the desktop app",
+  "author": "Track"
 }

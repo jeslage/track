@@ -254,3 +254,13 @@ test.skipIf(headless || process.platform !== "darwin")("the tray shows the runni
   expect(out).toMatch(/native \{"title":"1h 0[45]m"\}/);
   expect(out).not.toContain("page error");
 });
+
+test.skipIf(headless)("the page's content security policy refuses an injected inline script", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  const out = await run({
+    TRACK_DB: join(dir, "t.db"),
+    TRACK_SMOKE_JS: `(() => { const s = document.createElement("script"); s.textContent = "window.hacked = 1"; document.head.append(s); })()`,
+    TRACK_SMOKE_THEN: "Dashboard",
+  });
+  expect(out).toContain("Content Security Policy");
+});

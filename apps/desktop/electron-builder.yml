@@ -1,0 +1,25 @@
+# Packaging of the desktop app: `bun run dist` (this machine's platform), `bun run dist:dir` (unpacked, for a quick check).
+# Unsigned for now: macOS shows its "unidentified developer" prompt, Windows SmartScreen asks once.
+appId: com.track.desktop
+productName: Track
+directories:
+  output: release
+files:
+  - dist/**
+  - assets/**
+  - package.json
+# The native SQLite module can't be loaded from inside the asar archive.
+asarUnpack:
+  - node_modules/better-sqlite3/**
+npmRebuild: false
+mac:
+  category: public.app-category.productivity
+  target: [dmg, zip]
+  icon: assets/icon.png
+linux:
+  category: Office
+  target: [AppImage, deb]
+  icon: assets/icon.png
+win:
+  target: [nsis]
+  icon: assets/icon.png
