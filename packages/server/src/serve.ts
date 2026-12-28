@@ -1,7 +1,7 @@
 // A headless sync server: `bun packages/server/src/serve.ts` or `tsx packages/server/src/serve.ts` (Node). Same API the dashboard serves, without the dashboard.
 //   TRACK_SERVER_TOKEN (+ TRACK_SERVER_USER, TRACK_SERVER_ORG): one shared secret, one user.
 //   BETTER_AUTH_SECRET + BETTER_AUTH_URL: accounts (the auth endpoints are served too, at /api/auth). There is no
-//   page to approve a device login or to sign up in a browser; do that with the endpoints, or use the dashboard.
+//   The built web app (apps/ui/dist, or TRACK_WEB_DIR) is served too, with its sign-in pages; TRACK_WEB=0 serves the API alone.
 // Both: TRACK_DB, PORT (default 3100; 0 picks a free one).
 import { claimLocalRows, useSyncRole } from "@track/core";
 import { useAvailableSqlite } from "@track/db/auto";
@@ -10,6 +10,7 @@ import { startAuthMode } from "./auth-mode";
 import { serverModeFromEnv } from "./config";
 import { createSyncHandler } from "./handler";
 import { accountsRpc, tokenRpc } from "./rpc";
+import { createWebHandler } from "./web";
 
 let mode: ReturnType<typeof serverModeFromEnv>;
 try {
@@ -38,6 +39,7 @@ if (mode.mode === "token") {
     sync: createSyncHandler(authenticate),
     auth: (request) => auth.handler(request),
     rpc: accountsRpc(auth, mode.config.baseUrl),
+    web: process.env.TRACK_WEB === "0" ? undefined : createWebHandler(),
   });
   note = " (accounts)";
 }
