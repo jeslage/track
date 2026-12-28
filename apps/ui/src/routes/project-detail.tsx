@@ -18,6 +18,7 @@ import { PinButton } from "@/components/pin-button";
 import { PingDot } from "@/components/ping-dot";
 import { ProjectActions } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
+import { ProjectTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { PropertiesList } from "@/components/properties-list";
 import { RouteTabs } from "@/components/route-tabs";
@@ -27,6 +28,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DayChart } from "@/components/week-charts";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { isWeb } from "@/lib/target";
 
 const route = getRouteApi("/app/projects/$key");
 
@@ -41,15 +43,22 @@ export function ProjectDetailPage() {
   const search = route.useSearch();
   const zone = useSession().data?.zone ?? "UTC";
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, search, locale);
-  // The Team tab is web-only (members and assignments); here it falls back to the overview.
   const requested = parseProjectTab(search);
-  const tab = requested === "team" ? "overview" : requested;
 
   const detail = useQuery({
     queryKey: ["projects.detail", key, period.range, periodKeep.date, page, sort],
     queryFn: () => api.projects.detail({ key, range: period.range, date: periodKeep.date, page, sort }),
   });
   const runningQuery = useQuery({ queryKey: ["timers.running"], queryFn: () => api.timers.running() });
+  // The Team tab is for those who may assign people to this project, on a server with accounts.
+  const teamQuery = useQuery({
+    queryKey: ["members.projectTeam", detail.data?.project.id],
+    queryFn: () => api.members.projectTeam({ projectId: detail.data?.project.id as string }),
+    enabled: isWeb && !!detail.data?.project.id,
+    retry: false,
+  });
+  const team = teamQuery.data ?? undefined;
+  const tab = requested === "team" && !team ? "overview" : requested;
   const prefs = useQuery({ queryKey: ["preferences.get"], queryFn: () => api.preferences.get() });
   const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
 
@@ -127,6 +136,7 @@ export function ProjectDetailPage() {
           tabs={[
             { value: "overview", label: t("tabs.overview"), search: tabSearch("overview") },
             { value: "entries", label: t("tabs.entries"), search: tabSearch("entries") },
+            ...(team ? [{ value: "team", label: t("tabs.team"), search: tabSearch("team") }] : []),
           ]}
         />
 
@@ -147,6 +157,8 @@ export function ProjectDetailPage() {
             </Card>
           </>
         )}
+
+        {tab === "team" && team && <ProjectTeam projectId={p.id} {...team} />}
 
         {tab === "entries" && (
           <section className="space-y-3">

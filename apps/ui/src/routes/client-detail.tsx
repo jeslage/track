@@ -21,6 +21,7 @@ import { PeriodNav } from "@/components/period-nav";
 import { PingDot } from "@/components/ping-dot";
 import { AddProjectButton } from "@/components/project-actions";
 import { ProjectKey } from "@/components/project-key";
+import { ClientTeam } from "@/components/project-team";
 import { ProjectTimerButton } from "@/components/project-timer-button";
 import { PropertiesList } from "@/components/properties-list";
 import { parseReportSort, ReportView } from "@/components/report-view";
@@ -31,6 +32,7 @@ import { DayChart, ProjectChart } from "@/components/week-charts";
 import { api } from "@/lib/api";
 import { downloadText } from "@/lib/download";
 import { useSession } from "@/lib/session";
+import { isWeb } from "@/lib/target";
 import { useErrorToast } from "@/lib/use-notify";
 
 const route = getRouteApi("/app/clients/$slug");
@@ -47,14 +49,22 @@ export function ClientDetailPage() {
   const search = route.useSearch();
   const zone = useSession().data?.zone ?? "UTC";
   const { period, page, sort, sortParams, params: periodKeep } = parsePeriodPage(zone, search, locale);
-  // The Team tab is web-only; here it falls back to the overview.
   const requested = parseClientTab(search);
-  const tab = requested === "team" ? "overview" : requested;
 
   const detail = useQuery({
     queryKey: ["clients.detail", slug, period.range, periodKeep.date, page, sort],
     queryFn: () => api.clients.detail({ slug, range: period.range, date: periodKeep.date, page, sort }),
   });
+  // The Team tab is for those who may assign people to this client, on a server with accounts.
+  const clientId = detail.data?.client.id ?? null;
+  const teamQuery = useQuery({
+    queryKey: ["members.clientTeam", clientId],
+    queryFn: () => api.members.clientTeam({ clientId: clientId as string }),
+    enabled: isWeb && !!clientId,
+    retry: false,
+  });
+  const team = teamQuery.data ?? undefined;
+  const tab = requested === "team" && !team ? "overview" : requested;
   const runningQuery = useQuery({ queryKey: ["timers.running"], queryFn: () => api.timers.running() });
   const caps = useQuery({ queryKey: ["capabilities.get"], queryFn: () => api.capabilities.get() });
   const session = useSession().data;
@@ -171,6 +181,7 @@ export function ClientDetailPage() {
             { value: "projects", label: t("tabs.projects"), search: tabSearch("projects") },
             { value: "entries", label: t("tabs.entries"), search: tabSearch("entries") },
             ...(c.id ? [{ value: "reports", label: t("tabs.reports"), search: tabSearch("reports") }] : []),
+            ...(team ? [{ value: "team", label: t("tabs.team"), search: tabSearch("team") }] : []),
           ]}
         />
 
@@ -206,6 +217,8 @@ export function ClientDetailPage() {
             </div>
           </>
         )}
+
+        {tab === "team" && team && c.id && <ClientTeam clientId={c.id} {...team} />}
 
         {tab === "projects" && c.projects.length === 0 && (
           <EmptyState title={t("noProjectsTitle")} description={t("noProjectsDescription")}>

@@ -117,5 +117,17 @@
   },
   "team": {
     "needAccounts": "Teams brauchen einen Server mit Konten."
+  },
+  "account": {
+    "noMail": "Dieser Server kann keine E-Mails senden.",
+    "noAccount": "Es gibt kein Konto, an das ein Link gesendet werden könnte.",
+    "alreadySent": "Um {since} wurde bereits ein Link gesendet. Sieh in deinem Posteingang und im Spam-Ordner nach; um {retry} kannst du einen neuen anfordern.",
+    "mailFailed": "Die E-Mail konnte nicht gesendet werden."
+  },
+  "devices": {
+    "alreadyLoggedOut": "Dieses Gerät ist bereits abgemeldet."
+  },
+  "orgZone": {
+    "choose": "Wähle eine Zeitzone."
   }
 }

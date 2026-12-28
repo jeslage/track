@@ -60,12 +60,13 @@ function drive(steps: Step[]) {
     out += d;
   });
   const killer = setTimeout(() => child.kill(), 90_000);
-  return new Promise<{ code: number | null; steps: { text: string; url: string; ok: boolean }[] }>((resolve) =>
-    child.on("exit", (code) => {
-      clearTimeout(killer);
-      const lines = out.split("\n").filter((l) => l.startsWith("step "));
-      resolve({ code, steps: lines.map((l) => JSON.parse(l.slice(5))) });
-    }),
+  return new Promise<{ code: number | null; out: string; steps: { text: string; url: string; ok: boolean }[] }>(
+    (resolve) =>
+      child.on("exit", (code) => {
+        clearTimeout(killer);
+        const lines = out.split("\n").filter((l) => l.startsWith("step "));
+        resolve({ code, out, steps: lines.map((l) => JSON.parse(l.slice(5))) });
+      }),
   );
 }
 
@@ -107,7 +108,7 @@ test.skipIf(headless)(
       { js: fill({ "#login-email": "ada@example.com", "#login-password": PASSWORD }), wait: "Customize", settle: 1000 },
       { url: `${base}/device`, wait: "Enter the code" },
     ]);
-    expect(result.code).toBe(0);
+    expect(result.code, result.out.slice(-1500)).toBe(0);
     const [gate, created, out, bad, back, device] = result.steps;
     expect(gate?.url).toContain("/login?next=%2Fentries%3Ffrom%3D2026-12-01");
     expect(created?.url).toBe(`${base}/entries?from=2026-12-01`); // back where they were going
@@ -116,6 +117,48 @@ test.skipIf(headless)(
     expect(bad?.text).toContain("Invalid email or password");
     expect(back?.url).toBe(`${base}/`);
     expect(device?.url).toBe(`${base}/device`);
+  },
+  120_000,
+);
+
+test.skipIf(headless)(
+  "web: the owner invites someone, sees the account, the devices and the organization zone",
+  async () => {
+    const base = await startServer();
+    const result = await drive([
+      { url: `${base}/login`, wait: "Create account" },
+      {
+        js: fill({ "#login-name": "Ada", "#login-email": "ada@example.com", "#login-password": PASSWORD }),
+        wait: "Customize",
+        settle: 800,
+      },
+      // Members: invite by address; with no mail the link is shown to copy.
+      { url: `${base}/members`, wait: "Create invitation", settle: 500 },
+      { js: fill({ "#invite-email": "bo@example.com" }), wait: "Waiting to join", settle: 500 },
+      // Account: profile, password (no mail here), details.
+      { url: `${base}/settings/account`, wait: "Profile", settle: 500 },
+      // Devices: this browser is one of them.
+      { url: `${base}/settings/devices`, wait: "This browser", settle: 500 },
+      // A project's Team tab (made through the same API the app uses).
+      {
+        js: `fetch("/api/rpc/projects.create", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Website", client: "", planned: "", rate: "", billable: true, notes: "", properties: [] }) }).then((r) => r.text())`,
+        settle: 300,
+      },
+      { url: `${base}/projects/INT-1?tab=team`, wait: "Nobody is assigned", settle: 500 },
+      // Preferences: the organization zone is for the owner.
+      { url: `${base}/settings`, wait: "Organization time zone", settle: 500 },
+    ]);
+    expect(result.code, result.out.slice(-1500)).toBe(0);
+    const [, , members, invited, account, devices, , team, prefs] = result.steps;
+    expect(members?.text).toContain("People");
+    expect(members?.text).toContain("ada@example.com");
+    expect(invited?.text).toContain("bo@example.com");
+    expect(invited?.text).toContain("/invite/");
+    expect(account?.text).toContain("Organization");
+    expect(account?.text).toContain("Owner");
+    expect(devices?.text).toContain("Chrome on");
+    expect(team?.text).toContain("Team");
+    expect(prefs?.text).toContain("Time zone");
   },
   120_000,
 );

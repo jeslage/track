@@ -5,7 +5,7 @@
 import { TrackError } from "@track/core";
 import type { Ctx } from "../context";
 
-export type TeamRole = "owner" | "admin" | "member" | (string & {});
+export type TeamRole = "owner" | "admin" | "member";
 export type MemberView = {
   userId: string;
   name: string;
@@ -16,7 +16,16 @@ export type MemberView = {
   assigned: { clients: number; projects: number } | null;
 };
 export type InvitationView = { id: string; email: string; role: TeamRole; expiresAt: string };
-export type MembersView = { members: MemberView[]; invitations: InvitationView[] };
+export type MembersView = {
+  members: MemberView[];
+  invitations: InvitationView[];
+  /** Changes roles and removes people (the owner). Admins invite members only. */
+  canManage: boolean;
+  /** May open a person's page to assign them to clients and projects. */
+  canAssign: boolean;
+  /** The server can send mail: invitations are mailed, and there is a Resend. */
+  mailOn: boolean;
+};
 
 /** What happened to the mail of an invitation: not set up, sent, or failed (the invitation itself always stands). */
 export type MailOutcome = { status: "off" } | { status: "sent" } | { status: "failed"; error: string };

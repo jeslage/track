@@ -1,4 +1,5 @@
 import type { Actor, Zone } from "@track/core";
+import type { AccountHost } from "./commands/account";
 import type { DeviceHost } from "./commands/device";
 import type { PrefStore } from "./commands/preferences";
 import type { TeamHost } from "./commands/team";
@@ -20,6 +21,8 @@ export type Ctx = {
   prefs?: PrefStore;
   /** Members, invitations and assignments; only a server with accounts gives this. */
   team?: TeamHost;
+  /** The signed-in person's own account (logins, password mail); only a server with accounts gives this. */
+  accountHost?: AccountHost;
   /** Only a device with its own database gives this (the desktop app); it unlocks the sync methods. */
   device?: DeviceHost;
   /** The clock, replaceable in tests. */

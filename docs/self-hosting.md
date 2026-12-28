@@ -46,7 +46,7 @@ comments in that file. Don't mix the two: setting both `TRACK_SERVER_TOKEN` and 
 `docker-compose.spa.yml` runs the web app of `apps/ui` instead of the Next dashboard: the same sign-in, your time
 (dashboard, entries, projects, clients, reports) and the same sync API, served by the track server itself. Build and
 start it with `docker compose -f docker-compose.spa.yml up -d --build`; it uses the same `.env` and the same data volume
-layout. It has no team pages yet (members, access, devices, organization settings): use the default image for those.
+layout. It has the team pages too: Members (invite by address or link, roles), one person's access to clients and projects, the Team tab of a project or client, Settings > Account (name, mailed password link), Devices and the organization time zone.
 It is not published as an image yet. Settings are per person, so switching between the two images keeps everyone's
 language, theme and layout (they live on the account either way).
 

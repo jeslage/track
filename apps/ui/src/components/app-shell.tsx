@@ -6,6 +6,7 @@ import {
   GearSixIcon,
   SquaresFourIcon,
   TimerIcon,
+  UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
@@ -41,9 +42,10 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { isWeb } from "@/lib/target";
 import { version } from "../../package.json";
 
-// The personal pages. Team pages (members, access, organization) exist only in the web build, later.
+// The personal pages; Members is added below for those who may invite (web only).
 const items = [
   { to: "/", key: "dashboard", icon: SquaresFourIcon },
   { to: "/entries", key: "entries", icon: TimerIcon },
@@ -80,7 +82,10 @@ export function AppShell() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {items.map(({ to, key, icon: Icon }) => (
+                {[
+                  ...items,
+                  ...(isWeb && caps.data?.canInvite ? [{ to: "/members", key: "members", icon: UsersThreeIcon }] : []),
+                ].map(({ to, key, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
                       className={ITEM}

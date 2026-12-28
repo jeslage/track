@@ -33,7 +33,7 @@ export function RouteTabs({
   tabs,
 }: {
   value: string;
-  tabs: { value: string; label: string; search: Record<string, string>; count?: number }[];
+  tabs: { value: string; label: string; search?: Record<string, string>; to?: string; count?: number }[];
 }) {
   return (
     <Tabs value={value}>
@@ -43,7 +43,7 @@ export function RouteTabs({
             key={t.value}
             value={t.value}
             nativeButton={false}
-            render={<Link to="." search={t.search as never} />}
+            render={<Link to={(t.to ?? ".") as never} search={(t.search ?? {}) as never} />}
           >
             {ICONS[t.value]}
             {t.label}

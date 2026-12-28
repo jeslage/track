@@ -75,3 +75,7 @@ IPC sender check and a smoke test (`TRACK_SMOKE`) that proves a row written by a
 Web (stage 1 of the server switch): `accountsRpc` also supplies the person's own `prefs` store, the organization zone as
 `Ctx.reportZone` (reports and the CSV cut months in it) and `Ctx.account` (`session.get` returns it as `account`). The
 SPA's HTTP transport reaches it at `/api/rpc`; `sync.*` stay device-only. See AGENTS.md ("Web app").
+
+Team (stage 2): `members.*` and `account.*` are in the registry but only work on a server with accounts. They go through
+`Ctx.team` and `Ctx.accountHost` (interfaces in `@track/api`, implemented in `packages/server`), so the desktop bundle
+never imports Better Auth. The hosts return data; the SPA words it.

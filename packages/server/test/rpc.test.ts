@@ -144,6 +144,16 @@ test("accounts mode: a member's cookie opens /api/rpc as that person, and only a
   const after = (await json(await call(live, "members.list", null, as))).data;
   expect(after.invitations.map((i: { email: string }) => i.email)).toEqual(["bo@example.com"]);
 
+  // Your own account: who you are, this login as the current device, and a made-up one that is "already logged out".
+  const mine = (await json(await call(live, "account.get", null, as))).data;
+  expect([mine.email, mine.role, mine.mailOn]).toEqual(["owner@example.com", "owner", false]);
+  const devices = (await json(await call(live, "account.devices", null, as))).data;
+  expect(devices.filter((d: { current: boolean }) => d.current)).toHaveLength(1);
+  const gone = await json(await call(live, "account.revokeDevice", { id: "nope" }, as));
+  expect([gone.ok, gone.code]).toEqual([false, "devices.alreadyLoggedOut"]);
+  const noMail = await json(await call(live, "account.emailPasswordLink", null, as));
+  expect([noMail.ok, noMail.code]).toEqual([false, "account.noMail"]);
+
   // Another site's page can't make the browser act: a foreign Origin is refused, so is a body that isn't JSON.
   expect((await call(app, "capabilities.get", null, { cookie, origin: "https://evil.example" })).status).toBe(401);
   const form = await app.fetch(

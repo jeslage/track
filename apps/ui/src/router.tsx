@@ -20,10 +20,14 @@ import { ClientDetailPage } from "@/routes/client-detail";
 import { ClientsPage } from "@/routes/clients";
 import { DashboardPage } from "@/routes/dashboard";
 import { EntriesPage, validateEntriesSearch } from "@/routes/entries";
+import { MemberDetailPage } from "@/routes/member-detail";
+import { MembersPage } from "@/routes/members";
 import { ProjectDetailPage } from "@/routes/project-detail";
 import { ProjectsPage } from "@/routes/projects";
 import { ReportsPage } from "@/routes/reports";
 import { SettingsPage } from "@/routes/settings";
+import { SettingsAccountPage } from "@/routes/settings-account";
+import { SettingsDevicesPage } from "@/routes/settings-devices";
 
 const root = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
 
@@ -59,6 +63,10 @@ const routeTree = root.addChildren([
     list("/clients/$slug", ClientDetailPage),
     list("/clients", ClientsPage),
     list("/reports", ReportsPage),
+    list("/members/$userId", MemberDetailPage),
+    list("/members", MembersPage),
+    list("/settings/account", SettingsAccountPage),
+    list("/settings/devices", SettingsDevicesPage),
     list("/settings", SettingsPage),
   ]),
   bare("/login", LoginPage),

@@ -24,6 +24,7 @@ import {
   unassignClient,
   unassignProject,
 } from "@track/core";
+import { mailEnabled } from "@track/mail";
 import { mailInvitation } from "./invitation-mail";
 
 const names = () => new Map(listMembers().map((m) => [m.userId, m.name || m.email]));
@@ -39,6 +40,9 @@ export const teamHost: TeamHost = {
   members(actor) {
     if (!can(actor, "member:invite")) return undefined;
     return {
+      canManage: can(actor, "member:manage"),
+      canAssign: can(actor, "project:assign"),
+      mailOn: mailEnabled(),
       members: listMembers().map((m) => {
         const mine = reachesEverything(m.role) || !can(actor, "project:assign") ? null : assignmentsOf(m.userId, actor);
         return {

@@ -20,6 +20,7 @@ import { DASHBOARD_META_KEY } from "@track/shared/dashboard-layout";
 import { pickLocale } from "@track/shared/locales";
 import { PINNED_META_KEY } from "@track/shared/pinned";
 import { LOCALE_META_KEY, THEME_META_KEY } from "@track/shared/preferences";
+import { accountHost } from "./account";
 import type { ServerConfig } from "./config";
 import { teamHost } from "./team";
 
@@ -27,7 +28,8 @@ type Auth = {
   api: {
     getSession(args: {
       headers: Headers;
-    }): Promise<{ user: { id: string; name?: string | null; email?: string | null } } | null>;
+    }): Promise<{ session: { id: string }; user: { id: string; name?: string | null; email?: string | null } } | null>;
+    revokeOtherSessions(args: { headers: Headers }): Promise<unknown>;
   };
 };
 
@@ -94,9 +96,11 @@ export function accountsRpc(auth: Auth, baseUrl: string) {
     const actor = session ? actorFor(session.user.id) : undefined;
     if (!session || !actor) return undefined; // signed out, or no longer a member
     const id = session.user.id;
+    const zone = userZone(id) ?? resolveZone(zoneCookie(request));
     return {
       actor,
-      zone: userZone(id) ?? resolveZone(zoneCookie(request)),
+      zone,
+      accountHost: accountHost({ actor, sessionId: session.session.id, zone, headers: request.headers, auth }),
       reportZone: organizationZone(),
       prefs: userPrefs(id),
       team: teamHost,

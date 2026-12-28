@@ -2,6 +2,7 @@ import { workdayHours } from "@track/core";
 import { resolvePeriod } from "@track/shared/period";
 import * as s from "@track/shared/schemas";
 import { z } from "zod";
+import * as account from "./commands/account";
 import * as clients from "./commands/clients";
 import * as device from "./commands/device";
 import * as entries from "./commands/entries";
@@ -131,6 +132,9 @@ export const methods = {
   "members.access": method(s.memberIdInput, team.memberAccess),
   "members.projectTeam": method(z.object({ projectId: z.string().min(1) }), team.projectTeam),
   "members.clientTeam": method(z.object({ clientId: z.string().min(1) }), team.clientTeam),
+  "account.get": method(none, account.accountView),
+  "account.devices": method(none, account.devices),
+  "account.orgZone": method(none, account.orgZone),
   "search.index": method(none, (_i, c) => q.getSearchIndex(c.actor)),
 
   // --- commands ---
@@ -169,6 +173,10 @@ export const methods = {
   "members.assignClient": command(s.assignClientInput, team.assignClient),
   "members.unassignClient": command(s.unassignClientInput, team.unassignClient),
   "members.setAssignments": command(s.assignmentsInput, team.setAssignments),
+  "account.setOrgZone": command(s.zoneInput, account.setOrgZone),
+  "account.revokeDevice": command(s.revokeDeviceInput, account.revokeDevice),
+  "account.revokeOthers": command(none, account.revokeOthers),
+  "account.emailPasswordLink": command(none, account.emailPasswordLink),
   "pins.toggle": command(s.togglePinInput, preferences.toggleProjectPin),
   "clients.create": command(s.clientForm, clients.createClient),
   "clients.update": command(s.updateClientInput, clients.updateClient),

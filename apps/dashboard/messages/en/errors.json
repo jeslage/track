@@ -117,5 +117,17 @@
   },
   "team": {
     "needAccounts": "Teams need a server with accounts."
+  },
+  "account": {
+    "noMail": "This server can't send mail.",
+    "noAccount": "There is no account to send a link to.",
+    "alreadySent": "A link was already sent at {since}. Check your inbox and spam folder; you can ask for another at {retry}.",
+    "mailFailed": "The mail couldn't be sent."
+  },
+  "devices": {
+    "alreadyLoggedOut": "That device is already logged out."
+  },
+  "orgZone": {
+    "choose": "Choose a time zone."
   }
 }

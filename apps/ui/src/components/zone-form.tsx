@@ -26,11 +26,14 @@ export function ZoneForm({
   current,
   effective,
   automaticLabel,
+  kind = "display",
 }: {
   current: string;
   effective: string;
   /** What "automatic" means here, e.g. "Follow my browser". */
   automaticLabel?: string;
+  /** `organization` is the zone reports are cut in: it has no automatic choice. */
+  kind?: "display" | "organization";
 }) {
   const t = useTranslations("settings.timeZone");
   const tc = useTranslations("common");
@@ -42,17 +45,26 @@ export function ZoneForm({
   const zones = useMemo(() => allZones(), []);
   const items = useMemo(
     () => [
-      { value: AUTO, label: automaticLabel ?? t("automatic") },
+      ...(kind === "display" ? [{ value: AUTO, label: automaticLabel ?? t("automatic") }] : []),
       ...zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") })),
     ],
-    [automaticLabel, zones, t],
+    [kind, automaticLabel, zones, t],
   );
   const dirty = (value === AUTO ? "" : value) !== current;
 
   const mutation = useMutation({
-    mutationFn: () => api.preferences.setZone({ zone: value === AUTO ? "" : value }),
+    mutationFn: () =>
+      kind === "display"
+        ? api.preferences.setZone({ zone: value === AUTO ? "" : value })
+        : api.account.setOrgZone({ zone: value }),
     onSuccess: ({ zone }) => {
-      toast.success(zone ? ta("preferences.zoneSet", { zone }) : ta("preferences.zoneAuto"));
+      toast.success(
+        kind === "organization"
+          ? ta("preferences.orgZoneSet", { zone })
+          : zone
+            ? ta("preferences.zoneSet", { zone })
+            : ta("preferences.zoneAuto"),
+      );
       refresh();
     },
     onError: (e) => {
@@ -70,10 +82,10 @@ export function ZoneForm({
   return (
     <div className="flex flex-wrap items-start gap-3">
       <Field data-invalid={!!error} className="min-w-64 flex-1">
-        <FieldLabel htmlFor={"zone-display"}>{t("label")}</FieldLabel>
+        <FieldLabel htmlFor={`zone-${kind}`}>{t("label")}</FieldLabel>
         <div className="flex items-center gap-3">
           <Select items={items} value={value} onValueChange={(v) => v && setValue(v)}>
-            <SelectTrigger id={"zone-display"} className="min-w-0 flex-1" aria-invalid={!!error}>
+            <SelectTrigger id={`zone-${kind}`} className="min-w-0 flex-1" aria-invalid={!!error}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
