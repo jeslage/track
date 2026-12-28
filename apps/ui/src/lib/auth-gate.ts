@@ -1,7 +1,7 @@
 import { ApiError } from "@track/shared/api-error";
 import { isWeb } from "./target";
 
-const OPEN_PAGES = ["/login", "/forgot-password", "/reset-password", "/invite/", "/device"];
+const OPEN_PAGES = ["/login", "/forgot-password", "/reset-password", "/invite/"];
 
 /**
  * On the web a 401 means the login is gone (never signed in, signed out elsewhere, device revoked): go to the sign-in page

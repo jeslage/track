@@ -14,7 +14,7 @@ import { downloadText } from "@/lib/download";
 import { useSession } from "@/lib/session";
 import { useErrorToast } from "@/lib/use-notify";
 
-const route = getRouteApi("/reports");
+const route = getRouteApi("/app/reports");
 
 export function ReportsPage() {
   const t = useTranslations("reports");

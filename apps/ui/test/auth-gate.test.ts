@@ -17,9 +17,13 @@ test("a 401 sends the person to sign in and back to where they were", () => {
   expect(went).toEqual(["/login?next=%2Fentries%3Ffrom%3D2026-12-01"]);
 });
 
+test("the device page needs a login: signed out, it goes to sign in and back", () => {
+  expect(run(new ApiError({ message: "x" }, 401), at("/device")).went).toEqual(["/login?next=%2Fdevice"]);
+});
+
 test("other failures, other statuses and the open pages are left alone", () => {
   expect(run(new ApiError({ message: "x" }, 500), at("/")).went).toEqual([]);
   expect(run(new Error("boom"), at("/")).went).toEqual([]);
-  for (const page of ["/login", "/forgot-password", "/reset-password", "/invite/abc", "/device"])
+  for (const page of ["/login", "/forgot-password", "/reset-password", "/invite/abc"])
     expect(run(new ApiError({ message: "x" }, 401), at(page)).went).toEqual([]);
 });

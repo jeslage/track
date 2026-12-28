@@ -28,7 +28,7 @@ import { DayChart } from "@/components/week-charts";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-const route = getRouteApi("/projects/$key");
+const route = getRouteApi("/app/projects/$key");
 
 const DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "short", year: "numeric" };
 

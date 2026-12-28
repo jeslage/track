@@ -10,6 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
+import { AccountMenu } from "@/components/account-menu";
 import { ClientEditorProvider } from "@/components/client-editor";
 import { CommandMenuProvider } from "@/components/command-menu";
 import { EntryEditorProvider } from "@/components/entry-editor";
@@ -97,23 +98,27 @@ export function AppShell() {
         </SidebarContent>
         <SidebarFooter className="gap-2 p-3">
           <StartTimer />
-          <SidebarMenu className="border-t pt-2">
-            <SidebarMenuItem>
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<SidebarMenuButton isActive={path === "/settings"} className={ITEM} />}>
-                  <GearSixIcon />
-                  <span>{t("settings")}</span>
-                  <CaretUpDownIcon className="ml-auto shrink-0" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start">
-                  <DropdownMenuItem render={<Link to="/settings" />}>
-                    <GearSixIcon /> {t("settings")}
-                  </DropdownMenuItem>
-                  <ThemeMenu />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </SidebarMenuItem>
-          </SidebarMenu>
+          {session.data?.account ? (
+            <AccountMenu account={session.data.account} className={ITEM} />
+          ) : (
+            <SidebarMenu className="border-t pt-2">
+              <SidebarMenuItem>
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<SidebarMenuButton isActive={path === "/settings"} className={ITEM} />}>
+                    <GearSixIcon />
+                    <span>{t("settings")}</span>
+                    <CaretUpDownIcon className="ml-auto shrink-0" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" align="start">
+                    <DropdownMenuItem render={<Link to="/settings" />}>
+                      <GearSixIcon /> {t("settings")}
+                    </DropdownMenuItem>
+                    <ThemeMenu />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          )}
           <p className="text-center text-muted-foreground text-xs">v{version}</p>
         </SidebarFooter>
       </Sidebar>

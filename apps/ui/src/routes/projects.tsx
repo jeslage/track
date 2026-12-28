@@ -18,7 +18,7 @@ import { ProjectTimerButton } from "@/components/project-timer-button";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
 
-const route = getRouteApi("/projects");
+const route = getRouteApi("/app/projects");
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 

@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import { stringSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
 
-const route = getRouteApi("/entries");
+const route = getRouteApi("/app/entries");
 
 /** The URL's filters, or the defaults (and the reason) when they are invalid, like the Next page does. */
 export function parseHistorySearch(raw: Record<string, unknown>) {

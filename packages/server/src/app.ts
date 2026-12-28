@@ -19,7 +19,7 @@ export function createServerApp(handlers: { sync: Fetch; auth?: Fetch; rpc?: Fet
   }
   if (handlers.config) {
     const config = handlers.config;
-    app.all("/api/web/config", (c) => config(c.req.raw));
+    app.all("/api/web/*", (c) => config(c.req.raw));
   }
   if (handlers.web) {
     // The pages: everything outside /api, so the sync API keeps its own answers (401s, 404s) under /api/v1.

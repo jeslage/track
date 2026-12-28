@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
+import { pickLocale } from "@track/shared/locales";
 import { ThemeProvider } from "next-themes";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -44,7 +45,8 @@ function ThemeAttribute() {
 function Root() {
   const session = useSession();
   if (session.isPending) return null;
-  const locale = session.data?.locale ?? "en";
+  // Signed out (the sign-in pages) there is no stored language yet: follow the browser.
+  const locale = session.data?.locale ?? pickLocale(undefined, undefined, navigator.languages.join(","));
   return (
     <IntlProvider
       locale={locale === "en" ? "en-GB" : locale}

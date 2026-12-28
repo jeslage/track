@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ProjectKey } from "@/components/project-key";
 import { api } from "@/lib/api";
 
-const route = getRouteApi("/clients");
+const route = getRouteApi("/app/clients");
 
 const DEFAULT_SORT: Sort = { id: "name", dir: "asc" };
 

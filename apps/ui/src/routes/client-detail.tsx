@@ -33,7 +33,7 @@ import { downloadText } from "@/lib/download";
 import { useSession } from "@/lib/session";
 import { useErrorToast } from "@/lib/use-notify";
 
-const route = getRouteApi("/clients/$slug");
+const route = getRouteApi("/app/clients/$slug");
 
 const PROJECT_DEFAULT_SORT: Sort = { id: "project", dir: "asc" };
 const DATE: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "short", year: "numeric" };

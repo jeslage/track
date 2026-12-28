@@ -16,7 +16,7 @@ import { api } from "@/lib/api";
 import { linkButton } from "@/lib/link-button";
 import { useSession } from "@/lib/session";
 
-const route = getRouteApi("/");
+const route = getRouteApi("/app/");
 
 /** The home page: the saved layout of widgets, or (with `?edit=1`) the editor to arrange them. */
 export function DashboardPage() {
