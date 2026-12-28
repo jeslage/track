@@ -14,6 +14,8 @@ import { CommandMenuProvider } from "@/components/command-menu";
 import { EntryEditorProvider } from "@/components/entry-editor";
 import { Logo } from "@/components/logo";
 import { ProjectEditorProvider } from "@/components/project-editor";
+import { StartTimer } from "@/components/start-timer";
+import { StatusBar } from "@/components/status-bar";
 import { ThemeMenu } from "@/components/theme-toggle";
 import {
   DropdownMenu,
@@ -84,7 +86,8 @@ export function AppShell() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="gap-2 p-3">
+          <StartTimer />
           <SidebarMenu>
             <SidebarMenuItem>
               <DropdownMenu>
@@ -113,7 +116,10 @@ export function AppShell() {
               hoursPerDay={session.data?.hoursPerDay ?? 8}
             >
               <CommandMenuProvider>
-                <Outlet />
+                <div className="flex-1 [&>*:not(header)]:mx-auto [&>*:not(header)]:max-w-6xl">
+                  <Outlet />
+                </div>
+                <StatusBar />
               </CommandMenuProvider>
             </ProjectEditorProvider>
           </ClientEditorProvider>

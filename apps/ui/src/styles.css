@@ -7,3 +7,24 @@
 html {
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
+
+/* The desktop app has no native title bar: the page header and the sidebar's top are the window's drag area. */
+html[data-desktop] header,
+html[data-desktop] [data-slot="sidebar-header"] {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+html[data-desktop] :is(a, button, input, select, textarea, [role="button"], [role="combobox"], [role="tab"]) {
+  -webkit-app-region: no-drag;
+}
+/* Windows and Linux draw their window buttons at the top right. */
+html[data-desktop]:not([data-desktop="darwin"]) header {
+  padding-right: 9rem;
+}
+/* macOS puts the traffic lights at the top left, over the sidebar's header (or the page's, with the sidebar closed). */
+html[data-desktop="darwin"] [data-slot="sidebar-header"] {
+  padding-left: 5.5rem;
+}
+html[data-desktop="darwin"] [data-slot="sidebar"][data-state="collapsed"] ~ [data-slot="sidebar-inset"] > header {
+  padding-left: 5.5rem;
+}

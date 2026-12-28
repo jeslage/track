@@ -11,6 +11,9 @@ import { useSession } from "@/lib/session";
 import { router } from "./router";
 import "./styles.css";
 
+// In the desktop app the window has no native title bar; the styles need to know the platform.
+if (window.track) document.documentElement.dataset.desktop = window.track.platform;
+
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: true, retry: false } },
 });

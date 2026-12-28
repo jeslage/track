@@ -4,6 +4,8 @@ import { createNestedApi, createRpcClient, unwrapEnvelope } from "@track/shared/
 
 /** What the desktop app's preload script puts on `window` (see apps/desktop/src/preload.ts). */
 type Bridge = {
+  /** `process.platform` of the desktop app (darwin, win32, linux). */
+  platform: string;
   invoke(name: string, input: unknown): Promise<ApiEnvelope>;
   onChange(callback: () => void): () => void;
 };

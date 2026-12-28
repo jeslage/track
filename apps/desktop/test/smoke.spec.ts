@@ -290,3 +290,24 @@ test.skipIf(headless)(
     expect(out).not.toContain("page error");
   },
 );
+
+test.skipIf(headless)(
+  "a running timer shows in the sidebar's card and in the bar at the bottom of other pages",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+    process.env.TRACK_DB = join(dir, "t.db");
+    useNodeSqlite();
+    const client = createClient({ name: "Acme", code: "AC" });
+    const project = createProject({ name: "Website", clientId: client.id });
+    startEntry({ projectId: project.id, startedAt: new Date(Date.now() - 600_000), description: "pairing" });
+    const out = await run({
+      TRACK_DB: process.env.TRACK_DB as string,
+      TRACK_SMOKE_HASH: "/projects",
+      TRACK_SMOKE_WAIT: "Website",
+    });
+    // The sidebar's card offers Stop, and the bar's clock reads about ten minutes.
+    expect(out).toContain("Stop");
+    expect(out).toMatch(/0:1[01]:\d\d/);
+    expect(out).not.toContain("page error");
+  },
+);

@@ -106,6 +106,12 @@ function openWindow() {
     width: 1200,
     height: 800,
     show: !process.env.TRACK_SMOKE,
+    // No native title bar: the page draws its own (see styles.css). macOS keeps its traffic lights, inset into the
+    // sidebar; Windows and Linux keep their window buttons as a transparent overlay at the top right.
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+    ...(process.platform === "darwin"
+      ? { trafficLightPosition: { x: 18, y: 20 } }
+      : { titleBarOverlay: { color: "#00000000", symbolColor: "#888888", height: 56 } }),
     webPreferences: {
       preload: join(here, "preload.cjs"),
       contextIsolation: true,
