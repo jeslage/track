@@ -18,6 +18,7 @@ mac:
   icon: assets/icon.png
 linux:
   category: Office
+  executableName: track
   target: [AppImage, deb]
   icon: assets/icon.png
 win:

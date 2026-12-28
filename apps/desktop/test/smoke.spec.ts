@@ -20,7 +20,9 @@ const headless = process.platform === "linux" && !process.env.DISPLAY;
 const electron = (await import("electron")).default as unknown as string;
 
 function run(env: Record<string, string>) {
-  const child = spawn(electron, [join(import.meta.dirname, "..")], {
+  // A CI runner has no setuid sandbox helper for Chromium on Linux.
+  const sandbox = process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [];
+  const child = spawn(electron, [...sandbox, join(import.meta.dirname, "..")], {
     // TRACK_CONFIG: never the real login of whoever runs the tests.
     env: {
       ...process.env,
