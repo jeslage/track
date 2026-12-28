@@ -311,3 +311,23 @@ test.skipIf(headless)(
     expect(out).not.toContain("page error");
   },
 );
+
+test.skipIf(headless)("pinning a project from its page stores the pin and lists it in the sidebar", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "track-desktop-"));
+  process.env.TRACK_DB = join(dir, "t.db");
+  useNodeSqlite();
+  const client = createClient({ name: "Acme", code: "AC" });
+  createProject({ name: "Website", clientId: client.id });
+  const out = await run({
+    TRACK_DB: process.env.TRACK_DB as string,
+    TRACK_SMOKE_HASH: "/projects/AC-1",
+    TRACK_SMOKE_WAIT: "Website",
+    TRACK_SMOKE_JS: `(async () => {
+      await new Promise((r) => setTimeout(r, 500));
+      document.querySelector('button[aria-label="Pin to dashboard"]').click();
+    })()`,
+    TRACK_SMOKE_THEN: "Pinned projects",
+  });
+  expect(out).toContain("Pinned projects"); // the sidebar's list appeared
+  expect(getMeta("display.pinned")).toContain("-");
+});
