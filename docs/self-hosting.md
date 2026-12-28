@@ -41,6 +41,15 @@ Check it from outside: `curl -i https://track.example.com/api/v1/me` must answer
 is for one person with several devices. Use `docker compose -f docker-compose.token.yml up -d --build`; see the
 comments in that file. Don't mix the two: setting both `TRACK_SERVER_TOKEN` and `BETTER_AUTH_SECRET` stops the server.
 
+### The new web app (preview)
+
+`docker-compose.spa.yml` runs the web app of `apps/ui` instead of the Next dashboard: the same sign-in, your time
+(dashboard, entries, projects, clients, reports) and the same sync API, served by the track server itself. Build and
+start it with `docker compose -f docker-compose.spa.yml up -d --build`; it uses the same `.env` and the same data volume
+layout. It has no team pages yet (members, access, devices, organization settings): use the default image for those.
+It is not published as an image yet. Settings are per person, so switching between the two images keeps everyone's
+language, theme and layout (they live on the account either way).
+
 ## Dokploy
 
 1. Create a **Compose** service from this repository (or paste `docker-compose.yml`).

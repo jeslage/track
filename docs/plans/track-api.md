@@ -71,3 +71,7 @@ Mounted: `packages/server/src/rpc.ts` (`accountsRpc`: session cookie only, same-
 under `/api/rpc` in the Hono app and `serve.ts`; `apps/desktop` (Electron 45) runs `invoke` in the main process on the
 Node driver and exposes it to the page over a sandboxed preload bridge (`window.track.invoke`, `onChange`), with an
 IPC sender check and a smoke test (`TRACK_SMOKE`) that proves a row written by another process is read through the bridge.
+
+Web (stage 1 of the server switch): `accountsRpc` also supplies the person's own `prefs` store, the organization zone as
+`Ctx.reportZone` (reports and the CSV cut months in it) and `Ctx.account` (`session.get` returns it as `account`). The
+SPA's HTTP transport reaches it at `/api/rpc`; `sync.*` stay device-only. See AGENTS.md ("Web app").
