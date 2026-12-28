@@ -104,6 +104,17 @@ export function accountsRpc(auth: Auth, baseUrl: string) {
   });
 }
 
+/**
+ * Whether these request headers still belong to a signed-in member (the session cookie only, like the RPC). For streams,
+ * which have to be asked again and again because they outlive the request that opened them.
+ */
+export function accountsSessionValid(auth: Auth) {
+  return async (headers: Headers): Promise<boolean> => {
+    const session = await auth.api.getSession({ headers: cookieOnlyHeaders(headers) });
+    return Boolean(session && actorFor(session.user.id));
+  };
+}
+
 /** The shared-token mode: whoever sends the token is the server's one user, who may do everything. */
 export function tokenRpc(config: ServerConfig) {
   return createRpcHandler((request): Ctx | undefined => {

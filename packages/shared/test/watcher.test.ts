@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWatcher } from "../lib/watcher";
+import { createWatcher } from "../src/watcher";
 
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

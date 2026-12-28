@@ -4,12 +4,15 @@
 //   The built web app (apps/ui/dist-web, or TRACK_WEB_DIR) is served too, with its sign-in pages; TRACK_WEB=0 serves the API alone.
 // Both: TRACK_DB, PORT (default 3100; 0 picks a free one).
 import { claimLocalRows, useSyncRole } from "@track/core";
+import { getDataVersion } from "@track/db";
 import { useAvailableSqlite } from "@track/db/auto";
+import { createWatcher } from "@track/shared/watcher";
 import { createServerApp } from "./app";
 import { startAuthMode } from "./auth-mode";
 import { serverModeFromEnv } from "./config";
+import { createEventsHandler } from "./events";
 import { createSyncHandler } from "./handler";
-import { accountsRpc, tokenRpc } from "./rpc";
+import { accountsRpc, accountsSessionValid, tokenRpc } from "./rpc";
 import { createWebHandler } from "./web";
 import { createWebConfigHandler } from "./web-config";
 
@@ -35,11 +38,15 @@ if (mode.mode === "token") {
   note = claimed ? ` (numbered ${claimed} existing rows)` : "";
 } else {
   const interval = process.env.TRACK_DEVICE_INTERVAL as `${number}s` | undefined; // a test knob; the default is 5s
+  // Open pages hear about changes made by another process (the CLI on this machine) and by this one (a device syncing).
+  const watcher = createWatcher(getDataVersion);
   const { auth, authenticate, setupCode } = startAuthMode(mode.config, mode.formerUsers, { deviceInterval: interval });
   app = createServerApp({
     sync: createSyncHandler(authenticate),
     auth: (request) => auth.handler(request),
     rpc: accountsRpc(auth, mode.config.baseUrl),
+    events: createEventsHandler({ allowed: accountsSessionValid(auth), watcher }),
+    onWrite: () => watcher.notify(),
     config: createWebConfigHandler({ setupCode, canReset: false }),
     web: process.env.TRACK_WEB === "0" ? undefined : createWebHandler(),
   });

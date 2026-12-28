@@ -6,7 +6,16 @@ import { join } from "node:path";
 process.env.TRACK_DB = join(mkdtempSync(join(tmpdir(), "track-")), "t.db");
 const { useBunSqlite } = await import("@track/db/bun");
 const core = await import("@track/core");
-const { createServerApp, createSyncHandler, startAuthMode, accountsRpc, tokenRpc } = await import("../src");
+const {
+  createServerApp,
+  createSyncHandler,
+  startAuthMode,
+  accountsRpc,
+  accountsSessionValid,
+  createEventsHandler,
+  tokenRpc,
+} = await import("../src");
+const { createWatcher } = await import("@track/shared/watcher");
 
 useBunSqlite();
 afterAll(() => core.useSyncRole({ kind: "client" }));
@@ -95,6 +104,34 @@ test("accounts mode: a member's cookie opens /api/rpc as that person, and only a
   });
   expect(core.getMeta("display.theme")).toBeUndefined();
   expect(core.getMeta("display.locale")).toBeUndefined();
+
+  // Live updates: only for a signed-in member, a read doesn't wake anybody, a write does.
+  const watcher = createWatcher(() => 1);
+  const live = createServerApp({
+    sync: createSyncHandler(authenticate),
+    auth: (r) => auth.handler(r),
+    rpc: accountsRpc(auth, BASE),
+    events: createEventsHandler({ allowed: accountsSessionValid(auth), watcher, heartbeatMs: 1_000_000 }),
+    onWrite: () => watcher.notify(),
+  });
+  expect((await live.fetch(new Request(`${BASE}/api/events`))).status).toBe(401);
+  const stream = await live.fetch(new Request(`${BASE}/api/events`, { headers: { cookie } }));
+  expect(stream.headers.get("content-type")).toContain("text/event-stream");
+  const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+  // One read at a time: a read that timed out is still waiting and would swallow the next chunk.
+  let pending = reader.read();
+  const next = async (ms: number) => {
+    const chunk = await Promise.race([pending, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+    if (!chunk) return null;
+    pending = reader.read();
+    return chunk.done ? null : new TextDecoder().decode(chunk.value);
+  };
+  expect(await next(500)).toContain("event: ready");
+  await call(live, "capabilities.get", null, as);
+  expect(await next(150)).toBeNull(); // a read is not a change
+  await call(live, "preferences.setTheme", { theme: "dracula" }, as);
+  expect(await next(500)).toContain("event: change");
+  await reader.cancel();
 
   // Another site's page can't make the browser act: a foreign Origin is refused, so is a body that isn't JSON.
   expect((await call(app, "capabilities.get", null, { cookie, origin: "https://evil.example" })).status).toBe(401);

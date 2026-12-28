@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { guardStream } from "../lib/stream-guard";
+import { guardStream } from "../src/stream-guard";
 
 const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
